@@ -150,3 +150,32 @@ def test_empty_reply_raises():
 def test_empty_api_key_rejected():
     with pytest.raises(GeminiError):
         GeminiClient("", "m", transport=Recorder())
+
+
+def test_profile_is_passed_into_the_system_instruction():
+    t = Recorder()
+    make(t).generate("hi", relation="friendly", profile="Has a dog named Rex.")
+    text = t.calls[0][2]["systemInstruction"]["parts"][0]["text"]
+    assert "Has a dog named Rex." in text
+
+
+def test_make_profile_asks_for_a_short_made_up_life():
+    t = Recorder(body=ok_body("  Grew up on a dairy farm.\n Hates early mornings.  "))
+    text = make(t).make_profile("Miller", "friendly", "soldier")
+    assert text == "Grew up on a dairy farm. Hates early mornings."
+    body = t.calls[0][2]
+    prompt = body["contents"][-1]["parts"][0]["text"]
+    assert "Miller" in prompt and "soldier" in prompt
+    assert body["generationConfig"]["maxOutputTokens"] <= 200
+
+
+def test_make_profile_raises_on_failure_so_caller_can_fall_back():
+    t = Recorder(status=500, body=b'{"error": {"message": "boom"}}')
+    with pytest.raises(GeminiError):
+        make(t).make_profile("Miller", "friendly", "soldier")
+
+
+def test_make_profile_rejects_empty_text():
+    t = Recorder(body=ok_body("   "))
+    with pytest.raises(GeminiError):
+        make(t).make_profile("Miller", "friendly", "soldier")

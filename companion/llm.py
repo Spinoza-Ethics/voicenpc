@@ -24,6 +24,12 @@ TARGET_REPLY_CHARS = 500
 HARD_REPLY_CHARS = 600
 MAX_OUTPUT_TOKENS = 220
 TEMPERATURE = 0.6
+PROFILE_MAX_TOKENS = 200
+PROFILE_MAX_CHARS = 600
+PROFILE_RULES = (
+    "You write short, vivid, original life stories for characters in a war game. "
+    "Output plain text only."
+)
 
 _SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 
@@ -120,7 +126,9 @@ class GeminiClient:
     def url(self) -> str:
         return f"{API_BASE}/{self._model}:generateContent"
 
-    def build_body(self, user_text: str, relation: str, context: str, history: Sequence[Turn]) -> dict:
+    def build_body(
+        self, user_text: str, relation: str, context: str, history: Sequence[Turn], profile: str = ""
+    ) -> dict:
         contents: list[dict] = []
         for turn in history:
             contents.append({"role": "user", "parts": [{"text": turn.user}]})
@@ -129,7 +137,7 @@ class GeminiClient:
         message = f"SITUATION:\n{situation}\n\nPLAYER SAYS: {user_text}"
         contents.append({"role": "user", "parts": [{"text": message}]})
         return {
-            "systemInstruction": {"parts": [{"text": system_instruction(relation)}]},
+            "systemInstruction": {"parts": [{"text": system_instruction(relation, profile)}]},
             "contents": contents,
             "generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": MAX_OUTPUT_TOKENS},
         }
@@ -140,10 +148,34 @@ class GeminiClient:
         relation: str = "friendly",
         context: str = "",
         history: Sequence[Turn] = (),
+        profile: str = "",
     ) -> str:
-        body = json.dumps(self.build_body(user_text, relation, context, history)).encode("utf-8")
+        body = self.build_body(user_text, relation, context, history, profile)
+        return fit_reply(self._post(body))
+
+    def make_profile(self, name: str, relation: str, role: str) -> str:
+        """Ask the model for a short made-up life for one NPC. Raises GeminiError on failure."""
+        prompt = (
+            f"Invent a short life for a non-player character called {name} "
+            f"({relation}, a {role}). Give home life, one or two wants, one or two needs, "
+            "a hobby, and a personality trait. Four or five plain sentences. "
+            "No names of real people, no markdown."
+        )
+        body = {
+            "systemInstruction": {"parts": [{"text": PROFILE_RULES}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.9, "maxOutputTokens": PROFILE_MAX_TOKENS},
+        }
+        text = " ".join(self._post(body).split())
+        if not text:
+            raise GeminiError("Gemini returned an empty profile")
+        return text[:PROFILE_MAX_CHARS]
+
+    def _post(self, body: dict) -> str:
+        """Send one generateContent request and return the reply text, unshortened."""
+        payload = json.dumps(body).encode("utf-8")
         headers = {"Content-Type": "application/json", "x-goog-api-key": self._api_key}
-        status, raw = self._transport(self.url, headers, body, self._timeout)
+        status, raw = self._transport(self.url, headers, payload, self._timeout)
         if status != 200:
             raise GeminiError(self._scrub(describe_http_error(status, raw, self._model)))
         try:
@@ -154,7 +186,7 @@ class GeminiClient:
             raise GeminiError("Gemini response had an unexpected shape") from exc
         if not text:
             raise GeminiError("Gemini returned an empty reply")
-        return fit_reply(text)
+        return text
 
     def _scrub(self, text: str) -> str:
         return text.replace(self._api_key, "[REDACTED]") if self._api_key else text

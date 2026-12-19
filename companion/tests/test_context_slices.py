@@ -1,0 +1,74 @@
+from context_slices import ROLE_CIVILIAN, ROLE_SOLDIER, role_from_context, select_context
+
+REPORT = "\n".join(
+    [
+        "YOU: Sgt Miller, rifleman, friendly to the player. Group Alpha.",
+        "TIME: 14:05 (afternoon). Overcast 40 percent, rain 0 percent, fog 0 percent. Wind 3 m/s from 90 degrees.",
+        "POSITION: grid 034-112, altitude 120 m above sea level, 2 m above ground, facing 270 degrees. In open ground.",
+        "HIGH GROUND: highest ground 30 m above the NPC, 2 o'clock.",
+        "ORDERS: current order MOVE, 300 m 9 o'clock.",
+        "WEAPONS: holding MX (28 rounds in the magazine, 4 spare magazines with 120 rounds). Primary MX, handgun none.",
+        "INVENTORY: frag grenade x2, smoke grenade x1, first aid kit x1.",
+        "ENEMY: 2 known to you. Nearest 240 m 11 o'clock, grid 036-110, altitude difference 0 m.",
+        "SQUAD: 3 men, nearest 4 m 3 o'clock, health 90 percent.",
+        "VEHICLE: none.",
+        "PLAYER: Player, 12 m from you, health 100 percent, stance stand. Holding MX with 28 rounds in the magazine.",
+    ]
+)
+
+
+def labels(text: str) -> list[str]:
+    return [line.split(":", 1)[0] for line in text.splitlines() if line]
+
+
+def test_core_only_for_casual_chat():
+    assert labels(select_context(REPORT, "hi there, how's it going")) == ["YOU"]
+
+
+def test_time_for_a_time_question():
+    assert labels(select_context(REPORT, "what's the time")) == ["YOU", "TIME"]
+
+
+def test_enemies_for_a_seeing_question():
+    assert labels(select_context(REPORT, "you see anything")) == ["YOU", "ENEMY"]
+
+
+def test_weapons_and_inventory_for_an_ammo_question():
+    assert labels(select_context(REPORT, "got any ammo?")) == ["YOU", "WEAPONS", "INVENTORY"]
+
+
+def test_full_report_only_when_asked_for_it():
+    assert labels(select_context(REPORT, "give me a full report")) == labels(REPORT)
+    assert labels(select_context(REPORT, "sitrep")) == labels(REPORT)
+
+
+def test_trigger_words_match_whole_words_only():
+    # "ready" contains "day" and must not pull in the TIME line.
+    assert labels(select_context(REPORT, "I am ready")) == ["YOU"]
+
+
+def test_you_alone_does_not_pull_in_the_player_line():
+    assert labels(select_context(REPORT, "do you want to go with me?")) == ["YOU"]
+
+
+def test_health_question_pulls_in_the_player_line():
+    assert labels(select_context(REPORT, "are you hurt?")) == ["YOU", "PLAYER"]
+
+
+def test_missing_core_line_gives_empty_context():
+    assert select_context("TIME: 14:05.", "hi") == ""
+
+
+def test_soldier_when_carrying_gear():
+    assert role_from_context(REPORT) == ROLE_SOLDIER
+
+
+def test_civilian_when_unarmed():
+    unarmed = "\n".join(
+        [
+            "YOU: Old man, local farmer.",
+            "WEAPONS: holding nothing (0 rounds in the magazine, 0 spare magazines with 0 rounds). Primary none, handgun none, launcher none.",
+            "INVENTORY: nothing.",
+        ]
+    )
+    assert role_from_context(unarmed) == ROLE_CIVILIAN

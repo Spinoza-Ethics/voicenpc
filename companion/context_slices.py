@@ -1,0 +1,75 @@
+"""Pick the part of the SITUATION report that matches what the player said.
+
+The report is a list of lines, each starting with a label such as "TIME:" or
+"ENEMY:". Only the YOU line is always sent. Other lines are sent when the
+player's words match that label's trigger list, or in full when the player
+asks for a full report.
+"""
+
+from __future__ import annotations
+
+import re
+
+ROLE_SOLDIER = "soldier"
+ROLE_CIVILIAN = "civilian"
+
+CORE_LABEL = "YOU"
+FULL_PHRASES = ("full report", "sitrep", "everything")
+
+TRIGGERS: dict[str, frozenset[str]] = {
+    "TIME": frozenset({"time", "date", "hour", "clock", "weather", "rain", "fog", "wind", "sunset", "night", "day"}),
+    "POSITION": frozenset({"where", "grid", "position", "road", "cover", "direction", "altitude", "height"}),
+    "HIGH GROUND": frozenset({"high", "hill", "ridge", "height", "elevated"}),
+    "ORDERS": frozenset({"order", "orders", "move", "waypoint"}),
+    "ENEMY": frozenset(
+        {"see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "around", "nearby"}
+    ),
+    "SQUAD": frozenset({"squad", "team", "group", "guys", "men", "alone", "friendly", "others"}),
+    "WEAPONS": frozenset({"ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"}),
+    "INVENTORY": frozenset({"inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades", "got"}),
+    "VEHICLE": frozenset({"vehicle", "truck", "tank", "chopper", "heli", "car", "ride"}),
+    "PLAYER": frozenset({"hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding"}),
+}
+
+_WORD = re.compile(r"[a-z']+")
+_ROLE_GEAR = frozenset({"rifle", "carbine", "smg", "lmg", "frag", "grenade", "smoke"})
+
+
+def _label(line: str) -> str:
+    head, sep, _ = line.partition(":")
+    return head.strip() if sep else ""
+
+
+def _lines(report: str) -> list[str]:
+    return [line for line in report.splitlines() if line.strip()]
+
+
+def select_context(report: str, player_text: str) -> str:
+    """Return the report lines that answer what the player said.
+
+    Returns "" when the report has no YOU line (the caller sends "unknown").
+    """
+    lines = _lines(report)
+    core = [line for line in lines if _label(line) == CORE_LABEL]
+    if not core:
+        return ""
+
+    text = " ".join(player_text.lower().split())
+    if any(phrase in text for phrase in FULL_PHRASES):
+        return "\n".join(lines)
+
+    words = set(_WORD.findall(text))
+    wanted = {label for label, triggers in TRIGGERS.items() if words & triggers}
+    picked = [line for line in lines if _label(line) == CORE_LABEL or _label(line) in wanted]
+    return "\n".join(picked)
+
+
+def role_from_context(report: str) -> str:
+    """Soldier if the NPC carries combat gear, otherwise civilian."""
+    gear_lines = [
+        line.lower() for line in _lines(report) if _label(line) in ("WEAPONS", "INVENTORY")
+    ]
+    for line in gear_lines:
+        if set(_WORD.findall(line)) & _ROLE_GEAR:
+            return ROLE_SOLDIER
+    return ROLE_CIVILIAN

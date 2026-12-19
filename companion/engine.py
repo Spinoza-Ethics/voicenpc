@@ -21,8 +21,10 @@ from typing import Any, Callable
 
 from audio import MicrophoneError
 from config import TalkSettings
+from context_slices import role_from_context, select_context
 from history import PerUnitHistory
 from llm import GeminiClient, GeminiError
+from profiles import ProfileStore, fallback_profile
 from prompts import normalize_relation
 from stt import Transcriber
 
@@ -67,11 +69,13 @@ class Engine:
         history: PerUnitHistory | None = None,
         clock: Callable[[], float] = time.monotonic,
         talk: TalkSettings | None = None,
+        profiles: ProfileStore | None = None,
     ) -> None:
         self._recorder = recorder
         self._transcriber = transcriber
         self._llm = llm
         self._history = history or PerUnitHistory(5)
+        self._profiles = profiles or ProfileStore()
         self._clock = clock
         self._talk = talk or TalkSettings()
         self._lock = threading.Lock()
@@ -151,6 +155,25 @@ class Engine:
             self._results.append(result)
             self._jobs -= 1
 
+    def _profile_for(self, job: _Job, role: str) -> str:
+        """The NPC's made-up life: made once per unit and reused for the session.
+
+        If the profile call fails, a fallback is used for this talk and nothing is
+        stored, so the next talk tries again.
+        """
+        with self._lock:
+            cached = self._profiles.get(job.unit_id)
+        if cached is not None:
+            return cached
+        try:
+            profile = self._llm.make_profile(job.name or "a stranger", job.relation, role)
+        except Exception as exc:  # noqa: BLE001 - a missing profile must not block the talk
+            log.warning("profile not made, using a fallback: %s", exc)
+            return fallback_profile(role)
+        with self._lock:
+            self._profiles.put(job.unit_id, profile)
+        return profile
+
     def _run_pipeline(self, samples: Any, job: _Job) -> Result:
         t0 = self._clock()
         try:
@@ -167,10 +190,16 @@ class Engine:
 
         t1 = self._clock()
         try:
+            role = role_from_context(job.context)
+            profile = self._profile_for(job, role)
             with self._lock:
                 past = self._history.turns(job.unit_id)
             reply = self._llm.generate(
-                transcript, relation=job.relation, context=job.context, history=past
+                transcript,
+                relation=job.relation,
+                context=select_context(job.context, transcript),
+                history=past,
+                profile=profile,
             )
         except GeminiError as exc:
             log.error("%s", exc)

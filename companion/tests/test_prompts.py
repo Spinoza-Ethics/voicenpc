@@ -23,3 +23,29 @@ def test_normalize_relation_lowercases_and_defaults():
     assert normalize_relation("Enemy") == "enemy"
     assert normalize_relation("") == "friendly"
     assert normalize_relation("zzz") == "friendly"
+
+
+def test_rules_no_longer_force_the_report_into_every_reply():
+    assert "Every message starts with a SITUATION block" not in BASE_RULES
+    assert "never recite" in BASE_RULES.lower()
+
+
+def test_rules_keep_the_500_character_cap_and_short_default():
+    assert "500 characters" in BASE_RULES
+    assert "one or two short sentences" in BASE_RULES.lower()
+
+
+def test_rules_allow_small_talk_and_personality():
+    lowered = BASE_RULES.lower()
+    assert "small talk" in lowered
+    assert "personal life" in lowered
+
+
+def test_profile_is_added_to_the_instruction():
+    text = system_instruction("friendly", "Likes fishing. Misses his dog.")
+    assert "Likes fishing. Misses his dog." in text
+    assert text.startswith(BASE_RULES)
+
+
+def test_no_profile_means_no_profile_section():
+    assert system_instruction("enemy") == f"{BASE_RULES}\n\n{PERSONAS['enemy']}"

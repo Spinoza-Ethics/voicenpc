@@ -1,4 +1,4 @@
-import time
+﻿import time
 
 import numpy as np
 import pytest
@@ -8,6 +8,16 @@ from config import TalkSettings
 from engine import EMPTY_REPLY, GENERIC_ERROR, Engine, EngineError
 from history import PerUnitHistory
 from llm import GeminiError
+from profiles import fallback_profile
+
+REPORT = "\n".join(
+    [
+        "YOU: Bravo 2, rifleman.",
+        "TIME: 14:05 (afternoon).",
+        "WEAPONS: holding MX (28 rounds in the magazine, 4 spare magazines with 120 rounds).",
+        "INVENTORY: frag grenade x2.",
+    ]
+)
 
 
 class FakeRecorder:
@@ -39,18 +49,32 @@ class FakeTranscriber:
 
 
 class FakeLLM:
-    def __init__(self, reply="Roger that.", exc=None):
+    def __init__(self, reply="Roger that.", exc=None, profile_exc=None):
         self.reply = reply
         self.exc = exc
+        self.profile_exc = profile_exc
         self.calls = []
+        self.profile_calls = []
 
-    def generate(self, user_text, relation="friendly", context="", history=()):
+    def generate(self, user_text, relation="friendly", context="", history=(), profile=""):
         self.calls.append(
-            {"text": user_text, "relation": relation, "context": context, "history": list(history)}
+            {
+                "text": user_text,
+                "relation": relation,
+                "context": context,
+                "history": list(history),
+                "profile": profile,
+            }
         )
         if self.exc:
             raise self.exc
         return self.reply
+
+    def make_profile(self, name, relation, role):
+        self.profile_calls.append((name, relation, role))
+        if self.profile_exc:
+            raise self.profile_exc
+        return f"Life of {name}."
 
 
 def wait_done(engine, timeout=2.0):
@@ -82,14 +106,57 @@ def test_happy_path_delivers_reply_once_with_relation():
     assert eng.poll().status == "idle"
 
 
-def test_context_and_relation_reach_the_llm():
+def test_relation_reaches_the_llm_and_context_is_sliced_to_the_question():
     llm = FakeLLM()
-    eng = make_engine(llm=llm)
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="what time is it"))
     eng.start("id1", "Opfor 1")
-    eng.stop("id1", "Opfor 1", "enemy", "Time 14:05")
+    eng.stop("id1", "Opfor 1", "enemy", REPORT)
     wait_done(eng)
     assert llm.calls[0]["relation"] == "enemy"
-    assert llm.calls[0]["context"] == "Time 14:05"
+    assert llm.calls[0]["context"] == "YOU: Bravo 2, rifleman.\nTIME: 14:05 (afternoon)."
+
+
+def test_casual_chat_sends_only_the_core_line():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="hi mate"))
+    eng.start("id1", "Opfor 1")
+    eng.stop("id1", "Opfor 1", "enemy", REPORT)
+    wait_done(eng)
+    assert llm.calls[0]["context"] == "YOU: Bravo 2, rifleman."
+
+
+def test_profile_is_made_once_per_unit_and_reused():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm)
+    for _ in range(3):
+        eng.start("id1", "Bravo 2")
+        eng.stop("id1", "Bravo 2", "friendly", REPORT)
+        wait_done(eng)
+    assert len(llm.profile_calls) == 1
+    assert llm.calls[-1]["profile"] == "Life of Bravo 2."
+
+
+def test_profile_role_comes_from_the_gear_in_the_report():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm)
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    wait_done(eng)
+    assert llm.profile_calls[0] == ("Bravo 2", "friendly", "soldier")
+
+
+def test_failed_profile_uses_fallback_and_is_retried_next_time():
+    llm = FakeLLM(profile_exc=GeminiError("down"))
+    eng = make_engine(llm=llm)
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    res = wait_done(eng)
+    assert res.status == "reply"
+    assert llm.calls[0]["profile"] == fallback_profile("soldier")
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    wait_done(eng)
+    assert len(llm.profile_calls) == 2
 
 
 def test_unknown_relation_is_normalised_to_friendly():
