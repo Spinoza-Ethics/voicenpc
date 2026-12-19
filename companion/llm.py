@@ -13,9 +13,12 @@ import urllib.request
 from typing import Callable, Sequence
 
 from history import Turn
+from prompts import system_instruction
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 TIMEOUT_SECONDS = 30
+MAX_OUTPUT_TOKENS = 300
+TEMPERATURE = 0.6
 
 # (url, headers, body) -> (status_code, response_bytes)
 Transport = Callable[[str, dict[str, str], bytes, float], tuple[int, bytes]]
@@ -76,7 +79,6 @@ class GeminiClient:
         self,
         api_key: str,
         model: str,
-        persona: str,
         transport: Transport | None = None,
         timeout: float = TIMEOUT_SECONDS,
     ) -> None:
@@ -84,7 +86,6 @@ class GeminiClient:
             raise GeminiError("Gemini API key is empty")
         self._api_key = api_key
         self._model = model
-        self._persona = persona
         self._transport = transport or _default_transport
         self._timeout = timeout
 
@@ -92,20 +93,28 @@ class GeminiClient:
     def url(self) -> str:
         return f"{API_BASE}/{self._model}:generateContent"
 
-    def build_body(self, user_text: str, unit: str, distance: str, history: Sequence[Turn]) -> dict:
+    def build_body(self, user_text: str, relation: str, context: str, history: Sequence[Turn]) -> dict:
         contents: list[dict] = []
         for turn in history:
             contents.append({"role": "user", "parts": [{"text": turn.user}]})
             contents.append({"role": "model", "parts": [{"text": turn.assistant}]})
-        context = f"[speaker unit: {unit or 'unknown'}, distance to player: {distance or 'unknown'} m]"
-        contents.append({"role": "user", "parts": [{"text": f"{context} {user_text}"}]})
+        situation = context.strip() or "unknown"
+        message = f"SITUATION:\n{situation}\n\nPLAYER SAYS: {user_text}"
+        contents.append({"role": "user", "parts": [{"text": message}]})
         return {
-            "systemInstruction": {"parts": [{"text": self._persona}]},
+            "systemInstruction": {"parts": [{"text": system_instruction(relation)}]},
             "contents": contents,
+            "generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": MAX_OUTPUT_TOKENS},
         }
 
-    def generate(self, user_text: str, unit: str = "", distance: str = "", history: Sequence[Turn] = ()) -> str:
-        body = json.dumps(self.build_body(user_text, unit, distance, history)).encode("utf-8")
+    def generate(
+        self,
+        user_text: str,
+        relation: str = "friendly",
+        context: str = "",
+        history: Sequence[Turn] = (),
+    ) -> str:
+        body = json.dumps(self.build_body(user_text, relation, context, history)).encode("utf-8")
         headers = {"Content-Type": "application/json", "x-goog-api-key": self._api_key}
         status, raw = self._transport(self.url, headers, body, self._timeout)
         if status != 200:

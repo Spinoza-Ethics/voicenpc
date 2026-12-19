@@ -25,3 +25,9 @@ def test_every_called_function_has_a_file():
         called |= set(re.findall(r"VN_fnc_(\w+)", p.read_text()))
     missing = sorted(called - files)
     assert not missing, f"VN_fnc_ used but no fn_<name>.sqf: {missing}"
+
+
+def test_init_starts_the_config_sync_loop():
+    init = (MOD / "functions" / "fn_init.sqf").read_text()
+    assert re.search(r"spawn\s+VN_fnc_syncConfig", init), "fn_init must start VN_fnc_syncConfig"
+

@@ -1,13 +1,13 @@
 import time
 
+import numpy as np
 import pytest
 
 from audio import MicrophoneError
+from config import TalkSettings
 from engine import EMPTY_REPLY, GENERIC_ERROR, Engine, EngineError
-from history import History
+from history import PerUnitHistory
 from llm import GeminiError
-
-import numpy as np
 
 
 class FakeRecorder:
@@ -44,8 +44,10 @@ class FakeLLM:
         self.exc = exc
         self.calls = []
 
-    def generate(self, user_text, unit="", distance="", history=()):
-        self.calls.append({"text": user_text, "unit": unit, "distance": distance, "history": list(history)})
+    def generate(self, user_text, relation="friendly", context="", history=()):
+        self.calls.append(
+            {"text": user_text, "relation": relation, "context": context, "history": list(history)}
+        )
         if self.exc:
             raise self.exc
         return self.reply
@@ -61,22 +63,42 @@ def wait_done(engine, timeout=2.0):
     raise AssertionError("worker did not finish")
 
 
-def make_engine(recorder=None, transcriber=None, llm=None, history=None):
+def make_engine(recorder=None, transcriber=None, llm=None, history=None, talk=None):
     return Engine(
         recorder=recorder or FakeRecorder(),
         transcriber=transcriber or FakeTranscriber(),
         llm=llm or FakeLLM(),
         history=history,
+        talk=talk,
     )
 
 
-def test_happy_path_delivers_reply_once():
+def test_happy_path_delivers_reply_once_with_relation():
     eng = make_engine()
-    eng.start("Bravo 2")
-    eng.stop("Bravo 2", "15")
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", "CTX")
     res = wait_done(eng)
-    assert (res.status, res.text, res.unit) == ("reply", "Roger that.", "Bravo 2")
+    assert (res.status, res.text, res.unit, res.relation) == ("reply", "Roger that.", "Bravo 2", "friendly")
     assert eng.poll().status == "idle"
+
+
+def test_context_and_relation_reach_the_llm():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm)
+    eng.start("id1", "Opfor 1")
+    eng.stop("id1", "Opfor 1", "enemy", "Time 14:05")
+    wait_done(eng)
+    assert llm.calls[0]["relation"] == "enemy"
+    assert llm.calls[0]["context"] == "Time 14:05"
+
+
+def test_unknown_relation_is_normalised_to_friendly():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm)
+    eng.start("id1", "x")
+    eng.stop("id1", "x", "martian", "")
+    assert wait_done(eng).relation == "friendly"
+    assert llm.calls[0]["relation"] == "friendly"
 
 
 def test_poll_is_pending_while_worker_runs():
@@ -86,8 +108,8 @@ def test_poll_is_pending_while_worker_runs():
             return "slow"
 
     eng = make_engine(transcriber=SlowTranscriber())
-    eng.start("u")
-    eng.stop("u", "1")
+    eng.start("id1", "u")
+    eng.stop("id1", "u", "friendly", "")
     assert eng.poll().status == "pending"
     assert wait_done(eng).status == "reply"
 
@@ -95,8 +117,8 @@ def test_poll_is_pending_while_worker_runs():
 def test_empty_transcript_gives_didnt_catch_that_and_skips_llm():
     llm = FakeLLM()
     eng = make_engine(transcriber=FakeTranscriber(text="   "), llm=llm)
-    eng.start("u")
-    eng.stop("u", "1")
+    eng.start("id1", "u")
+    eng.stop("id1", "u", "friendly", "")
     res = wait_done(eng)
     assert res.status == "empty"
     assert res.text == EMPTY_REPLY
@@ -105,8 +127,8 @@ def test_empty_transcript_gives_didnt_catch_that_and_skips_llm():
 
 def test_gemini_error_becomes_error_result_not_exception():
     eng = make_engine(llm=FakeLLM(exc=GeminiError("Gemini returned HTTP 500: boom")))
-    eng.start("u")
-    eng.stop("u", "1")
+    eng.start("id1", "u")
+    eng.stop("id1", "u", "friendly", "")
     res = wait_done(eng)
     assert res.status == "error"
     assert "HTTP 500" in res.text
@@ -114,8 +136,8 @@ def test_gemini_error_becomes_error_result_not_exception():
 
 def test_unexpected_exception_is_contained_as_generic_error():
     eng = make_engine(llm=FakeLLM(exc=RuntimeError("kaboom")))
-    eng.start("u")
-    eng.stop("u", "1")
+    eng.start("id1", "u")
+    eng.stop("id1", "u", "friendly", "")
     res = wait_done(eng)
     assert res.status == "error"
     assert res.text == GENERIC_ERROR
@@ -123,48 +145,55 @@ def test_unexpected_exception_is_contained_as_generic_error():
 
 def test_transcription_failure_is_error_result():
     eng = make_engine(transcriber=FakeTranscriber(exc=RuntimeError("no model")))
-    eng.start("u")
-    eng.stop("u", "1")
+    eng.start("id1", "u")
+    eng.stop("id1", "u", "friendly", "")
     assert wait_done(eng).status == "error"
 
 
 def test_stop_without_start_raises():
     with pytest.raises(EngineError):
-        make_engine().stop("u", "1")
+        make_engine().stop("id1", "u", "friendly", "")
 
 
 def test_double_start_raises():
     eng = make_engine()
-    eng.start("u")
+    eng.start("id1", "u")
     with pytest.raises(EngineError):
-        eng.start("u")
+        eng.start("id1", "u")
 
 
 def test_microphone_failure_on_start_leaves_engine_idle():
     eng = make_engine(recorder=FakeRecorder(fail_start=MicrophoneError("no device")))
     with pytest.raises(MicrophoneError):
-        eng.start("u")
+        eng.start("id1", "u")
     assert eng.recording is False
     with pytest.raises(EngineError):
-        eng.stop("u", "1")
+        eng.stop("id1", "u", "friendly", "")
 
 
-def test_history_feeds_later_turns_and_is_capped_at_five():
+def test_history_is_kept_per_unit_and_capped_at_five():
     llm = FakeLLM()
-    eng = make_engine(llm=llm, history=History(5))
-    for i in range(7):
-        eng.start("u")
-        eng.stop("u", "1")
+    eng = make_engine(llm=llm, history=PerUnitHistory(5))
+    for _ in range(7):
+        eng.start("id-a", "Alpha")
+        eng.stop("id-a", "Alpha", "friendly", "")
         wait_done(eng)
     assert len(llm.calls[-1]["history"]) == 5
-    assert llm.calls[-1]["history"][-1].user == "hello there"
+    eng.start("id-b", "Bravo")
+    eng.stop("id-b", "Bravo", "friendly", "")
+    wait_done(eng)
+    assert llm.calls[-1]["history"] == []
 
 
 def test_failed_turns_are_not_added_to_history():
-    llm = FakeLLM(exc=GeminiError("down"))
-    h = History(5)
-    eng = make_engine(llm=llm, history=h)
-    eng.start("u")
-    eng.stop("u", "1")
+    h = PerUnitHistory(5)
+    eng = make_engine(llm=FakeLLM(exc=GeminiError("down")), history=h)
+    eng.start("id1", "u")
+    eng.stop("id1", "u", "friendly", "")
     wait_done(eng)
-    assert len(h) == 0
+    assert h.turns("id1") == []
+
+
+def test_talk_settings_are_exposed_for_the_mod():
+    eng = make_engine(talk=TalkSettings(key=33, key_name="F", range_m=30))
+    assert eng.talk_settings() == TalkSettings(33, "F", 30)

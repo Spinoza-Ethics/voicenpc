@@ -13,10 +13,9 @@ from typing import Any
 
 DEFAULT_PORT = 8765
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
-DEFAULT_PERSONA = (
-    "You are a calm, concise AI squadmate in an Arma 3 squad. "
-    "Reply in one or two short sentences, in character, as if over the radio."
-)
+DEFAULT_TALK_KEY = 54  # DirectInput code for Right Shift
+DEFAULT_TALK_KEY_NAME = "Right Shift"
+DEFAULT_TALK_RANGE_M = 20
 VALID_PTT_MODES = ("hold",)
 PLACEHOLDER_KEY = "PASTE-YOUR-GEMINI-KEY-HERE"
 
@@ -26,28 +25,42 @@ class ConfigError(ValueError):
 
 
 @dataclass(frozen=True)
+class TalkSettings:
+    """What the game needs to know about push-to-talk: key and distance."""
+
+    key: int = DEFAULT_TALK_KEY
+    key_name: str = DEFAULT_TALK_KEY_NAME
+    range_m: int = DEFAULT_TALK_RANGE_M
+
+
+@dataclass(frozen=True)
 class Config:
     gemini_api_key: str
     gemini_model: str = DEFAULT_MODEL
     port: int = DEFAULT_PORT
     ptt_mode: str = "hold"
-    persona: str = DEFAULT_PERSONA
     max_history_turns: int = 5
     sample_rate: int = 16000
     whisper_model: str = "base.en"
+    ptt_key: int = DEFAULT_TALK_KEY
+    ptt_key_name: str = DEFAULT_TALK_KEY_NAME
+    talk_range_m: int = DEFAULT_TALK_RANGE_M
     extra: dict[str, Any] = field(default_factory=dict, compare=False)
+
+    def talk_settings(self) -> TalkSettings:
+        return TalkSettings(key=self.ptt_key, key_name=self.ptt_key_name, range_m=self.talk_range_m)
 
     def redacted(self) -> dict[str, Any]:
         """Config as a dict safe to print: the API key is masked."""
-        data = {
+        return {
             "gemini_api_key": _mask(self.gemini_api_key),
             "gemini_model": self.gemini_model,
             "port": self.port,
             "ptt_mode": self.ptt_mode,
-            "persona": self.persona,
+            "ptt_key_name": self.ptt_key_name,
+            "talk_range_m": self.talk_range_m,
             "whisper_model": self.whisper_model,
         }
-        return data
 
 
 def _mask(secret: str) -> str:
@@ -56,10 +69,15 @@ def _mask(secret: str) -> str:
     return "*" * (len(secret) - 4) + secret[-4:]
 
 
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def parse_config(data: Any) -> Config:
     """Validate a decoded JSON object and build a Config.
 
     Raises ConfigError with a message that names the offending field.
+    Unknown fields (such as the old "persona") are ignored.
     """
     if not isinstance(data, dict):
         raise ConfigError("config root must be a JSON object")
@@ -81,16 +99,24 @@ def parse_config(data: Any) -> Config:
         raise ConfigError("gemini_model must be a non-empty string")
 
     port = data.get("port", DEFAULT_PORT)
-    if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+    if not _is_int(port) or not 1 <= port <= 65535:
         raise ConfigError("port must be an integer between 1 and 65535")
 
     ptt_mode = data.get("ptt_mode", "hold")
     if ptt_mode not in VALID_PTT_MODES:
         raise ConfigError(f"ptt_mode must be one of {', '.join(VALID_PTT_MODES)}")
 
-    persona = data.get("persona", DEFAULT_PERSONA)
-    if not isinstance(persona, str) or not persona.strip():
-        raise ConfigError("persona must be a non-empty string")
+    ptt_key = data.get("ptt_key", DEFAULT_TALK_KEY)
+    if not _is_int(ptt_key) or not 1 <= ptt_key <= 255:
+        raise ConfigError("ptt_key must be an integer between 1 and 255 (a DirectInput key code)")
+
+    ptt_key_name = data.get("ptt_key_name", DEFAULT_TALK_KEY_NAME)
+    if not isinstance(ptt_key_name, str) or not ptt_key_name.strip():
+        raise ConfigError("ptt_key_name must be a non-empty string")
+
+    talk_range_m = data.get("talk_range_m", DEFAULT_TALK_RANGE_M)
+    if not _is_int(talk_range_m) or not 2 <= talk_range_m <= 200:
+        raise ConfigError("talk_range_m must be an integer between 2 and 200 metres")
 
     whisper_model = data.get("whisper_model", "base.en")
     if not isinstance(whisper_model, str) or not whisper_model.strip():
@@ -101,8 +127,10 @@ def parse_config(data: Any) -> Config:
         gemini_model=model.strip(),
         port=port,
         ptt_mode=ptt_mode,
-        persona=persona.strip(),
         whisper_model=whisper_model.strip(),
+        ptt_key=ptt_key,
+        ptt_key_name=ptt_key_name.strip(),
+        talk_range_m=talk_range_m,
     )
 
 

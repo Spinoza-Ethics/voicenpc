@@ -4,6 +4,7 @@ import pytest
 
 from history import Turn
 from llm import GeminiClient, GeminiError, check_key
+from prompts import BASE_RULES, system_instruction
 
 KEY = "AIzaSECRETKEY1234"
 
@@ -29,12 +30,12 @@ class Recorder:
 
 
 def make(transport):
-    return GeminiClient(KEY, "gemini-2.0-flash", "Be brief.", transport=transport)
+    return GeminiClient(KEY, "gemini-2.0-flash", transport=transport)
 
 
 def test_success_returns_reply_text():
     t = Recorder()
-    assert make(t).generate("Where are we?", unit="Bravo", distance="12") == "Copy that."
+    assert make(t).generate("Where are we?", relation="friendly", context="Grid 0123") == "Copy that."
 
 
 def test_key_is_sent_in_header_not_url():
@@ -45,15 +46,36 @@ def test_key_is_sent_in_header_not_url():
     assert headers["x-goog-api-key"] == KEY
 
 
-def test_request_includes_persona_history_and_context():
+def test_system_instruction_comes_from_the_relation_persona():
+    t = Recorder()
+    make(t).generate("hi", relation="enemy")
+    text = t.calls[0][2]["systemInstruction"]["parts"][0]["text"]
+    assert text == system_instruction("enemy")
+    assert BASE_RULES in text
+
+
+def test_request_includes_history_and_situation_block():
     t = Recorder()
     history = [Turn("first", "reply one"), Turn("second", "reply two")]
-    make(t).generate("now", unit="Bravo 2", distance="30", history=history)
-    body = t.calls[0][2]
-    assert body["systemInstruction"]["parts"][0]["text"] == "Be brief."
-    texts = [c["parts"][0]["text"] for c in body["contents"]]
+    make(t).generate("now", relation="friendly", context="TIME 14:05\nGrid 0123", history=history)
+    texts = [c["parts"][0]["text"] for c in t.calls[0][2]["contents"]]
     assert texts[:4] == ["first", "reply one", "second", "reply two"]
-    assert "Bravo 2" in texts[-1] and "30 m" in texts[-1] and texts[-1].endswith("now")
+    assert texts[-1].startswith("SITUATION:\nTIME 14:05")
+    assert texts[-1].endswith("PLAYER SAYS: now")
+
+
+def test_missing_context_is_marked_unknown():
+    t = Recorder()
+    make(t).generate("hi")
+    assert "SITUATION:\nunknown" in t.calls[0][2]["contents"][-1]["parts"][0]["text"]
+
+
+def test_generation_is_capped_and_mildly_creative():
+    t = Recorder()
+    make(t).generate("hi")
+    config = t.calls[0][2]["generationConfig"]
+    assert config["maxOutputTokens"] == 300
+    assert config["temperature"] == 0.6
 
 
 def test_http_error_raises_and_scrubs_key_from_message():
@@ -127,4 +149,4 @@ def test_empty_reply_raises():
 
 def test_empty_api_key_rejected():
     with pytest.raises(GeminiError):
-        GeminiClient("", "m", "p", transport=Recorder())
+        GeminiClient("", "m", transport=Recorder())

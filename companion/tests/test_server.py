@@ -4,8 +4,9 @@ import urllib.request
 
 import pytest
 
+from config import TalkSettings
 from engine import EngineError, Result
-from server import format_result, make_server, sanitize
+from server import MAX_BODY_BYTES, format_result, make_server, sanitize
 
 
 class FakeEngine:
@@ -15,16 +16,19 @@ class FakeEngine:
         self.next_poll = Result("idle")
         self.fail = None
 
-    def start(self, unit=""):
+    def start(self, unit_id="", name=""):
         if self.fail:
             raise self.fail
-        self.started.append(unit)
+        self.started.append((unit_id, name))
 
-    def stop(self, unit="", distance=""):
-        self.stopped.append((unit, distance))
+    def stop(self, unit_id="", name="", relation="", context=""):
+        self.stopped.append((unit_id, name, relation, context))
 
     def poll(self):
         return self.next_poll
+
+    def talk_settings(self):
+        return TalkSettings()
 
 
 @pytest.fixture
@@ -50,18 +54,35 @@ def test_health(server):
     assert call(base, "/health", method="GET") == "ok"
 
 
-def test_start_and_stop_forward_unit_and_distance(server):
+def test_start_forwards_unit_id_and_name(server):
     base, eng = server
-    assert call(base, "/start", b"Bravo 2") == "ok"
-    assert call(base, "/stop", b"Bravo 2|14.5") == "ok"
-    assert eng.started == ["Bravo 2"]
-    assert eng.stopped == [("Bravo 2", "14.5")]
+    assert call(base, "/start", b"id1|Bravo 2") == "ok"
+    assert eng.started == [("id1", "Bravo 2")]
+
+
+def test_stop_forwards_relation_and_context_even_with_pipes_and_newlines(server):
+    base, eng = server
+    assert call(base, "/stop", b"id1|Bravo 2|enemy|Time 14:05\na|b") == "ok"
+    assert eng.stopped == [("id1", "Bravo 2", "enemy", "Time 14:05\na|b")]
+
+
+def test_large_situation_report_is_accepted_intact(server):
+    base, eng = server
+    context = "x" * 9000
+    assert call(base, "/stop", f"id1|Bravo|friendly|{context}".encode()) == "ok"
+    assert eng.stopped[0][3] == context
+    assert MAX_BODY_BYTES >= 16384
+
+
+def test_config_route_returns_key_name_and_range(server):
+    base, _ = server
+    assert json.loads(call(base, "/config")) == [54, "Right Shift", 20]
 
 
 def test_engine_error_is_reported_in_body_with_prefix(server):
     base, eng = server
     eng.fail = EngineError("already recording")
-    assert call(base, "/start", b"u") == "error|already recording"
+    assert call(base, "/start", b"id|u") == "error|already recording"
 
 
 def test_microphone_failure_is_reported_plainly(server):
@@ -69,16 +90,15 @@ def test_microphone_failure_is_reported_plainly(server):
 
     base, eng = server
     eng.fail = MicrophoneError("could not open microphone: no device")
-    reply = call(base, "/start", b"u")
+    reply = call(base, "/start", b"id|u")
     assert reply.startswith("error|") and "microphone" in reply.lower()
 
 
-def test_poll_returns_parseable_simple_array(server):
+def test_poll_returns_parseable_three_item_array(server):
     base, eng = server
-    eng.next_poll = Result("reply", 'He said "copy", over.\nNow.')
-    raw = call(base, "/poll")
-    status, text = json.loads(raw)
-    assert status == "reply"
+    eng.next_poll = Result("reply", 'He said "copy", over.\nNow.', relation="enemy")
+    status, text, relation = json.loads(call(base, "/poll"))
+    assert (status, relation) == ("reply", "enemy")
     assert '"' not in text and "\n" not in text
     assert "copy" in text
 
@@ -110,5 +130,7 @@ def test_sanitize_truncates_long_text():
     assert len(sanitize("x" * 5000)) == 1500
 
 
-def test_format_result_is_compact_json():
-    assert format_result(Result("empty", "Didn't catch that.")) == '["empty","Didn\'t catch that."]'
+def test_format_result_is_compact_json_with_relation():
+    assert format_result(Result("empty", "Didn't catch that.", "friendly")) == (
+        '["empty","Didn\'t catch that.","friendly"]'
+    )

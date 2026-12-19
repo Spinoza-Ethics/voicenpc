@@ -83,10 +83,24 @@ def test_companion_down_returns_error_string_and_does_not_crash(port):
 
 def test_round_trip_through_echo_companion(companion):
     _, fn = load()
-    assert call(fn, "start|Bravo 2") == "ok"
-    assert call(fn, "stop|Bravo 2|12") == "ok"
-    assert call(fn, "poll") == '["reply","echo from Bravo 2 at 12 m"]'
-    assert call(fn, "poll") == '["idle",""]'
+    assert call(fn, "start|id1|Bravo 2") == "ok"
+    assert call(fn, "stop|id1|Bravo 2|enemy|Time 14:05") == "ok"
+    assert call(fn, "poll") == '["reply","echo from Bravo 2 (enemy) ctx 10 chars","enemy"]'
+    assert call(fn, "poll") == '["idle","","friendly"]'
+
+
+def test_config_returns_talk_key_and_range(companion):
+    _, fn = load()
+    assert call(fn, "config") == '[54,"Right Shift",20]'
+
+
+def test_large_situation_report_passes_through_intact(companion):
+    _, fn = load()
+    context = "x" * 8000
+    assert call(fn, f"start|id1|Bravo|") == "ok"
+    assert call(fn, f"stop|id1|Bravo|friendly|{context}", size=16384) == "ok"
+    assert call(fn, "poll", size=16384) == '["reply","echo from Bravo (friendly) ctx 8000 chars","friendly"]'
+
 
 
 def test_unknown_command_is_rejected_without_contacting_companion(port):

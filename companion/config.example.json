@@ -3,6 +3,8 @@
   "gemini_model": "gemini-3.5-flash-lite",
   "port": 8765,
   "ptt_mode": "hold",
-  "persona": "You are a calm, concise AI squadmate in an Arma 3 squad. Reply in one or two short sentences, in character, as if over the radio.",
+  "ptt_key": 54,
+  "ptt_key_name": "Right Shift",
+  "talk_range_m": 20,
   "whisper_model": "base.en"
 }

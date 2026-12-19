@@ -1,11 +1,12 @@
-"""Conversation history capped at a fixed number of turns.
+"""Conversation memory, kept separately for each NPC.
 
-A turn is one user utterance plus the assistant reply to it.
+A turn is one user utterance plus the assistant reply to it. Only the transcript
+and the reply are stored, never the situation report, to keep requests small.
 """
 
 from __future__ import annotations
 
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass
 
 
@@ -15,24 +16,35 @@ class Turn:
     assistant: str
 
 
-class History:
-    def __init__(self, max_turns: int = 5) -> None:
-        if max_turns < 1:
-            raise ValueError("max_turns must be at least 1")
-        self._turns: deque[Turn] = deque(maxlen=max_turns)
+class PerUnitHistory:
+    """Last `max_turns` turns for each NPC, for at most `max_units` NPCs.
 
-    @property
-    def max_turns(self) -> int:
-        return self._turns.maxlen or 0
+    The least recently used NPC is forgotten first.
+    """
 
-    def add(self, user: str, assistant: str) -> None:
-        self._turns.append(Turn(user=user, assistant=assistant))
+    def __init__(self, max_turns: int = 5, max_units: int = 20) -> None:
+        if max_turns < 1 or max_units < 1:
+            raise ValueError("max_turns and max_units must be at least 1")
+        self._max_turns = max_turns
+        self._max_units = max_units
+        self._units: OrderedDict[str, deque[Turn]] = OrderedDict()
 
-    def turns(self) -> list[Turn]:
-        return list(self._turns)
+    def turns(self, unit_id: str) -> list[Turn]:
+        turns = self._units.get(unit_id)
+        if turns is None:
+            return []
+        self._units.move_to_end(unit_id)
+        return list(turns)
 
-    def __len__(self) -> int:
-        return len(self._turns)
+    def add(self, unit_id: str, user: str, assistant: str) -> None:
+        turns = self._units.get(unit_id)
+        if turns is None:
+            turns = deque(maxlen=self._max_turns)
+            self._units[unit_id] = turns
+        turns.append(Turn(user=user, assistant=assistant))
+        self._units.move_to_end(unit_id)
+        while len(self._units) > self._max_units:
+            self._units.popitem(last=False)
 
     def clear(self) -> None:
-        self._turns.clear()
+        self._units.clear()

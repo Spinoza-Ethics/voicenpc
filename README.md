@@ -63,7 +63,7 @@ It refuses to finish if `config.json` or your API key would end up in the releas
 | Companion | `cd companion; python -m pytest tests` |
 | DLL (build it first) | `cd dll; python -m pytest tests` |
 | Mod function list and PBO packer | `python -m pytest tools` |
-| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py` |
+| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py` |
 
 ## Release test checklist
 
@@ -82,13 +82,18 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 
 **In game** (BattlEye off, `@VocalNPC` ticked, singleplayer or Editor Preview, AI soldier in your group)
 - [ ] "Vocal NPC loaded" appears in chat at mission start.
-- [ ] Hold Right Shift, ask a question, let go. The squadmate answers in side chat within a few seconds.
-- [ ] The companion window shows "You said: ..." and the reply.
-- [ ] Ask a follow-up that depends on the last answer. The reply makes sense (it remembers recent turns).
-- [ ] Tap Right Shift without speaking. You get "Didn't catch that."
-- [ ] Close the companion and press Right Shift. You get "companion is not running".
-- [ ] With no AI in your group, press Right Shift. You get "no AI squadmate with a radio in your group".
-- [ ] Turn BattlEye on and restart. Pressing Right Shift says the DLL did not load.
+- [ ] Companion start shows the talk key. Press a key, choose F, and within ~10 s chat says "talk key is now F" and F works.
+- [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds (side chat for friendlies, chat with name for enemies and civilians).
+- [ ] Standing more than `talk_range_m` away and pressing the key says "no one close enough to talk to".
+- [ ] Two NPCs in range: looking at one talks to that one.
+- [ ] "Where are the enemies?" gets direction, distance and grid that match what you see. "How many rounds have you got?" matches the magazine.
+- [ ] "What time is it? Where are we?" is correct. "How should we take that hill?" uses the real terrain.
+- [ ] An enemy answers evasively and a civilian answers in plain words.
+- [ ] Ask a follow-up that depends on the last answer. The reply makes sense.
+- [ ] Tap the talk key without speaking. You get "Didn't catch that."
+- [ ] Close the companion and press the key. You get "companion is not running".
+- [ ] Turn BattlEye on and restart. Pressing the key says the DLL did not load.
+- [ ] `--verbose` shows the situation report is not cut off in a busy mission, and no stutter on key release.
 
 **Wrap-up**
 - [ ] Note any confusing step in `README.txt` and fix the wording.
@@ -98,14 +103,22 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 
 | Mod call | Companion route | Reply |
 |---|---|---|
-| `"vocal_bridge" callExtension "start\|<unit>"` | `POST /start` | `ok` or `error\|<message>` |
-| `"vocal_bridge" callExtension "stop\|<unit>\|<distance>"` | `POST /stop` | `ok` or `error\|<message>` |
-| `"vocal_bridge" callExtension "poll"` | `POST /poll` | `["<status>","<text>"]` |
+| `"vocal_bridge" callExtension "config"` | `POST /config` | `[dik,"key name",range_m]` |
+| `"vocal_bridge" callExtension "start\|<id>\|<unit>"` | `POST /start` | `ok` or `error\|<message>` |
+| `"vocal_bridge" callExtension "stop\|<id>\|<unit>\|<relation>\|<situation>"` | `POST /stop` | `ok` or `error\|<message>` |
+| `"vocal_bridge" callExtension "poll"` | `POST /poll` | `["<status>","<text>","<relation>"]` |
 
-Statuses: `pending`, `reply`, `empty`, `error`, `idle`. The companion port is `port` in `config.json` (default 8765). The DLL uses the `VN_PORT` environment variable, default 8765.
+`<relation>` is `friendly`, `enemy` or `civilian`. `<situation>` is the plain-text report built by `mod\functions\fn_buildContext.sqf`. Only the first four `|` separate fields, so the report may contain pipes. Statuses: `pending`, `reply`, `empty`, `error`, `idle`. The companion port is `port` in `config.json` (default 8765). The DLL uses the `VN_PORT` environment variable, default 8765.
+
+## Tuning the NPCs
+
+- Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are in `companion\prompts.py`. Edit them in your editor and restart the companion.
+- Talk key and talk range: `ptt_key`, `ptt_key_name` and `talk_range_m` in `config.json`. The companion asks for a new talk key at each start. The mod picks up changes within about 10 s.
+- The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`.
 
 ## Things to know
 
 - Every `mod\functions\fn_<name>.sqf` must be listed in `mod\config.cpp` under `CfgFunctions`. If one is missing, the game fails silently: the key does nothing and no error is logged. `python -m pytest tools` checks this.
 - The DLL is not signed, so BattlEye blocks it. Players must turn BattlEye off.
 - Arma logs are in `%LOCALAPPDATA%\Arma 3\*.rpt`. Search for `VocalNPC`.
+- The mod, DLL and companion must be released together: the bridge protocol changed in 0.2.

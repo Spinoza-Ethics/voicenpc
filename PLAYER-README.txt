@@ -33,18 +33,29 @@ INSTALL (once)
 PLAY (every time)
 ====================================================================
 1. Double-click companion.exe. Wait until it says READY.
-   Leave that window open while you play.
+   For a few seconds at start it shows the talk key and asks if you
+   want to change it: press any key, then the key you want to use,
+   or Esc to keep the current one. Leave that window open while you play.
 
 2. Open the Arma 3 Launcher.
-   - Mods tab: tick "@VocalNPC".
-   - Turn BattlEye OFF (the mod will not work with BattlEye on).
-   - Click Play.
+    - Mods tab: tick "@VocalNPC".
+    - Turn BattlEye OFF (the mod will not work with BattlEye on).
+    - Click Play.
 
-3. Start a singleplayer mission or the Editor (press Preview),
-   with at least one AI soldier in your group.
+3. Start a singleplayer mission or the Editor (press Preview).
 
-4. Hold RIGHT SHIFT, speak, then let go.
-   A few seconds later your squadmate answers in side chat.
+4. Walk within 20 m of an AI soldier and look at them (or stand right
+   next to them). Hold the talk key (Right Shift by default), speak,
+   then let go. Friendly soldiers answer in side chat. Enemies and
+   civilians answer in the chat with their name.
+
+5. Ask what you want to know, for example:
+    - "Where are the enemies?"  (direction, distance, grid)
+    - "How many rounds have you got?"
+    - "What time is it? Where are we?"
+    - "How should we take that hill?"  (advice uses the terrain)
+   The AI only knows what it can see or has heard. It answers from
+   its own point of view.
 
 ====================================================================
 IF SOMETHING GOES WRONG
@@ -57,12 +68,11 @@ Look at the message in game, or in the companion window.
 "mod DLL did not load"
     BattlEye is on. Turn it off in the Launcher and restart Arma 3.
 
-"no AI squadmate with a radio in your group"
-    Add an AI soldier to your group. Normal soldiers already carry
-    a radio.
+"no one close enough to talk to (within 20 m)"
+    Walk closer to the soldier or civilian you want to talk to.
 
 "Didn't catch that."
-    Hold Right Shift the whole time you talk. Check Windows is using
+    Hold the talk key the whole time you talk. Check Windows is using
     the right microphone (Settings > System > Sound > Input).
 
 "Microphone problem"
@@ -83,10 +93,12 @@ Nothing happens at all
 ====================================================================
 GOOD TO KNOW
 ====================================================================
-- Your voice is turned into text on your own PC. Only the text is
-  sent to Google Gemini.
+- Your voice is turned into text on your own PC. Only the text, plus a
+  short report of what the NPC can see (time, position, nearby enemies,
+  ammo), is sent to Google Gemini.
 - Your API key is stored only in config.json next to companion.exe.
   Do not share that file.
 - Singleplayer only for now.
 - Settings live in config.json (open it with Notepad). For example
-  "gemini_model" picks which Gemini model answers you.
+  "gemini_model" picks which Gemini model answers you, "ptt_key_name"
+  shows the talk key, and "talk_range_m" sets how close you must be.

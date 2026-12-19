@@ -1,13 +1,15 @@
 """Localhost HTTP bridge between the DLL and the engine.
 
-Routes (all POST, bodies are plain text):
-  /start   body: unit name             -> "ok" | "error|<message>"
-  /stop    body: "unit|distance"       -> "ok" | "error|<message>"
-  /poll    body: ignored               -> ["<status>","<text>"]
-  /health  GET                         -> "ok"
+Routes (all POST with plain-text bodies, except /health):
+  /config  body: ignored                          -> [dik,"key name",range_m]
+  /start   body: "id|name"                        -> "ok" | "error|<message>"
+  /stop    body: "id|name|relation|context"       -> "ok" | "error|<message>"
+  /poll    body: ignored                          -> ["<status>","<text>","<relation>"]
+  /health  GET                                    -> "ok"
 
-Replies are sanitised so SQF's parseSimpleArray can read them: double quotes
-become single quotes and line breaks become spaces.
+Only the first three '|' separate fields; the situation report may contain
+pipes. Replies are sanitised so SQF's parseSimpleArray can read them: double
+quotes become single quotes and line breaks become spaces.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ from engine import EngineError, Result
 log = logging.getLogger("companion.server")
 
 MAX_REPLY_CHARS = 1500
-MAX_BODY_BYTES = 4096
+MAX_BODY_BYTES = 16384  # situation reports are up to ~8 KB of text
 
 
 def sanitize(text: str) -> str:
@@ -33,7 +35,17 @@ def sanitize(text: str) -> str:
 
 
 def format_result(result: Result) -> str:
-    return json.dumps([result.status, sanitize(result.text)], separators=(",", ":"))
+    return json.dumps([result.status, sanitize(result.text), result.relation], separators=(",", ":"))
+
+
+def format_config(engine: Any) -> str:
+    settings = engine.talk_settings()
+    return json.dumps([settings.key, sanitize(settings.key_name), settings.range_m], separators=(",", ":"))
+
+
+def _split_fields(body: str, count: int) -> list[str]:
+    parts = body.split("|", count - 1)
+    return parts + [""] * (count - len(parts))
 
 
 def make_handler(engine: Any) -> type[BaseHTTPRequestHandler]:
@@ -64,14 +76,22 @@ def make_handler(engine: Any) -> type[BaseHTTPRequestHandler]:
         def do_POST(self) -> None:  # noqa: N802
             body = self._body()
             try:
-                if self.path == "/start":
-                    log.debug("start request from %s", body or "?")
-                    engine.start(unit=body.replace("|", "/"))
+                if self.path == "/config":
+                    self._send(200, format_config(engine))
+                elif self.path == "/start":
+                    unit_id, name = _split_fields(body, 2)
+                    log.debug("start request from %s", name or "?")
+                    engine.start(unit_id=unit_id, name=name.replace("|", "/"))
                     self._send(200, "ok")
                 elif self.path == "/stop":
-                    log.debug("stop request: %s", body)
-                    unit, _, distance = body.partition("|")
-                    engine.stop(unit=unit.replace("|", "/"), distance=distance.replace("|", "/"))
+                    unit_id, name, relation, context = _split_fields(body, 4)
+                    log.debug("stop request from %s (%s)", name or "?", relation)
+                    engine.stop(
+                        unit_id=unit_id,
+                        name=name.replace("|", "/"),
+                        relation=relation,
+                        context=context,
+                    )
                     self._send(200, "ok")
                 elif self.path == "/poll":
                     self._send(200, format_result(engine.poll()))

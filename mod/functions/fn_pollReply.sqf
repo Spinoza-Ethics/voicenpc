@@ -1,14 +1,15 @@
 /*
     VN_fnc_pollReply
-    Param: target AI unit. Polls the companion every 0.5 s until it returns a
-    final result, then speaks it in side chat as the AI unit (or in system chat
-    if the unit has died). Gives up after 45 s.
+    Params: [npc, relation]. Polls the companion every 0.5 s until it returns a
+    final result, then shows it. Friendly NPCs answer in side chat. Enemies and
+    civilians answer in system chat with their name, because side chat is only
+    seen by the player's own side. Gives up after 45 s.
 
-    Companion poll results are simple arrays: ["<status>","<text>"].
+    Companion poll results are simple arrays: ["<status>","<text>","<relation>"].
     Statuses: pending | reply | empty | error | idle.
 */
 
-params ["_target"];
+params ["_npc", "_relation"];
 
 VN_polling = true;
 
@@ -25,17 +26,17 @@ while {!_done && time < _deadline} do {
     };
 
     private _parsed = parseSimpleArray _raw;
-    _parsed params [["_status", ""], ["_text", ""]];
+    _parsed params [["_status", ""], ["_text", ""], ["_rel", _relation]];
 
     switch (_status) do {
         case "pending": {};
         case "reply";
         case "empty";
         case "error": {
-            if (alive _target) then {
-                _target sideChat _text;
+            if (alive _npc && {_rel == "friendly"}) then {
+                _npc sideChat _text;
             } else {
-                systemChat _text;
+                systemChat format ["%1: %2", name _npc, _text];
             };
             _done = true;
         };

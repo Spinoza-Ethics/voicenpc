@@ -30,6 +30,10 @@ class CfgFunctions
             class findTarget {};
             class unitName {};
             class notifyError {};
+            class relation {};
+            class dirText {};
+            class buildContext {};
+            class syncConfig {};
         };
     };
 };

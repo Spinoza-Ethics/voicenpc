@@ -3,6 +3,7 @@ import json
 import pytest
 
 import main
+from config import load_config
 from llm import GeminiError
 
 
@@ -98,12 +99,86 @@ def test_port_in_use_says_companion_is_already_running(tmp_path, capsys):
 
 def test_echo_engine_round_trip():
     eng = main.EchoEngine()
-    eng.start("Bravo 2")
-    eng.stop("Bravo 2", "12")
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "enemy", "abc")
     res = eng.poll()
     assert res.status == "reply"
-    assert res.text == "echo from Bravo 2 at 12 m"
+    assert res.text == "echo from Bravo 2 (enemy) ctx 3 chars"
+    assert res.relation == "enemy"
     assert eng.poll().status == "idle"
+
+
+class FakeTime:
+    """Fake clock: sleep() advances time instead of waiting."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def clock(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def write_key_config(path):
+    path.write_text(json.dumps({"gemini_api_key": "AIzaGOODKEY"}), encoding="utf-8")
+    return load_config(path)
+
+
+def test_no_key_pressed_keeps_the_default_and_leaves_file_alone(tmp_path, capsys):
+    path = tmp_path / "config.json"
+    cfg = write_key_config(path)
+    t = FakeTime()
+    out = main.choose_talk_key(
+        path, cfg, pressed=lambda: False,
+        capture=lambda: pytest.fail("must not capture"), wait=5, sleep=t.sleep, clock=t.clock,
+    )
+    assert out.ptt_key == 54
+    assert json.loads(path.read_text(encoding="utf-8")) == {"gemini_api_key": "AIzaGOODKEY"}
+    assert "Talk key: Right Shift" in capsys.readouterr().err
+
+
+def test_pressed_key_is_saved_and_the_api_key_is_kept(tmp_path, capsys):
+    path = tmp_path / "config.json"
+    cfg = write_key_config(path)
+    presses = iter([True])
+    t = FakeTime()
+    out = main.choose_talk_key(
+        path, cfg, pressed=lambda: next(presses, False), capture=lambda: (0x21, "F"),
+        wait=5, sleep=t.sleep, clock=t.clock,
+    )
+    assert (out.ptt_key, out.ptt_key_name) == (0x21, "F")
+    assert json.loads(path.read_text(encoding="utf-8")) == {
+        "gemini_api_key": "AIzaGOODKEY", "ptt_key": 0x21, "ptt_key_name": "F",
+    }
+    assert "AIzaGOODKEY" not in capsys.readouterr().err
+
+
+def test_cancelled_capture_changes_nothing(tmp_path):
+    path = tmp_path / "config.json"
+    cfg = write_key_config(path)
+    presses = iter([True])
+    t = FakeTime()
+    out = main.choose_talk_key(
+        path, cfg, pressed=lambda: next(presses, False), capture=lambda: None,
+        wait=5, sleep=t.sleep, clock=t.clock,
+    )
+    assert out.ptt_key == 54
+    assert "ptt_key" not in json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_arma_conflict_warns_but_still_saves(tmp_path, capsys):
+    path = tmp_path / "config.json"
+    cfg = write_key_config(path)
+    presses = iter([True])
+    t = FakeTime()
+    out = main.choose_talk_key(
+        path, cfg, pressed=lambda: next(presses, False), capture=lambda: (0x11, "W"),
+        wait=5, sleep=t.sleep, clock=t.clock,
+    )
+    assert out.ptt_key_name == "W"
+    assert "already used by Arma" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("flag", ["--echo"])

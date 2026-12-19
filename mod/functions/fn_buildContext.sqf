@@ -1,0 +1,173 @@
+/*
+    VN_fnc_buildContext
+    Params: [npc, relation]. Returns a plain-text SITUATION report from the NPC's
+    point of view: time and weather, its own state and position, its weapons and
+    kit, the enemies it has spotted or heard, its squad, nearby vehicles, and the
+    player. It is sent with every question so the reply can use real facts.
+
+    Rules that keep it honest:
+    - Enemies are listed only if the NPC knows about them (knowsAbout).
+      Enemies it only heard get a rough position, not the true one.
+    - Directions are compass points plus a clock position, where 12 o'clock is
+      the player's facing. Distances come from the NPC.
+    - The text is capped at 8000 characters.
+*/
+
+params ["_npc", "_relation"];
+
+private _lines = [];
+private _add = { params ["_t"]; _lines pushBack _t; };
+
+private _pos = getPosATL _npc;
+private _grp = group _npc;
+
+private _nameOf = {
+    params ["_c"];
+    if (_c == "") then { "none" } else { getText (configFile >> "CfgWeapons" >> _c >> "displayName") }
+};
+
+private _itemName = {
+    params ["_c"];
+    private _n = getText (configFile >> "CfgMagazines" >> _c >> "displayName");
+    if (_n == "") then { _n = getText (configFile >> "CfgWeapons" >> _c >> "displayName"); };
+    if (_n == "") then { _n = _c; };
+    _n
+};
+
+// --- Key for the reader ---------------------------------------------------
+["Directions are compass points plus a clock position, 12 o'clock = the player's facing. Distances are from the NPC."] call _add;
+
+// --- Time and weather ------------------------------------------------------
+private _hh = floor dayTime;
+private _mm = floor ((dayTime - _hh) * 60);
+private _hhText = str _hh;
+if (_hh < 10) then { _hhText = "0" + _hhText; };
+private _mmText = str _mm;
+if (_mm < 10) then { _mmText = "0" + _mmText; };
+private _daypart = if (sunOrMoon > 0.5) then { "daylight" } else { "night" };
+
+private _windFrom = ((wind select 0) atan2 (wind select 1)) + 180;
+if (_windFrom < 0) then { _windFrom = _windFrom + 360; };
+
+["TIME: " + _hhText + ":" + _mmText + " (" + _daypart + "). Overcast " + str (round (overcast * 100)) + " percent, rain " + str (round (rain * 100)) + " percent, fog " + str (round (fog * 100)) + " percent. Wind " + str (round (vectorMagnitude wind)) + " m/s from " + str (round _windFrom) + " degrees."] call _add;
+
+// --- The NPC itself ---------------------------------------------------------
+private _veh = vehicle _npc;
+private _where = "on foot";
+if (_veh != _npc) then {
+    private _seat = (assignedVehicleRole _npc) param [0, "passenger"];
+    _where = "in " + getText (configFile >> "CfgVehicles" >> typeOf _veh >> "displayName") + " as " + _seat;
+};
+private _relText = switch (_relation) do {
+    case "enemy": { "ENEMY to the player" };
+    case "civilian": { "CIVILIAN" };
+    default { "FRIENDLY to the player" };
+};
+private _callsign = groupId _grp;
+private _leaderText = if (leader _grp == _npc) then { ", group leader" } else { "" };
+[format ["YOU: %1, %2, %3, %4%5. Group %6. Health %7 percent, stance %8, behaviour %9, %10.",
+    name _npc, rank _npc, getText (configFile >> "CfgVehicles" >> typeOf _npc >> "displayName"),
+    _relText, _leaderText, _callsign, round ((1 - damage _npc) * 100), stance _npc, behaviour _npc, _where]] call _add;
+
+// --- Position and terrain --------------------------------------------------
+private _alt = round ((getPosASL _npc) select 2);
+private _agl = round (_pos select 2);
+private _locs = nearestLocations [_pos, ["NameCity", "NameCityCapital", "NameVillage", "NameLocal", "Hill", "NameMarine"], 3000];
+private _locText = "no named place within 3 km";
+if (count _locs > 0) then {
+    private _loc = _locs select 0;
+    _locText = "nearest named place " + text _loc + " " + ([_pos, locationPosition _loc] call VN_fnc_dirText);
+};
+private _cover = nearestTerrainObjects [_pos, ["TREE", "BUSH", "ROCK", "HOUSE", "WALL"], 50, false];
+private _coverText = if (count _cover >= 15) then { "dense cover" } else { if (count _cover >= 5) then { "light cover" } else { "open ground" } };
+private _roof = lineIntersectsSurfaces [
+    ATLToASL [_pos select 0, _pos select 1, (_pos select 2) + 1.5],
+    ATLToASL [_pos select 0, _pos select 1, (_pos select 2) + 25],
+    _npc, objNull, true, 1
+];
+private _shelter = if (count _roof > 0) then { "roof overhead (inside or under cover)" } else { "open sky" };
+private _waterText = if (surfaceIsWater _pos) then { ", standing in water" } else { "" };
+[format ["POSITION: grid %1, altitude %2 m above sea level, %3 m above ground, facing %4 degrees. %5. %6, %7%8. Nearest road: %9.",
+    mapGridPosition _npc, _alt, _agl, round (getDir _npc), _locText, _coverText, _shelter, _waterText,
+    if (count (_pos nearRoads 50) > 0) then { "on or next to a road" } else { "none within 50 m" }]] call _add;
+
+// --- Weapons and kit --------------------------------------------------------
+private _cur = currentWeapon _npc;
+private _inMag = if (_cur == "") then { 0 } else { _npc ammo _cur };
+private _compat = if (_cur == "") then { [] } else { compatibleMagazines _cur };
+private _spareN = 0;
+private _spareRounds = 0;
+{
+    _x params ["_mcls", "_mrounds"];
+    if (_mcls in _compat) then {
+        _spareN = _spareN + 1;
+        _spareRounds = _spareRounds + _mrounds;
+    };
+} forEach (magazinesAmmo _npc);
+
+[format ["WEAPONS: holding %1 (%2 rounds in the magazine, %3 spare magazines with %4 rounds). Primary %5, handgun %6, launcher %7.",
+    [_cur] call _nameOf, _inMag, _spareN, _spareRounds,
+    [primaryWeapon _npc] call _nameOf, [handgunWeapon _npc] call _nameOf, [secondaryWeapon _npc] call _nameOf]] call _add;
+
+private _counts = createHashMap;
+{
+    private _n = [_x] call _itemName;
+    _counts set [_n, (_counts getOrDefault [_n, 0]) + 1];
+} forEach ((magazines _npc) + (assignedItems _npc) + (uniformItems _npc) + (vestItems _npc) + (backpackItems _npc));
+private _invParts = [];
+{ _invParts pushBack (_x + " x" + str (_counts get _x)); } forEach (keys _counts);
+if (count _invParts == 0) then { _invParts = ["nothing"]; };
+["INVENTORY: " + (((_invParts select [0, 20]) joinString ", ")) + "."] call _add;
+
+// --- Enemies this NPC knows about --------------------------------------------
+private _enemyCount = 0;
+{
+    if (_enemyCount < 12 && {alive _x} && {_x != _npc}) then {
+        private _kn = _npc knowsAbout _x;
+        private _known = if (_kn >= 2) then { "identified" } else { if (_kn >= 1) then { "spotted" } else { "heard, unsure" } };
+        private _tp = getPosATL _x;
+        if (_kn < 1) then { _tp = _tp vectorAdd [(random 60) - 30, (random 60) - 30, 0]; };
+        private _tInVeh = if (vehicle _x != _x) then { ", in a vehicle" } else { "" };
+        private _tBehind = if (count (lineIntersectsSurfaces [eyePos _npc, eyePos _x, _npc, _x, true, 1]) > 0) then { ", behind cover" } else { "" };
+        [format ["ENEMY: %1 (%2), %3, %4, %5 m from you, grid %6, altitude difference %7 m%8%9.",
+            getText (configFile >> "CfgVehicles" >> typeOf _x >> "displayName"), str side _x, _known,
+            [_pos, _tp] call VN_fnc_dirText, round (_npc distance _tp), mapGridPosition _tp,
+            round ((_tp select 2) - (_pos select 2)), _tInVeh, _tBehind]] call _add;
+        _enemyCount = _enemyCount + 1;
+    };
+} forEach (_npc targets [true, 1500]);
+if (_enemyCount == 0) then { ["ENEMY: none known to you."] call _add; };
+
+// --- Squad members -----------------------------------------------------------
+private _mateCount = 0;
+{
+    if (_x != _npc && {alive _x} && {_mateCount < 10}) then {
+        [format ["SQUAD: %1, %2, %3, %4 m away, health %5 percent.",
+            name _x, rank _x, [_pos, getPosATL _x] call VN_fnc_dirText, round (_npc distance _x), round ((1 - damage _x) * 100)]] call _add;
+        _mateCount = _mateCount + 1;
+    };
+} forEach (units _grp);
+if (_mateCount == 0) then { ["SQUAD: you are alone."] call _add; };
+
+// --- Vehicles nearby ---------------------------------------------------------
+private _vehCount = 0;
+{
+    if (_vehCount < 8 && {alive _x} && {_x != _veh}) then {
+        [format ["VEHICLE: %1 (%2), %3.",
+            getText (configFile >> "CfgVehicles" >> typeOf _x >> "displayName"), str side _x,
+            [_pos, getPosATL _x] call VN_fnc_dirText]] call _add;
+        _vehCount = _vehCount + 1;
+    };
+} forEach (_npc nearEntities [["LandVehicle", "Air", "Ship"], 500]);
+
+// --- The player ------------------------------------------------------------
+private _plWeapon = currentWeapon player;
+private _plRounds = if (_plWeapon == "") then { 0 } else { player ammo _plWeapon };
+private _plVeh = if (vehicle player != player) then { ", in a vehicle" } else { "" };
+[format ["PLAYER: %1, %2, %3 from you, health %4 percent, stance %5%6. Holding %7 with %8 rounds in the magazine.",
+    name player, rank player, [_pos, getPosATL player] call VN_fnc_dirText,
+    round ((1 - damage player) * 100), stance player, _plVeh, [_plWeapon] call _nameOf, _plRounds]] call _add;
+
+private _text = _lines joinString (toString [10]);
+if (count _text > 8000) then { _text = _text select [0, 8000]; };
+_text

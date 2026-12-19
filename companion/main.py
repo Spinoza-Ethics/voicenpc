@@ -6,7 +6,8 @@
   python main.py --verbose              show technical logs
 
 On first run (or when the key is missing) it asks for a Gemini API key in the
-console, checks it with Google, and saves it to config.json.
+console, checks it with Google, and saves it to config.json. Each start it also
+lets you change the push-to-talk key for a few seconds.
 """
 
 from __future__ import annotations
@@ -15,11 +16,21 @@ import argparse
 import json
 import logging
 import sys
+import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable
 
-from config import DEFAULT_PORT, PLACEHOLDER_KEY, Config, ConfigError, load_config
+from config import (
+    DEFAULT_PORT,
+    PLACEHOLDER_KEY,
+    Config,
+    ConfigError,
+    TalkSettings,
+    load_config,
+)
 from engine import EngineError, Result
+from keys import ARMA_CONFLICTS, capture_key, key_is_down
 from llm import GeminiError, check_key
 from server import make_server
 
@@ -32,6 +43,9 @@ TEMPLATE = {
     "gemini_model": "gemini-3.5-flash-lite",
     "port": DEFAULT_PORT,
     "ptt_mode": "hold",
+    "ptt_key": 54,
+    "ptt_key_name": "Right Shift",
+    "talk_range_m": 20,
     "whisper_model": "base.en",
 }
 
@@ -51,40 +65,52 @@ class EchoEngine:
     def __init__(self) -> None:
         self._pending: list[Result] = []
         self._recording = False
-        self._unit = ""
+        self._name = ""
 
-    def start(self, unit: str = "") -> None:
+    def talk_settings(self) -> TalkSettings:
+        return TalkSettings()
+
+    def start(self, unit_id: str = "", name: str = "") -> None:
         if self._recording:
             raise EngineError("already recording")
         self._recording = True
-        self._unit = unit
+        self._name = name
 
-    def stop(self, unit: str = "", distance: str = "") -> None:
+    def stop(self, unit_id: str = "", name: str = "", relation: str = "friendly", context: str = "") -> None:
         if not self._recording:
             raise EngineError("not recording")
         self._recording = False
-        self._pending.append(Result("reply", f"echo from {unit or self._unit} at {distance or '?'} m"))
+        text = f"echo from {name or self._name} ({relation}) ctx {len(context)} chars"
+        self._pending.append(Result("reply", text, name or self._name, relation))
 
     def poll(self) -> Result:
         return self._pending.pop(0) if self._pending else Result("idle")
 
 
 class DeferredEngine:
-    """Lets the server claim its port before the slow speech model loads."""
+    """Lets the server claim its port before the slow speech model loads.
 
-    def __init__(self) -> None:
+    /config is answered right away from the talk settings, so the game can
+    learn the talk key even while the speech model is still loading.
+    """
+
+    def __init__(self, talk: TalkSettings | None = None) -> None:
         self.target: Any | None = None
+        self._talk = talk or TalkSettings()
 
     def _ready(self) -> Any:
         if self.target is None:
             raise EngineError("Companion is still starting. Try again in a few seconds.")
         return self.target
 
-    def start(self, unit: str = "") -> None:
-        self._ready().start(unit=unit)
+    def talk_settings(self) -> TalkSettings:
+        return self._talk
 
-    def stop(self, unit: str = "", distance: str = "") -> None:
-        self._ready().stop(unit=unit, distance=distance)
+    def start(self, unit_id: str = "", name: str = "") -> None:
+        self._ready().start(unit_id=unit_id, name=name)
+
+    def stop(self, unit_id: str = "", name: str = "", relation: str = "friendly", context: str = "") -> None:
+        self._ready().stop(unit_id=unit_id, name=name, relation=relation, context=context)
 
     def poll(self) -> Result:
         return self.target.poll() if self.target is not None else Result("idle")
@@ -158,6 +184,60 @@ def load_or_setup(path: Path, interactive: bool) -> Config | None:
         return None
 
 
+# -- talk key --------------------------------------------------------------------
+
+
+def console_key_pressed() -> bool:
+    """True once if a key was pressed in this console (the key is consumed)."""
+    import msvcrt
+
+    if msvcrt.kbhit():
+        msvcrt.getch()
+        return True
+    return False
+
+
+def _save_talk_key(path: Path, dik: int, name: str) -> None:
+    data = _read_json(path)  # read-modify-write: the API key and other settings stay
+    data["ptt_key"] = dik
+    data["ptt_key_name"] = name
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def choose_talk_key(
+    path: Path,
+    cfg: Config,
+    pressed: Callable[[], bool],
+    capture: Callable[[], tuple[int, str] | None],
+    wait: float = 5.0,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> Config:
+    """Show the current talk key, give the player a few seconds to change it."""
+    say(f"Talk key: {cfg.ptt_key_name}. Press any key within {wait:g} s to change it.")
+    deadline = clock() + wait
+    changing = False
+    while clock() < deadline:
+        if pressed():
+            changing = True
+            break
+        sleep(0.05)
+    if not changing:
+        return cfg
+
+    say("Press the new talk key now (Esc to cancel).")
+    picked = capture()
+    if picked is None:
+        say(f"Talk key unchanged: {cfg.ptt_key_name}.")
+        return cfg
+    dik, name = picked
+    if name in ARMA_CONFLICTS:
+        say(f"Warning: {name} is already used by Arma 3. It still works, but Arma may also react to it.")
+    _save_talk_key(path, dik, name)
+    say(f"Talk key set to {name}. Saved to {path}.")
+    return replace(cfg, ptt_key=dik, ptt_key_name=name)
+
+
 # -- startup --------------------------------------------------------------------
 
 
@@ -173,8 +253,8 @@ def build_engine(cfg: Config) -> Any:
     return Engine(
         recorder=Recorder(sample_rate=cfg.sample_rate),
         transcriber=transcriber,
-        llm=GeminiClient(cfg.gemini_api_key, cfg.gemini_model, cfg.persona),
-        history=None,
+        llm=GeminiClient(cfg.gemini_api_key, cfg.gemini_model),
+        talk=cfg.talk_settings(),
     )
 
 
@@ -215,10 +295,15 @@ def main(argv: list[str] | None = None) -> int:
         cfg = load_or_setup(args.config, interactive)
         if cfg is None:
             return EXIT_CONFIG
+        if interactive:
+            cfg = choose_talk_key(
+                args.config, cfg, console_key_pressed, lambda: capture_key(key_is_down)
+            )
         log.debug("config: %s", json.dumps(cfg.redacted()))
 
     port = args.port if args.port is not None else (cfg.port if cfg else DEFAULT_PORT)
-    engine = DeferredEngine()
+    talk = cfg.talk_settings() if cfg else TalkSettings()
+    engine = DeferredEngine(talk)
     try:
         server = make_server("127.0.0.1", port, engine)
     except OSError:
@@ -235,9 +320,9 @@ def main(argv: list[str] | None = None) -> int:
 
     say()
     say("Vocal NPC companion is READY." + ("  (echo test mode)" if cfg is None else ""))
-    say("  - Leave this window open while you play.")
-    say("  - In Arma 3: hold Right Shift, speak, then let go.")
-    say("  - To stop: close this window.")
+    say(f"  - Talk key: {talk.key_name}. Hold it, speak, then let go.")
+    say(f"  - Walk within {talk.range_m} m of an NPC and look at them (or stand near them) to talk.")
+    say("  - Leave this window open while you play. To stop: close this window.")
     say()
     return serve(server)
 

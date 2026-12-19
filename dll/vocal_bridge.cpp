@@ -1,9 +1,13 @@
 // vocal_bridge_x64.dll: thin Arma 3 extension that forwards callExtension
 // commands to the Python companion on 127.0.0.1 over WinHTTP.
 //
-// SQF usage:  "vocal_bridge" callExtension "start|Unit Name"
-//             "vocal_bridge" callExtension "stop|Unit Name|12.5"
+// SQF usage:  "vocal_bridge" callExtension "config"
+//             "vocal_bridge" callExtension "start|<id>|<unit name>"
+//             "vocal_bridge" callExtension "stop|<id>|<unit name>|<relation>|<situation text>"
 //             "vocal_bridge" callExtension "poll"
+//
+// The situation text may contain '|' (only the first four separators are
+// structural), so the DLL forwards everything after the command unchanged.
 //
 // The companion port is read from the VN_PORT environment variable and
 // defaults to 8765 (must match config.json).
@@ -34,7 +38,7 @@ constexpr DWORD kSendMs = 2000;
 constexpr DWORD kReceiveMs = 3000;
 const char* const kUnreachable = "error|companion unreachable";
 const char* const kBadCommand = "error|unknown command";
-const char* const kVersion = "VocalNpc bridge 0.1";
+const char* const kVersion = "VocalNpc bridge 0.2";
 
 INTERNET_PORT ResolvePort() {
     wchar_t buf[16] = {};
@@ -119,7 +123,7 @@ void Split(const std::string& input, std::string& cmd, std::string& rest) {
 std::string Dispatch(const std::string& function) {
     std::string cmd, rest;
     Split(function, cmd, rest);
-    if (cmd == "start" || cmd == "stop" || cmd == "poll") {
+    if (cmd == "start" || cmd == "stop" || cmd == "poll" || cmd == "config") {
         std::string body = Forward(cmd, rest);
         return body.empty() ? std::string("error|empty companion reply") : body;
     }

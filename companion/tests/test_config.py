@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from config import DEFAULT_PORT, ConfigError, load_config, parse_config
+from config import DEFAULT_PORT, ConfigError, TalkSettings, load_config, parse_config
 
 GOOD = {"gemini_api_key": "AIzaSECRETKEY1234", "gemini_model": "gemini-2.0-flash", "port": 9000}
 
@@ -85,3 +85,46 @@ def test_load_config_invalid_json(tmp_path):
     p.write_text("{not json", encoding="utf-8")
     with pytest.raises(ConfigError, match="not valid JSON"):
         load_config(p)
+
+
+# -- talk key and range -------------------------------------------------------
+
+
+def test_talk_defaults_are_right_shift_and_20_metres():
+    cfg = parse_config({"gemini_api_key": "k"})
+    assert cfg.talk_settings() == TalkSettings(key=54, key_name="Right Shift", range_m=20)
+
+
+def test_talk_settings_come_from_the_file():
+    cfg = parse_config(dict(GOOD, ptt_key=33, ptt_key_name="F", talk_range_m=30))
+    assert cfg.talk_settings() == TalkSettings(key=33, key_name="F", range_m=30)
+
+
+@pytest.mark.parametrize("key", [0, 256, "33", True, 1.5])
+def test_bad_ptt_key_is_rejected(key):
+    with pytest.raises(ConfigError, match="ptt_key"):
+        parse_config(dict(GOOD, ptt_key=key))
+
+
+@pytest.mark.parametrize("name", ["", "   ", 5])
+def test_bad_ptt_key_name_is_rejected(name):
+    with pytest.raises(ConfigError, match="ptt_key_name"):
+        parse_config(dict(GOOD, ptt_key_name=name))
+
+
+@pytest.mark.parametrize("value", [1, 201, "20", True])
+def test_bad_talk_range_is_rejected(value):
+    with pytest.raises(ConfigError, match="talk_range_m"):
+        parse_config(dict(GOOD, talk_range_m=value))
+
+
+def test_old_persona_field_is_ignored():
+    cfg = parse_config(dict(GOOD, persona="be a pirate"))
+    assert not hasattr(cfg, "persona")
+
+
+def test_redacted_shows_talk_settings_but_no_persona():
+    shown = parse_config(GOOD).redacted()
+    assert shown["ptt_key_name"] == "Right Shift"
+    assert shown["talk_range_m"] == 20
+    assert "persona" not in shown
