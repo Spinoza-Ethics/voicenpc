@@ -65,7 +65,7 @@ private _relText = switch (_relation) do {
 };
 private _callsign = groupId _grp;
 private _leaderText = if (leader _grp == _npc) then { ", group leader" } else { "" };
-[format ["YOU: %1, %2, %3, %4%5. Group %6. Health %7 percent, stance %8, behaviour %9, %10.",
+[format ["YOU: your name is %1. Rank %2, %3, %4%5. Squad callsign %6 is the group name, not your name. Health %7 percent, stance %8, behaviour %9, %10.",
     name _npc, rank _npc, getText (configFile >> "CfgVehicles" >> typeOf _npc >> "displayName"),
     _relText, _leaderText, _callsign, round ((1 - damage _npc) * 100), stance _npc, behaviour _npc, _where]] call _add;
 
@@ -149,6 +149,24 @@ private _invParts = [];
 if (count _invParts == 0) then { _invParts = ["nothing"]; };
 ["INVENTORY: " + (((_invParts select [0, 20]) joinString ", ")) + "."] call _add;
 
+// --- The player's kit (always sent, so the NPC knows what the player carries) --
+private _plWeapons = [];
+{
+    if (_x != "") then { _plWeapons pushBack ([_x] call _nameOf); };
+} forEach [primaryWeapon player, handgunWeapon player, secondaryWeapon player];
+if (count _plWeapons == 0) then { _plWeapons = ["no weapons"]; };
+
+private _plCounts = createHashMap;
+{
+    private _n = [_x] call _itemName;
+    _plCounts set [_n, (_plCounts getOrDefault [_n, 0]) + 1];
+} forEach ((magazines player) + (assignedItems player) + (uniformItems player) + (vestItems player) + (backpackItems player));
+private _plParts = [];
+{ _plParts pushBack (_x + " x" + str (_plCounts get _x)); } forEach (keys _plCounts);
+if (count _plParts == 0) then { _plParts = ["nothing"]; };
+
+["PLAYER INVENTORY: weapons " + (_plWeapons joinString ", ") + ". Carrying " + ((_plParts select [0, 25]) joinString ", ") + "."] call _add;
+
 // --- Enemies this NPC knows about (nearest first) ---------------------------
 private _pairs = [];
 {
@@ -206,8 +224,8 @@ private _vehCount = 0;
 private _plWeapon = currentWeapon player;
 private _plRounds = if (_plWeapon == "") then { 0 } else { player ammo _plWeapon };
 private _plVeh = if (vehicle player != player) then { ", in a vehicle" } else { "" };
-[format ["PLAYER: %1, %2, %3 from you, health %4 percent, stance %5%6. Holding %7 with %8 rounds in the magazine.",
-    name player, rank player, [_pos, getPosATL player] call VN_fnc_dirText,
+[format ["PLAYER: %1, %2, %3 from you, grid %4, health %5 percent, stance %6%7. Holding %8 with %9 rounds in the magazine.",
+    name player, rank player, [_pos, getPosATL player] call VN_fnc_dirText, mapGridPosition player,
     round ((1 - damage player) * 100), stance player, _plVeh, [_plWeapon] call _nameOf, _plRounds]] call _add;
 
 private _text = _lines joinString (toString [10]);

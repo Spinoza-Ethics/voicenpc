@@ -86,5 +86,30 @@ def test_holding_a_rifle_alone_makes_a_soldier():
     assert role_from_context(report) == ROLE_SOLDIER
 
 
-def test_got_alone_does_not_pull_in_the_inventory_line():
+def test_got_alone_does_not_pull_in_the_npc_inventory_line():
     assert labels(select_context(REPORT, "I got a question for you")) == ["YOU"]
+
+
+def test_player_inventory_is_always_sent_even_for_casual_chat():
+    assert labels(select_context(REPORT_WITH_PLAYER_KIT, "hi there")) == ["YOU", "PLAYER INVENTORY"]
+
+
+def test_player_inventory_line_is_passed_through_unchanged():
+    picked = select_context(REPORT_WITH_PLAYER_KIT, "hi there")
+    assert "PLAYER INVENTORY: " + PLAYER_KIT_LINE_BODY in picked
+
+
+def test_player_inventory_is_listed_for_a_carrying_question():
+    assert labels(select_context(REPORT_WITH_PLAYER_KIT, "what are you carrying")) == [
+        "YOU",
+        "INVENTORY",
+        "PLAYER INVENTORY",
+    ]
+
+
+def test_grid_question_pulls_in_position_line():
+    assert "POSITION" in labels(select_context(REPORT, "what's your grid?"))
+
+
+PLAYER_KIT_LINE_BODY = "Rifle MX 6.5 mm (28 rounds in the magazine), handgun 9 mm, 6 magazines, frag grenade x1, first aid kit x2, backpack radio."
+REPORT_WITH_PLAYER_KIT = REPORT + "\nPLAYER INVENTORY: " + PLAYER_KIT_LINE_BODY

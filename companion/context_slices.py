@@ -14,6 +14,8 @@ ROLE_SOLDIER = "soldier"
 ROLE_CIVILIAN = "civilian"
 
 CORE_LABEL = "YOU"
+# Always sent: who the NPC is and what the player is carrying.
+ALWAYS_LABELS = frozenset({CORE_LABEL, "PLAYER INVENTORY"})
 FULL_PHRASES = ("full report", "sitrep", "everything")
 
 TRIGGERS: dict[str, frozenset[str]] = {
@@ -60,7 +62,7 @@ def select_context(report: str, player_text: str) -> str:
 
     words = set(_WORD.findall(text))
     wanted = {label for label, triggers in TRIGGERS.items() if words & triggers}
-    picked = [line for line in lines if _label(line) == CORE_LABEL or _label(line) in wanted]
+    picked = [line for line in lines if _label(line) in ALWAYS_LABELS or _label(line) in wanted]
     return "\n".join(picked)
 
 

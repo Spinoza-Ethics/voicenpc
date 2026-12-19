@@ -56,5 +56,24 @@ def test_profile_is_added_to_the_instruction():
     assert text.startswith(BASE_RULES)
 
 
+def test_rules_tell_the_npc_its_own_name_not_its_callsign():
+    lowered = " ".join(BASE_RULES.lower().split())
+    assert "your name is in the you line" in lowered
+    assert "callsign" in lowered
+    assert "not your name" in lowered
+
+
+def test_rules_describe_compass_directions_and_meters():
+    lowered = " ".join(BASE_RULES.lower().split())
+    assert "north east" in lowered
+    assert "meters" in lowered
+
+
+def test_rules_cover_the_player_inventory_and_grid():
+    lowered = " ".join(BASE_RULES.lower().split())
+    assert "player inventory" in lowered
+    assert "grid" in lowered
+
+
 def test_no_profile_means_no_profile_section():
     assert system_instruction("enemy") == f"{BASE_RULES}\n\n{PERSONAS['enemy']}"
