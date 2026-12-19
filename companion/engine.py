@@ -114,7 +114,14 @@ class Engine:
                 context=context,
             )
             self._jobs += 1
-        samples = self._recorder.stop()
+        try:
+            samples = self._recorder.stop()
+        except Exception as exc:  # noqa: BLE001 - the mic can fail mid-recording
+            log.error("recording failed to stop: %s", exc)
+            with self._lock:
+                self._results.append(Result(STATUS_ERROR, "Recording failed. Try again.", job.name, job.relation))
+                self._jobs -= 1
+            return
         worker = threading.Thread(target=self._process, args=(samples, job), daemon=True)
         worker.start()
 

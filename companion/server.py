@@ -30,12 +30,21 @@ MAX_BODY_BYTES = 16384  # situation reports are up to ~8 KB of text
 
 
 def sanitize(text: str) -> str:
-    cleaned = text.replace('"', "'").replace("\r", " ").replace("\n", " ").replace("\t", " ")
-    return cleaned[:MAX_REPLY_CHARS]
+    """Make text safe for SQF: printable ASCII only, no quotes or backslashes."""
+    out = []
+    for ch in text.replace('"', "'").replace("\\", "/"):
+        if ch.isspace():
+            out.append(" ")
+        elif " " < ch <= "~":
+            out.append(ch)
+        else:
+            out.append("?")
+    return "".join(out)[:MAX_REPLY_CHARS]
 
 
 def format_result(result: Result) -> str:
-    return json.dumps([result.status, sanitize(result.text), result.relation], separators=(",", ":"))
+    # Built by hand, not json.dumps: JSON escapes such as \u2014 would reach SQF unchanged.
+    return f'["{sanitize(result.status)}","{sanitize(result.text)}","{sanitize(result.relation)}"]'
 
 
 def format_config(engine: Any) -> str:
@@ -62,9 +71,11 @@ def make_handler(engine: Any) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(data)
 
         def _body(self) -> str:
-            length = int(self.headers.get("Content-Length") or 0)
-            if length > MAX_BODY_BYTES:
-                length = MAX_BODY_BYTES
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            length = max(0, min(length, MAX_BODY_BYTES))
             return self.rfile.read(length).decode("utf-8", errors="replace").strip()
 
         def do_GET(self) -> None:  # noqa: N802

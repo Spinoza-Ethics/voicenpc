@@ -171,6 +171,19 @@ def test_microphone_failure_on_start_leaves_engine_idle():
         eng.stop("id1", "u", "friendly", "")
 
 
+def test_recorder_failure_on_stop_reports_an_error_instead_of_hanging_polls():
+    class BrokenStopRecorder(FakeRecorder):
+        def stop(self):
+            raise RuntimeError("device unplugged")
+
+    eng = make_engine(recorder=BrokenStopRecorder())
+    eng.start("id1", "u")
+    eng.stop("id1", "u", "friendly", "")
+    res = wait_done(eng)
+    assert res.status == "error"
+    assert eng.poll().status == "idle"
+
+
 def test_history_is_kept_per_unit_and_capped_at_five():
     llm = FakeLLM()
     eng = make_engine(llm=llm, history=PerUnitHistory(5))

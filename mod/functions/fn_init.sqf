@@ -8,6 +8,7 @@ if (!hasInterface) exitWith {};
 
 VN_recording = false;
 VN_polling = false;
+VN_keyDown = false;
 VN_target = objNull;
 
 // Defaults until the companion answers. VN_fnc_syncConfig overwrites them.
@@ -27,13 +28,20 @@ if (isNil "VN_pttKeys") then { VN_pttKeys = [54]; };
 
     _display displayAddEventHandler ["KeyDown", {
         params ["_display", "_key"];
-        if (_key in VN_pttKeys) then { call VN_fnc_pttStart; };
+        // Key auto-repeat fires KeyDown again while held; only the first one counts.
+        if (_key in VN_pttKeys && {!VN_keyDown}) then {
+            VN_keyDown = true;
+            call VN_fnc_pttStart;
+        };
         false
     }];
 
     _display displayAddEventHandler ["KeyUp", {
         params ["_display", "_key"];
-        if (_key in VN_pttKeys) then { call VN_fnc_pttStop; };
+        if (_key in VN_pttKeys) then {
+            VN_keyDown = false;
+            call VN_fnc_pttStop;
+        };
         false
     }];
 };

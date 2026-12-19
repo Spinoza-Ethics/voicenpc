@@ -20,29 +20,29 @@ while {!_done && time < _deadline} do {
     sleep 0.5;
 
     private _raw = "vocal_bridge" callExtension "poll";
-    if ((_raw select [0, 1]) != "[") exitWith {
+    if ((_raw select [0, 1]) != "[") then {
         [_raw] call VN_fnc_notifyError;
         _done = true;
-    };
+    } else {
+        private _parsed = parseSimpleArray _raw;
+        _parsed params [["_status", ""], ["_text", ""], ["_rel", _relation]];
 
-    private _parsed = parseSimpleArray _raw;
-    _parsed params [["_status", ""], ["_text", ""], ["_rel", _relation]];
-
-    switch (_status) do {
-        case "pending": {};
-        case "reply";
-        case "empty";
-        case "error": {
-            if (alive _npc && {_rel == "friendly"}) then {
-                _npc sideChat _text;
-            } else {
-                systemChat format ["%1: %2", name _npc, _text];
+        switch (_status) do {
+            case "pending": {};
+            case "reply";
+            case "empty";
+            case "error": {
+                if (alive _npc && {_rel == "friendly"}) then {
+                    _npc sideChat _text;
+                } else {
+                    systemChat format ["%1: %2", name _npc, _text];
+                };
+                _done = true;
             };
-            _done = true;
-        };
-        default {
-            // "idle": the companion has no job for us; stop polling.
-            _done = true;
+            default {
+                // "idle": the companion has no job for us; stop polling.
+                _done = true;
+            };
         };
     };
 };

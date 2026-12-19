@@ -69,6 +69,15 @@ private _leaderText = if (leader _grp == _npc) then { ", group leader" } else { 
     name _npc, rank _npc, getText (configFile >> "CfgVehicles" >> typeOf _npc >> "displayName"),
     _relText, _leaderText, _callsign, round ((1 - damage _npc) * 100), stance _npc, behaviour _npc, _where]] call _add;
 
+// --- Group orders -------------------------------------------------------------
+private _wpIdx = currentWaypoint _grp;
+private _wpPos = waypointPosition [_grp, _wpIdx];
+private _orders = "no current order, holding position";
+if !(_wpPos isEqualTo [0, 0, 0]) then {
+    _orders = format ["current order %1, %2", waypointType [_grp, _wpIdx], [getPosATL _npc, _wpPos] call VN_fnc_dirText];
+};
+["ORDERS: " + _orders + "."] call _add;
+
 // --- Position and terrain --------------------------------------------------
 private _alt = round ((getPosASL _npc) select 2);
 private _agl = round (_pos select 2);
@@ -90,6 +99,27 @@ private _waterText = if (surfaceIsWater _pos) then { ", standing in water" } els
 [format ["POSITION: grid %1, altitude %2 m above sea level, %3 m above ground, facing %4 degrees. %5. %6, %7%8. Nearest road: %9.",
     mapGridPosition _npc, _alt, _agl, round (getDir _npc), _locText, _coverText, _shelter, _waterText,
     if (count (_pos nearRoads 50) > 0) then { "on or next to a road" } else { "none within 50 m" }]] call _add;
+
+// --- High ground: highest terrain 200 m and 500 m away, in 8 directions ------
+private _baseH = getTerrainHeightASL _pos;
+private _hiDiff = 0;
+private _hiPos = _pos;
+{
+    private _r = _x;
+    for "_d" from 0 to 315 step 45 do {
+        private _p = [(_pos select 0) + (sin _d) * _r, (_pos select 1) + (cos _d) * _r, 0];
+        private _diff = (getTerrainHeightASL _p) - _baseH;
+        if (_diff > _hiDiff) then {
+            _hiDiff = _diff;
+            _hiPos = _p;
+        };
+    };
+} forEach [200, 500];
+private _hiText = "no high ground within 500 m";
+if (_hiDiff > 10) then {
+    _hiText = format ["highest ground %1 m above the NPC, %2", round _hiDiff, [_pos, _hiPos] call VN_fnc_dirText];
+};
+["HIGH GROUND: " + _hiText + "."] call _add;
 
 // --- Weapons and kit --------------------------------------------------------
 private _cur = currentWeapon _npc;
@@ -119,31 +149,43 @@ private _invParts = [];
 if (count _invParts == 0) then { _invParts = ["nothing"]; };
 ["INVENTORY: " + (((_invParts select [0, 20]) joinString ", ")) + "."] call _add;
 
-// --- Enemies this NPC knows about --------------------------------------------
+// --- Enemies this NPC knows about (nearest first) ---------------------------
+private _pairs = [];
+{
+    if (alive _x && {_x != _npc}) then { _pairs pushBack [_npc distance _x, _x]; };
+} forEach (_npc targets [true, 1500]);
+_pairs = [_pairs, [], { _x select 0 }, "ASCEND"] call BIS_fnc_sortBy;
+
 private _enemyCount = 0;
 {
-    if (_enemyCount < 12 && {alive _x} && {_x != _npc}) then {
-        private _kn = _npc knowsAbout _x;
+    if (_enemyCount < 12) then {
+        private _t = _x select 1;
+        private _kn = _npc knowsAbout _t;
         private _known = if (_kn >= 2) then { "identified" } else { if (_kn >= 1) then { "spotted" } else { "heard, unsure" } };
-        private _tp = getPosATL _x;
-        if (_kn < 1) then { _tp = _tp vectorAdd [(random 60) - 30, (random 60) - 30, 0]; };
-        private _tInVeh = if (vehicle _x != _x) then { ", in a vehicle" } else { "" };
-        private _tBehind = if (count (lineIntersectsSurfaces [eyePos _npc, eyePos _x, _npc, _x, true, 1]) > 0) then { ", behind cover" } else { "" };
-        [format ["ENEMY: %1 (%2), %3, %4, %5 m from you, grid %6, altitude difference %7 m%8%9.",
-            getText (configFile >> "CfgVehicles" >> typeOf _x >> "displayName"), str side _x, _known,
-            [_pos, _tp] call VN_fnc_dirText, round (_npc distance _tp), mapGridPosition _tp,
-            round ((_tp select 2) - (_pos select 2)), _tInVeh, _tBehind]] call _add;
+        private _tp = getPosATL _t;
+        private _extra = "";
+        if (_kn < 1) then {
+            // Only heard: a rough position, and no details the NPC could not see.
+            _tp = _tp vectorAdd [(random 60) - 30, (random 60) - 30, 0];
+        } else {
+            if (vehicle _t != _t) then { _extra = _extra + ", in a vehicle" };
+            if (count (lineIntersectsSurfaces [eyePos _npc, eyePos _t, _npc, _t, true, 1]) > 0) then { _extra = _extra + ", behind cover" };
+        };
+        [format ["ENEMY: %1 (%2), %3, %4, grid %5, altitude difference %6 m%7.",
+            getText (configFile >> "CfgVehicles" >> typeOf _t >> "displayName"), str side _t, _known,
+            [_pos, _tp] call VN_fnc_dirText, mapGridPosition _tp,
+            round ((_tp select 2) - (_pos select 2)), _extra]] call _add;
         _enemyCount = _enemyCount + 1;
     };
-} forEach (_npc targets [true, 1500]);
+} forEach _pairs;
 if (_enemyCount == 0) then { ["ENEMY: none known to you."] call _add; };
 
 // --- Squad members -----------------------------------------------------------
 private _mateCount = 0;
 {
     if (_x != _npc && {alive _x} && {_mateCount < 10}) then {
-        [format ["SQUAD: %1, %2, %3, %4 m away, health %5 percent.",
-            name _x, rank _x, [_pos, getPosATL _x] call VN_fnc_dirText, round (_npc distance _x), round ((1 - damage _x) * 100)]] call _add;
+        [format ["SQUAD: %1, %2, %3, health %4 percent.",
+            name _x, rank _x, [_pos, getPosATL _x] call VN_fnc_dirText, round ((1 - damage _x) * 100)]] call _add;
         _mateCount = _mateCount + 1;
     };
 } forEach (units _grp);

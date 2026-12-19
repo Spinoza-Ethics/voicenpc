@@ -130,7 +130,29 @@ def test_sanitize_truncates_long_text():
     assert len(sanitize("x" * 5000)) == 1500
 
 
+def test_sanitize_keeps_replies_ascii_and_free_of_backslashes():
+    # SQF's parseSimpleArray does not decode JSON escapes, so \u2014 or a
+    # doubled backslash would show up literally in game.
+    assert sanitize("it\u2014fine \\ ok") == "it?fine / ok"
+
+
 def test_format_result_is_compact_json_with_relation():
     assert format_result(Result("empty", "Didn't catch that.", "friendly")) == (
         '["empty","Didn\'t catch that.","friendly"]'
     )
+
+
+def test_format_result_has_no_json_escapes_for_non_ascii(server):
+    assert format_result(Result("reply", "a\u2014b", "friendly")) == '["reply","a?b","friendly"]'
+
+
+def test_malformed_content_length_still_gets_a_reply(server):
+    import http.client
+
+    base, eng = server
+    port = int(base.rsplit(":", 1)[1])
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    conn.putrequest("POST", "/poll")
+    conn.putheader("Content-Length", "abc")
+    conn.endheaders()
+    assert conn.getresponse().status == 200
