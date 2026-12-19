@@ -1,0 +1,80 @@
+# Publishes a player release on every push to main.
+#
+# Runs the same build as build.ps1 (tests, DLL, companion.exe, zip), bumps VERSION,
+# commits it back to main with [skip ci], tags it, and creates a GitHub Release
+# with dist\voicenpc-v<version>.zip attached and marked as Latest.
+#
+# Commits whose message contains [skip ci] do not trigger a release, so the
+# VERSION commit made by this workflow never starts another run.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python packages
+        run: python -m pip install --upgrade -r companion\requirements-dev.txt
+
+      - name: Build release (tests, DLL, companion.exe, zip)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File build.ps1
+
+      - name: Read new version
+        id: version
+        shell: powershell
+        run: |
+          $v = (Get-Content -LiteralPath VERSION -Raw).Trim()
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Commit VERSION, tag, and push
+        shell: powershell
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION
+          git commit -m "Release v$env:VERSION [skip ci]"
+          if ($LASTEXITCODE -ne 0) { throw "git commit failed" }
+          git tag "v$env:VERSION"
+          git push origin HEAD:main "v$env:VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "git push failed" }
+
+      - name: Create GitHub Release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $zip = "dist\voicenpc-v${env:VERSION}.zip"
+          if (-not (Test-Path -LiteralPath $zip)) { throw "Missing $zip" }
+          gh release create "v${env:VERSION}" $zip `
+            --title "voicenpc v${env:VERSION}" `
+            --generate-notes `
+            --latest
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
