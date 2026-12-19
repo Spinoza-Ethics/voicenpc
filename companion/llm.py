@@ -19,14 +19,14 @@ from prompts import system_instruction
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 TIMEOUT_SECONDS = 30
 # Speech length: aim for TARGET chars, never more than HARD. ~4 chars per token,
-# so 220 tokens leaves room to finish a sentence at the HARD limit.
-TARGET_REPLY_CHARS = 500
-HARD_REPLY_CHARS = 600
-MAX_OUTPUT_TOKENS = 220
+# so 120 tokens is about 480 chars and the character limits bite first.
+TARGET_REPLY_CHARS = 240
+HARD_REPLY_CHARS = 320
+MAX_OUTPUT_TOKENS = 120
 TEMPERATURE = 0.6
-PROFILE_MAX_TOKENS = 200
+PROFILE_MAX_TOKENS = 90
 PROFILE_RULES = (
-    "You write short, vivid, original life stories for characters in a war game. "
+    "You write short, plain background facts for characters in a war game. "
     "Output plain text only."
 )
 
@@ -156,8 +156,8 @@ class GeminiClient:
         """Ask the model for a short made-up life for one NPC. Raises GeminiError on failure."""
         prompt = (
             f"Invent a short life for a non-player character called {name} "
-            f"({relation}, a {role}). Give home life, one or two wants, one or two needs, "
-            "a hobby, and a personality trait. Four or five plain sentences. "
+            f"({relation}, a {role}). Write two or three short sentences: home life, one want, "
+            "and one personality trait. No hobbies, no backstory. "
             "No names of real people, no markdown."
         )
         body = {

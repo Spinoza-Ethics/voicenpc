@@ -3,7 +3,7 @@ import json
 import pytest
 
 from history import Turn
-from llm import GeminiClient, GeminiError, check_key
+from llm import HARD_REPLY_CHARS, MAX_OUTPUT_TOKENS, GeminiClient, GeminiError, check_key
 from prompts import BASE_RULES, system_instruction
 
 KEY = "AIzaSECRETKEY1234"
@@ -74,7 +74,7 @@ def test_generation_is_capped_and_mildly_creative():
     t = Recorder()
     make(t).generate("hi")
     config = t.calls[0][2]["generationConfig"]
-    assert config["maxOutputTokens"] == 220
+    assert config["maxOutputTokens"] == MAX_OUTPUT_TOKENS == 120
     assert config["temperature"] == 0.6
 
 
@@ -185,5 +185,13 @@ def test_profile_is_cut_at_a_sentence_end_not_mid_word():
     long = " ".join(["The farm was quiet and the winters were long."] * 40)
     t = Recorder(body=ok_body(long))
     text = make(t).make_profile("Miller", "friendly", "soldier")
-    assert len(text) <= 600
+    assert len(text) <= HARD_REPLY_CHARS
     assert text.endswith(".")
+
+
+def test_make_profile_asks_for_two_or_three_short_sentences_without_hobbies():
+    t = Recorder(body=ok_body("Lives alone. Wants a quiet posting. Calm under fire."))
+    make(t).make_profile("Miller", "friendly", "soldier")
+    prompt = t.calls[0][2]["contents"][0]["parts"][0]["text"]
+    assert "two or three short sentences" in prompt
+    assert "hobby" not in prompt.lower()

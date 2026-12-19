@@ -13,15 +13,15 @@ def test_long_reply_is_cut_at_a_sentence_end_not_mid_word():
 
 
 def test_prefers_the_last_sentence_end_within_target():
-    text = "First sentence here. " + "x" * 400 + ". " + "y" * 300 + "."
+    text = "First sentence here. " + "x" * 200 + ". " + "y" * 300 + "."
     out = fit_reply(text)
-    assert out.endswith("x" * 400 + ".")
+    assert out.endswith("x" * 200 + ".")
 
 
 def test_uses_the_buffer_when_no_sentence_ends_before_target():
-    text = "A" * 480 + ". Then more words here and " + "b" * 200
+    text = "A" * 280 + ". Then more words here and " + "b" * 200
     out = fit_reply(text)
-    assert out == "A" * 480 + "."
+    assert out == "A" * 280 + "."
 
 
 def test_without_any_sentence_end_cuts_on_a_word_boundary():
@@ -37,5 +37,5 @@ def test_never_exceeds_the_hard_buffer():
 
 
 def test_limits_match_the_agreed_numbers():
-    assert TARGET_REPLY_CHARS == 500
-    assert HARD_REPLY_CHARS == 600
+    assert TARGET_REPLY_CHARS == 240
+    assert HARD_REPLY_CHARS == 320

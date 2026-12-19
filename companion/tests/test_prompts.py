@@ -30,15 +30,24 @@ def test_rules_no_longer_force_the_report_into_every_reply():
     assert "never recite" in BASE_RULES.lower()
 
 
-def test_rules_keep_the_500_character_cap_and_short_default():
-    assert "500 characters" in BASE_RULES
+def test_rules_keep_the_240_character_cap_and_short_default():
+    assert "240 characters" in BASE_RULES
     assert "one or two short sentences" in BASE_RULES.lower()
 
 
-def test_rules_allow_small_talk_and_personality():
+def test_rules_forbid_filler_and_unprompted_chat():
     lowered = BASE_RULES.lower()
-    assert "small talk" in lowered
-    assert "personal life" in lowered
+    assert "filler" in lowered
+    assert "do not volunteer" in lowered
+    assert "small talk" not in lowered
+    assert "personal life" not in lowered
+    assert "sense of humour" not in lowered
+    assert "life of your own" not in lowered
+
+
+def test_profile_is_framed_as_background_only_when_asked():
+    text = system_instruction("friendly", "Has a dog named Rex.")
+    assert "Background, only if the player asks about you: Has a dog named Rex." in text
 
 
 def test_profile_is_added_to_the_instruction():
