@@ -2,6 +2,9 @@
 #
 #   powershell -ExecutionPolicy Bypass -File build.ps1              tests + build + zip
 #   powershell -ExecutionPolicy Bypass -File build.ps1 -SkipTests   build + zip only
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -NoBump      rebuild the same version number
+#
+# Every build bumps VERSION first: 1.0 -> 1.1 -> ... -> 1.9 -> 2.0.
 #
 # Output:
 #   dist\VocalNPC\                 the release folder (the Arma launcher can point at @VocalNPC inside it)
@@ -9,11 +12,15 @@
 #
 # The release never contains config.json, so your API key is never shipped.
 
-param([switch]$SkipTests)
+param([switch]$SkipTests, [switch]$NoBump)
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$version = (Get-Content -LiteralPath (Join-Path $root "VERSION") -Raw).Trim()
+$bumpArgs = @()
+if ($NoBump) { $bumpArgs += "--no-bump" }
+$version = (& python (Join-Path $root "tools\bump_version.py") @bumpArgs).Trim()
+if ($LASTEXITCODE -ne 0) { throw "Could not bump VERSION (see above)." }
+Write-Host "Building Vocal NPC $version"
 $dist = Join-Path $root "dist\VocalNPC"
 $zip = Join-Path $root "dist\VocalNPC-$version.zip"
 

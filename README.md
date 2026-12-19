@@ -54,7 +54,7 @@ It runs all tests, builds the DLL and `companion.exe`, packs the mod and makes:
 - `dist\VocalNPC\`: the release folder (for testing)
 - `dist\VocalNPC-<version>.zip`: the file you give players
 
-It refuses to finish if `config.json` or your API key would end up in the release. Close Arma 3 before building, because it locks the mod files. Add `-SkipTests` to build faster. The version number is in `VERSION`.
+It refuses to finish if `config.json` or your API key would end up in the release. Close Arma 3 before building, because it locks the mod files. Add `-SkipTests` to build faster. Every build bumps the version in `VERSION` automatically: 1.0 → 1.1 → … → 1.9 → 2.0. Add `-NoBump` to rebuild the same number. The bump happens before the build, so a failed build still uses up its number.
 
 ## Tests
 
