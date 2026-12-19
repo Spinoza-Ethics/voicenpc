@@ -59,6 +59,33 @@ def say(text: str = "") -> None:
     print(text, file=sys.stderr, flush=True)
 
 
+GREEN = "\x1b[32m"
+YELLOW = "\x1b[33m"
+_RESET = "\x1b[0m"
+
+
+def _color_enabled() -> bool:
+    return sys.stderr is not None and sys.stderr.isatty()
+
+
+def _enable_ansi_on_windows() -> None:
+    """Old Windows consoles ignore ANSI colour codes until this mode is switched on."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32
+    for std_handle in (-11, -12):  # stdout, stderr
+        handle = kernel32.GetStdHandle(std_handle)
+        mode = ctypes.c_ulong()
+        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            kernel32.SetConsoleMode(handle, mode.value | 0x0004)  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
+
+
+def _paint(text: str, code: str) -> str:
+    return f"{code}{text}{_RESET}" if _color_enabled() else text
+
+
 class EchoEngine:
     """Test stand-in: stop() immediately queues an echo reply."""
 
@@ -148,7 +175,7 @@ def ask_for_key(
     say("=" * 60)
     while True:
         try:
-            key = ask("Paste your key and press Enter (or just Enter to quit): ").strip()
+            key = ask(_paint("Paste your key and press Enter (or just Enter to quit): ", GREEN)).strip()
         except (EOFError, KeyboardInterrupt):
             key = ""
         if not key:
@@ -214,7 +241,7 @@ def choose_talk_key(
     clock: Callable[[], float] = time.monotonic,
 ) -> Config:
     """Show the current talk key, give the player 30 seconds to change it."""
-    say(f"Talk key: {cfg.ptt_key_name}. Press any key within {wait:g} s to change it.")
+    say(_paint(f"Talk key: {cfg.ptt_key_name}. Press any key within {wait:g} s to change it.", YELLOW))
     deadline = clock() + wait
     changing = False
     while clock() < deadline:
@@ -288,6 +315,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--verbose", action="store_true", help="show technical logs")
     args = parser.parse_args(argv)
     setup_logging(args.verbose)
+    _enable_ansi_on_windows()
 
     cfg: Config | None = None
     if not args.echo:
