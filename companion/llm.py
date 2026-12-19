@@ -1,0 +1,131 @@
+"""Gemini REST client.
+
+Uses only the standard library. The HTTP transport is injectable so tests can
+mock it without network access. The API key is sent in a header, never in the
+URL, and is scrubbed from any error text.
+"""
+
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+from typing import Callable, Sequence
+
+from history import Turn
+
+API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+TIMEOUT_SECONDS = 30
+
+# (url, headers, body) -> (status_code, response_bytes)
+Transport = Callable[[str, dict[str, str], bytes, float], tuple[int, bytes]]
+# (url, headers, timeout) -> (status_code, response_bytes)
+GetTransport = Callable[[str, dict[str, str], float], tuple[int, bytes]]
+
+
+class GeminiError(RuntimeError):
+    """Any failure talking to Gemini. Message is safe to show in game."""
+
+
+def _open(req: urllib.request.Request, timeout: float) -> tuple[int, bytes]:
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+    except urllib.error.URLError as exc:
+        raise GeminiError("Can't reach Gemini. Check your internet connection.") from exc
+    except TimeoutError as exc:
+        raise GeminiError("Gemini took too long to answer. Try again.") from exc
+
+
+def _default_transport(url: str, headers: dict[str, str], body: bytes, timeout: float) -> tuple[int, bytes]:
+    return _open(urllib.request.Request(url, data=body, headers=headers, method="POST"), timeout)
+
+
+def _default_get(url: str, headers: dict[str, str], timeout: float) -> tuple[int, bytes]:
+    return _open(urllib.request.Request(url, headers=headers, method="GET"), timeout)
+
+
+def describe_http_error(status: int, raw: bytes, model: str) -> str:
+    """Turn a Gemini HTTP failure into a short message a player can act on."""
+    detail = _error_detail(raw)
+    text = raw.decode("utf-8", errors="replace")
+    if status in (400, 401, 403) and ("API_KEY_INVALID" in text or "API key not valid" in detail):
+        return "Gemini API key is not valid. Put a working key in config.json."
+    if status == 403:
+        return f"Gemini refused this API key: {detail}"
+    if status == 404:
+        return f"Gemini model {model} is not available. Change gemini_model in config.json."
+    if status == 429:
+        return "Too many requests to Gemini. Wait a minute and try again."
+    if status >= 500:
+        return "Gemini is having problems right now. Try again shortly."
+    return f"Gemini returned HTTP {status}: {detail}"
+
+
+def check_key(api_key: str, model: str, get: GetTransport | None = None, timeout: float = 15) -> None:
+    """Raise GeminiError unless the key works and can use the model. Costs nothing."""
+    status, raw = (get or _default_get)(f"{API_BASE}/{model}", {"x-goog-api-key": api_key}, timeout)
+    if status != 200:
+        raise GeminiError(describe_http_error(status, raw, model).replace(api_key, "[REDACTED]"))
+
+
+class GeminiClient:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        persona: str,
+        transport: Transport | None = None,
+        timeout: float = TIMEOUT_SECONDS,
+    ) -> None:
+        if not api_key:
+            raise GeminiError("Gemini API key is empty")
+        self._api_key = api_key
+        self._model = model
+        self._persona = persona
+        self._transport = transport or _default_transport
+        self._timeout = timeout
+
+    @property
+    def url(self) -> str:
+        return f"{API_BASE}/{self._model}:generateContent"
+
+    def build_body(self, user_text: str, unit: str, distance: str, history: Sequence[Turn]) -> dict:
+        contents: list[dict] = []
+        for turn in history:
+            contents.append({"role": "user", "parts": [{"text": turn.user}]})
+            contents.append({"role": "model", "parts": [{"text": turn.assistant}]})
+        context = f"[speaker unit: {unit or 'unknown'}, distance to player: {distance or 'unknown'} m]"
+        contents.append({"role": "user", "parts": [{"text": f"{context} {user_text}"}]})
+        return {
+            "systemInstruction": {"parts": [{"text": self._persona}]},
+            "contents": contents,
+        }
+
+    def generate(self, user_text: str, unit: str = "", distance: str = "", history: Sequence[Turn] = ()) -> str:
+        body = json.dumps(self.build_body(user_text, unit, distance, history)).encode("utf-8")
+        headers = {"Content-Type": "application/json", "x-goog-api-key": self._api_key}
+        status, raw = self._transport(self.url, headers, body, self._timeout)
+        if status != 200:
+            raise GeminiError(self._scrub(describe_http_error(status, raw, self._model)))
+        try:
+            data = json.loads(raw.decode("utf-8"))
+            parts = data["candidates"][0]["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts).strip()
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            raise GeminiError("Gemini response had an unexpected shape") from exc
+        if not text:
+            raise GeminiError("Gemini returned an empty reply")
+        return text
+
+    def _scrub(self, text: str) -> str:
+        return text.replace(self._api_key, "[REDACTED]") if self._api_key else text
+
+
+def _error_detail(raw: bytes) -> str:
+    try:
+        return json.loads(raw.decode("utf-8"))["error"]["message"]
+    except Exception:  # noqa: BLE001 - any malformed error body is just noise
+        return "no details"

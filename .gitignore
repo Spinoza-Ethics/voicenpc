@@ -1,0 +1,36 @@
+# Secrets: your Gemini API key lives in config.json. Never commit it.
+# config.example.json (no key) is the only config that belongs in git.
+config.json
+**/config.json
+!config.example.json
+!**/config.example.json
+.env
+.env.*
+*.key
+
+# Build output (rebuilt by build.ps1, may contain packaged files)
+dist/
+build/
+*.zip
+*.spec
+*.pbo
+*.dll
+*.exe
+*.obj
+*.lib
+*.exp
+*.pdb
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

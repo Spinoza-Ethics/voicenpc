@@ -1,0 +1,54 @@
+"""Speech-to-text via whisper.cpp (pywhispercpp).
+
+The Transcriber protocol keeps the engine independent of whisper so tests can
+inject a fake. The whisper model is loaded on first use, not at import time.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Protocol
+
+
+class Transcriber(Protocol):
+    def transcribe(self, samples: Any) -> str: ...
+
+
+class WhisperTranscriber:
+    def __init__(self, model_name: str = "base.en", model: Any | None = None) -> None:
+        self._model_name = model_name
+        self._model = model
+
+    def _load(self) -> Any:
+        if self._model is None:
+            try:
+                from pywhispercpp.model import Model  # type: ignore[import-not-found]
+            except ImportError as exc:
+                raise RuntimeError("pywhispercpp is not installed (pip install pywhispercpp)") from exc
+            # redirect_whispercpp_logs_to=None silences whisper.cpp's native log spam.
+            self._model = Model(
+                self._model_name,
+                print_progress=False,
+                print_realtime=False,
+                redirect_whispercpp_logs_to=None,
+            )
+        return self._model
+
+    def preload(self) -> None:
+        """Load (and on first run, download) the model now instead of on first use."""
+        self._load()
+
+    def transcribe(self, samples: Any) -> str:
+        if len(samples) == 0:
+            return ""
+        segments = self._load().transcribe(samples)
+        text = " ".join(seg.text.strip() for seg in segments)
+        return strip_non_speech(text)
+
+
+# whisper emits tags such as [BLANK_AUDIO], [MUSIC] or (silence) for non-speech.
+_NON_SPEECH = re.compile(r"\[[^\]]*\]|\([^)]*\)")
+
+
+def strip_non_speech(text: str) -> str:
+    return re.sub(r"\s+", " ", _NON_SPEECH.sub(" ", text)).strip()

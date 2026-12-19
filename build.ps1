@@ -1,0 +1,107 @@
+# Builds the player release.
+#
+#   powershell -ExecutionPolicy Bypass -File build.ps1              tests + build + zip
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -SkipTests   build + zip only
+#
+# Output:
+#   dist\VocalNPC\                 the release folder (the Arma launcher can point at @VocalNPC inside it)
+#   dist\VocalNPC-<version>.zip    the file you give to players
+#
+# The release never contains config.json, so your API key is never shipped.
+
+param([switch]$SkipTests)
+
+$ErrorActionPreference = "Stop"
+$root = $PSScriptRoot
+$version = (Get-Content -LiteralPath (Join-Path $root "VERSION") -Raw).Trim()
+$dist = Join-Path $root "dist\VocalNPC"
+$zip = Join-Path $root "dist\VocalNPC-$version.zip"
+
+function Step($text) { Write-Host ""; Write-Host "== $text" -ForegroundColor Cyan }
+function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (see above)." } }
+
+Step "Checking nothing is holding the files open"
+if (Get-Process -Name arma3_x64, arma3 -ErrorAction SilentlyContinue) {
+    throw "Close Arma 3 first. It locks the mod files."
+}
+if (Get-Process -Name companion -ErrorAction SilentlyContinue) {
+    Write-Host "Closing the running companion.exe so it can be replaced."
+    Stop-Process -Name companion -Force
+    Start-Sleep -Seconds 1
+}
+
+if (-not $SkipTests) {
+    Step "Companion tests"
+    Push-Location (Join-Path $root "companion")
+    try { python -m pytest tests -q; Check "Companion tests" } finally { Pop-Location }
+
+    Step "Mod and packer tests"
+    Push-Location $root
+    try { python -m pytest tools -q; Check "Mod tests" } finally { Pop-Location }
+}
+
+Step "Building the DLL"
+& cmd /c (Join-Path $root "dll\build.bat"); Check "DLL build"
+
+if (-not $SkipTests) {
+    Step "DLL tests"
+    Push-Location (Join-Path $root "dll")
+    try { python -m pytest tests -q; Check "DLL tests" } finally { Pop-Location }
+}
+
+Step "Building companion.exe"
+Push-Location (Join-Path $root "companion")
+try {
+    # Build into build\ first so PyInstaller never touches dist\.
+    python -m PyInstaller --onefile --console --noconfirm --log-level WARN --name companion `
+        --collect-all pywhispercpp `
+        --distpath (Join-Path $root "build\exe") `
+        --workpath (Join-Path $root "build\pyinstaller") `
+        --specpath (Join-Path $root "build\pyinstaller") `
+        main.py
+    Check "PyInstaller"
+} finally {
+    Pop-Location
+}
+
+Step "Assembling dist\VocalNPC"
+if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
+$mod = Join-Path $dist "@VocalNPC"
+$addonSrc = Join-Path $root "build\addon\vocal_npc"
+if (Test-Path -LiteralPath $addonSrc) { Remove-Item -LiteralPath $addonSrc -Recurse -Force }
+New-Item -ItemType Directory -Force -Path (Join-Path $mod "addons"), $addonSrc | Out-Null
+
+Copy-Item -LiteralPath (Join-Path $root "build\exe\companion.exe") -Destination $dist
+Copy-Item -LiteralPath (Join-Path $root "PLAYER-README.txt") -Destination (Join-Path $dist "README.txt")
+Copy-Item -LiteralPath (Join-Path $root "dll\build\vocal_bridge_x64.dll") -Destination $mod
+Copy-Item -LiteralPath (Join-Path $root "mod\config.cpp") -Destination $addonSrc
+Copy-Item -LiteralPath (Join-Path $root "mod\functions") -Destination $addonSrc -Recurse
+python (Join-Path $root "tools\pack_pbo.py") $addonSrc (Join-Path $mod "addons\vocal_npc.pbo"); Check "PBO packing"
+
+Step "Making $zip"
+if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip
+
+Step "Checking no API key is in the release"
+$files = Get-ChildItem -LiteralPath $dist -Recurse -File
+if ($files | Where-Object { $_.Name -ieq "config.json" }) { throw "config.json ended up in the release. Not shipping it." }
+$devConfig = Join-Path $root "companion\config.json"
+if (Test-Path -LiteralPath $devConfig) {
+    $devKey = [string]((Get-Content -LiteralPath $devConfig -Raw | ConvertFrom-Json).gemini_api_key)
+    if ($devKey.Length -ge 20) {
+        foreach ($f in $files + (Get-Item -LiteralPath $zip)) {
+            $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($f.FullName))
+            if ($text.Contains($devKey)) { throw "Your API key was found inside $($f.FullName). Not shipping it." }
+        }
+    }
+}
+# Also catch any classic Google API key, even when there is no dev config to compare against.
+foreach ($f in $files) {
+    $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($f.FullName))
+    if ($text -match 'AIza[0-9A-Za-z_\-]{35}') { throw "A Google API key was found inside $($f.FullName). Not shipping it." }
+}
+Write-Host "No key found."
+
+Step "Done: Vocal NPC $version"
+Write-Host "Give players:   $zip"
+Write-Host "Test folder:    $dist"
