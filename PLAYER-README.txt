@@ -10,7 +10,7 @@ WHAT YOU NEED
 - An internet connection
 
 ====================================================================
-INSTALL (once)
+INSTALL (ONCE)
 ====================================================================
 1. Unzip this folder anywhere, for example your Desktop.
 
