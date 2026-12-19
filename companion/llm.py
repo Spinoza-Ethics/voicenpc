@@ -8,6 +8,7 @@ URL, and is scrubbed from any error text.
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 import urllib.request
 from typing import Callable, Sequence
@@ -17,8 +18,34 @@ from prompts import system_instruction
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 TIMEOUT_SECONDS = 30
-MAX_OUTPUT_TOKENS = 300
+# Speech length: aim for TARGET chars, never more than HARD. ~4 chars per token,
+# so 220 tokens leaves room to finish a sentence at the HARD limit.
+TARGET_REPLY_CHARS = 500
+HARD_REPLY_CHARS = 600
+MAX_OUTPUT_TOKENS = 220
 TEMPERATURE = 0.6
+
+_SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
+
+
+def fit_reply(text: str) -> str:
+    """Shorten a reply to a finished sentence, never cutting mid-word.
+
+    Prefers the last sentence end within TARGET_REPLY_CHARS, then the last one
+    within HARD_REPLY_CHARS, then the last word boundary within the hard limit.
+    """
+    text = " ".join(text.split())
+    if len(text) <= TARGET_REPLY_CHARS:
+        return text
+    ends = [m.end() for m in _SENTENCE_END.finditer(text)]
+    for limit in (TARGET_REPLY_CHARS, HARD_REPLY_CHARS):
+        fitting = [e for e in ends if e <= limit]
+        if fitting:
+            return text[: fitting[-1]]
+    window = text[:HARD_REPLY_CHARS]
+    cut = window.rfind(" ")
+    return window[:cut] if cut > 0 else window
+
 
 # (url, headers, body) -> (status_code, response_bytes)
 Transport = Callable[[str, dict[str, str], bytes, float], tuple[int, bytes]]
@@ -127,7 +154,7 @@ class GeminiClient:
             raise GeminiError("Gemini response had an unexpected shape") from exc
         if not text:
             raise GeminiError("Gemini returned an empty reply")
-        return text
+        return fit_reply(text)
 
     def _scrub(self, text: str) -> str:
         return text.replace(self._api_key, "[REDACTED]") if self._api_key else text

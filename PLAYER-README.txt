@@ -33,7 +33,7 @@ INSTALL (once)
 PLAY (every time)
 ====================================================================
 1. Double-click companion.exe. Wait until it says READY.
-   For a few seconds at start it shows the talk key and asks if you
+   For 30 seconds at start it shows the talk key and asks if you
    want to change it: press any key, then the key you want to use,
    or Esc to keep the current one. Leave that window open while you play.
 

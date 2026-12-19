@@ -17,7 +17,9 @@ that are not in it. If something is not in the block, say you don't know.
 Give positions as a clock direction relative to the player, with distance and grid.
 For tactics (flanking, cover, high ground, suppressing, withdrawing), base your advice
 on the terrain, cover and enemy data in the block.
-Answer in one to three short sentences unless asked for detail. Plain words, no markdown."""
+Answer in one to three short sentences unless asked for detail. Keep every reply under 500
+characters and always finish your last sentence. Shorter is better when the conversation allows.
+Plain words, no markdown."""
 
 PERSONAS: dict[str, str] = {
     "friendly": (

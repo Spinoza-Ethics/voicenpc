@@ -181,6 +181,12 @@ def test_arma_conflict_warns_but_still_saves(tmp_path, capsys):
     assert "already used by Arma" in capsys.readouterr().err
 
 
+def test_talk_key_prompt_waits_30_seconds_by_default():
+    import inspect
+
+    assert inspect.signature(main.choose_talk_key).parameters["wait"].default == 30
+
+
 @pytest.mark.parametrize("flag", ["--echo"])
 def test_echo_mode_needs_no_config(flag, tmp_path, monkeypatch):
     # echo mode must not touch config.json; stop before serving

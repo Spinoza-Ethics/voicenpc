@@ -7,7 +7,7 @@
 
 On first run (or when the key is missing) it asks for a Gemini API key in the
 console, checks it with Google, and saves it to config.json. Each start it also
-lets you change the push-to-talk key for a few seconds.
+lets you change the push-to-talk key for 30 seconds.
 """
 
 from __future__ import annotations
@@ -209,11 +209,11 @@ def choose_talk_key(
     cfg: Config,
     pressed: Callable[[], bool],
     capture: Callable[[], tuple[int, str] | None],
-    wait: float = 5.0,
+    wait: float = 30.0,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> Config:
-    """Show the current talk key, give the player a few seconds to change it."""
+    """Show the current talk key, give the player 30 seconds to change it."""
     say(f"Talk key: {cfg.ptt_key_name}. Press any key within {wait:g} s to change it.")
     deadline = clock() + wait
     changing = False
