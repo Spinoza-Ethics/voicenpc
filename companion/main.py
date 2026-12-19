@@ -308,7 +308,7 @@ def setup_logging(verbose: bool) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Vocal NPC companion for Arma 3")
+    parser = argparse.ArgumentParser(description="voicenpc companion for Arma 3")
     parser.add_argument("--config", type=Path, default=HERE / "config.json")
     parser.add_argument("--echo", action="store_true", help="test mode: echo replies, no mic or key needed")
     parser.add_argument("--port", type=int, default=None, help="override the port in config.json")
@@ -347,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     say()
-    say("Vocal NPC companion is READY." + ("  (echo test mode)" if cfg is None else ""))
+    say("voicenpc companion is READY." + ("  (echo test mode)" if cfg is None else ""))
     say(f"  - Talk key: {talk.key_name}. Hold it, speak, then let go.")
     say(f"  - Walk within {talk.range_m} m of an NPC and look at them (or stand near them) to talk.")
     say("  - Leave this window open while you play. To stop: close this window.")

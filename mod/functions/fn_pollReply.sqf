@@ -48,7 +48,7 @@ while {!_done && time < _deadline} do {
 };
 
 if (!_done) then {
-    systemChat "Vocal NPC: no reply from companion (timed out).";
+    systemChat "voicenpc: no reply from companion (timed out).";
 };
 
 VN_polling = false;

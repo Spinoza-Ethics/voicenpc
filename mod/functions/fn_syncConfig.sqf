@@ -13,7 +13,7 @@ while {true} do {
         _parsed params [["_dik", 54], ["_name", "Right Shift"], ["_range", 20]];
         if (_dik isEqualType 0 && {_dik != (VN_pttKeys select 0)}) then {
             VN_pttKeys = [_dik];
-            systemChat format ["Vocal NPC: talk key is now %1.", _name];
+            systemChat format ["voicenpc: talk key is now %1.", _name];
         };
         VN_pttName = _name;
         if (_range isEqualType 0) then { VN_talkRange = _range; };

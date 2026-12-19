@@ -1,4 +1,4 @@
-VOCAL NPC for Arma 3
+VOICENPC for Arma 3
 Talk to your AI squadmates with your voice. They answer in side chat.
 
 ====================================================================
@@ -14,9 +14,9 @@ INSTALL (once)
 ====================================================================
 1. Unzip this folder anywhere, for example your Desktop.
 
-2. Copy the "@VocalNPC" folder into your Arma 3 folder.
+2. Copy the "@voicenpc" folder into your Arma 3 folder.
    To find it: Steam > Library > right-click Arma 3 > Manage >
-   Browse local files. Paste "@VocalNPC" there.
+   Browse local files. Paste "@voicenpc" there.
 
 3. Double-click companion.exe.
    - If Windows says "Windows protected your PC", click
@@ -38,7 +38,7 @@ PLAY (every time)
    or Esc to keep the current one. Leave that window open while you play.
 
 2. Open the Arma 3 Launcher.
-    - Mods tab: tick "@VocalNPC".
+    - Mods tab: tick "@voicenpc".
     - Turn BattlEye OFF (the mod will not work with BattlEye on).
     - Click Play.
 
@@ -87,8 +87,8 @@ Look at the message in game, or in the companion window.
     One is already open. Use that window, or close it and try again.
 
 Nothing happens at all
-    Make sure "@VocalNPC" is ticked in the Launcher Mods tab. When the
-    mission starts you should see "Vocal NPC loaded" in chat.
+    Make sure "@voicenpc" is ticked in the Launcher Mods tab. When the
+    mission starts you should see "voicenpc loaded" in chat.
 
 ====================================================================
 GOOD TO KNOW

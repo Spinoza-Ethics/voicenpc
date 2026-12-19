@@ -121,4 +121,4 @@ def test_version_export(port):
     lib.RVExtensionVersion.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p]
     buf = ctypes.create_string_buffer(64)
     lib.RVExtensionVersion(buf, 64, None)
-    assert buf.value.startswith(b"VocalNpc bridge")
+    assert buf.value.startswith(b"voicenpc bridge")

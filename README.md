@@ -1,4 +1,4 @@
-# Vocal NPC for Arma 3
+# voicenpc for Arma 3
 
 Hold Right Shift, talk to your AI squadmate, and they answer in side chat.
 
@@ -39,7 +39,7 @@ It checks for Python 3.11+ and Visual Studio Build Tools (with "Desktop developm
 
    Useful options: `--verbose` (technical logs), `--echo` (test mode that echoes back, no mic or key needed).
 
-2. **Load the mod in Arma 3:** build once (below), then in the Arma 3 Launcher go to Mods, choose "Add local mod" and pick `dist\VocalNPC\@VocalNPC`. Turn BattlEye off.
+2. **Load the mod in Arma 3:** build once (below), then in the Arma 3 Launcher go to Mods, choose "Add local mod" and pick `dist\voicenpc\@voicenpc`. Turn BattlEye off.
 
 3. **After changing mod or DLL code:** close Arma 3, run `build.ps1`, start Arma again.
 
@@ -51,8 +51,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 It runs all tests, builds the DLL and `companion.exe`, packs the mod and makes:
 
-- `dist\VocalNPC\`: the release folder (for testing)
-- `dist\VocalNPC-<version>.zip`: the file you give players
+- `dist\voicenpc\`: the release folder (for testing)
+- `dist\voicenpc-v<version>.zip`: the file you give players
 
 It refuses to finish if `config.json` or your API key would end up in the release. Close Arma 3 before building, because it locks the mod files. Add `-SkipTests` to build faster. Every build bumps the version in `VERSION` automatically: 1.0 → 1.1 → … → 1.9 → 2.0. Add `-NoBump` to rebuild the same number. The bump happens before the build, so a failed build still uses up its number.
 
@@ -70,8 +70,8 @@ It refuses to finish if `config.json` or your API key would end up in the releas
 Do this on the built zip before sharing it, ideally on a PC (or Windows user account) that has never run it.
 
 **Install**
-- [ ] Unzip `dist\VocalNPC-<version>.zip` to a new folder. It contains `companion.exe`, `README.txt`, `@VocalNPC\` and **no** `config.json`.
-- [ ] Copy `@VocalNPC` into the Arma 3 folder, following `README.txt` word for word.
+- [ ] Unzip `dist\voicenpc-v<version>.zip` to a new folder. It contains `companion.exe`, `README.txt`, `@voicenpc\` and **no** `config.json`.
+- [ ] Copy `@voicenpc` into the Arma 3 folder, following `README.txt` word for word.
 
 **First start of the companion**
 - [ ] Double-click `companion.exe`. It asks for a key and shows the Google link.
@@ -80,8 +80,8 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] Start again, paste a working key. It says the key works, loads the speech model and shows READY.
 - [ ] Start a second `companion.exe`. It says the companion is already running.
 
-**In game** (BattlEye off, `@VocalNPC` ticked, singleplayer or Editor Preview, AI soldier in your group)
-- [ ] "Vocal NPC loaded" appears in chat at mission start.
+**In game** (BattlEye off, `@voicenpc` ticked, singleplayer or Editor Preview, AI soldier in your group)
+- [ ] "voicenpc loaded" appears in chat at mission start.
 - [ ] Companion start shows the talk key. Press a key, choose F, and within ~10 s chat says "talk key is now F" and F works.
 - [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds (side chat for friendlies, chat with name for enemies and civilians).
 - [ ] Standing more than `talk_range_m` away and pressing the key says "no one close enough to talk to".
@@ -120,5 +120,5 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 
 - Every `mod\functions\fn_<name>.sqf` must be listed in `mod\config.cpp` under `CfgFunctions`. If one is missing, the game fails silently: the key does nothing and no error is logged. `python -m pytest tools` checks this.
 - The DLL is not signed, so BattlEye blocks it. Players must turn BattlEye off.
-- Arma logs are in `%LOCALAPPDATA%\Arma 3\*.rpt`. Search for `VocalNPC`.
+- Arma logs are in `%LOCALAPPDATA%\Arma 3\*.rpt`. Search for `voicenpc`.
 - The mod, DLL and companion must be released together: the bridge protocol changed in 0.2.

@@ -1,13 +1,13 @@
 class CfgPatches
 {
-    class VocalNpc
+    class voicenpc
     {
         units[] = {};
         weapons[] = {};
         requiredVersion = 2.00;
         requiredAddons[] = {"A3_Functions_F"};
-        author = "Vocal NPC MVP";
-        authors[] = {"Vocal NPC MVP"};
+        author = "voicenpc MVP";
+        authors[] = {"voicenpc MVP"};
     };
 };
 
@@ -19,7 +19,7 @@ class CfgFunctions
 
         class Core
         {
-            file = "vocal_npc\functions";
+            file = "voicenpc\functions";
             class init
             {
                 postInit = 1;

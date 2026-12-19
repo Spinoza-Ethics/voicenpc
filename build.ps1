@@ -7,8 +7,8 @@
 # Every build bumps VERSION first: 1.0 -> 1.1 -> ... -> 1.9 -> 2.0.
 #
 # Output:
-#   dist\VocalNPC\                 the release folder (the Arma launcher can point at @VocalNPC inside it)
-#   dist\VocalNPC-<version>.zip    the file you give to players
+#   dist\voicenpc\                 the release folder (the Arma launcher can point at @voicenpc inside it)
+#   dist\voicenpc-v<version>.zip    the file you give to players
 #
 # The release never contains config.json, so your API key is never shipped.
 
@@ -20,9 +20,9 @@ $bumpArgs = @()
 if ($NoBump) { $bumpArgs += "--no-bump" }
 $version = (& python (Join-Path $root "tools\bump_version.py") @bumpArgs).Trim()
 if ($LASTEXITCODE -ne 0) { throw "Could not bump VERSION (see above)." }
-Write-Host "Building Vocal NPC $version"
-$dist = Join-Path $root "dist\VocalNPC"
-$zip = Join-Path $root "dist\VocalNPC-$version.zip"
+Write-Host "Building voicenpc v$version"
+$dist = Join-Path $root "dist\voicenpc"
+$zip = Join-Path $root "dist\voicenpc-v$version.zip"
 
 function Step($text) { Write-Host ""; Write-Host "== $text" -ForegroundColor Cyan }
 function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (see above)." } }
@@ -71,10 +71,10 @@ try {
     Pop-Location
 }
 
-Step "Assembling dist\VocalNPC"
+Step "Assembling dist\voicenpc"
 if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
-$mod = Join-Path $dist "@VocalNPC"
-$addonSrc = Join-Path $root "build\addon\vocal_npc"
+$mod = Join-Path $dist "@voicenpc"
+$addonSrc = Join-Path $root "build\addon\voicenpc"
 if (Test-Path -LiteralPath $addonSrc) { Remove-Item -LiteralPath $addonSrc -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $mod "addons"), $addonSrc | Out-Null
 
@@ -83,7 +83,7 @@ Copy-Item -LiteralPath (Join-Path $root "PLAYER-README.txt") -Destination (Join-
 Copy-Item -LiteralPath (Join-Path $root "dll\build\vocal_bridge_x64.dll") -Destination $mod
 Copy-Item -LiteralPath (Join-Path $root "mod\config.cpp") -Destination $addonSrc
 Copy-Item -LiteralPath (Join-Path $root "mod\functions") -Destination $addonSrc -Recurse
-python (Join-Path $root "tools\pack_pbo.py") $addonSrc (Join-Path $mod "addons\vocal_npc.pbo"); Check "PBO packing"
+python (Join-Path $root "tools\pack_pbo.py") $addonSrc (Join-Path $mod "addons\voicenpc.pbo"); Check "PBO packing"
 
 Step "Making $zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
@@ -109,6 +109,6 @@ foreach ($f in $files) {
 }
 Write-Host "No key found."
 
-Step "Done: Vocal NPC $version"
+Step "Done: voicenpc v$version"
 Write-Host "Give players:   $zip"
 Write-Host "Test folder:    $dist"

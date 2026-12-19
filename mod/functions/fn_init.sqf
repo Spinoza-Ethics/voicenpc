@@ -23,8 +23,8 @@ if (isNil "VN_pttKeys") then { VN_pttKeys = [54]; };
 [] spawn {
     waitUntil { !isNull (findDisplay 46) };
     private _display = findDisplay 46;
-    diag_log format ["[VocalNPC] loaded, talk key %1 (%2), range %3 m", VN_pttKeys, VN_pttName, VN_talkRange];
-    systemChat format ["Vocal NPC loaded. Hold %1 and talk to someone within %2 m.", VN_pttName, VN_talkRange];
+    diag_log format ["[voicenpc] loaded, talk key %1 (%2), range %3 m", VN_pttKeys, VN_pttName, VN_talkRange];
+    systemChat format ["voicenpc loaded. Hold %1 and talk to someone within %2 m.", VN_pttName, VN_talkRange];
 
     _display displayAddEventHandler ["KeyDown", {
         params ["_display", "_key"];

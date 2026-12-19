@@ -31,15 +31,15 @@ def read_pbo(path: Path) -> dict[str, bytes]:
 
 
 def test_pack_round_trip(tmp_path):
-    src = tmp_path / "vocal_npc"
+    src = tmp_path / "voicenpc"
     (src / "functions").mkdir(parents=True)
     (src / "config.cpp").write_bytes(b"class CfgPatches {};\n")
     (src / "functions" / "fn_init.sqf").write_bytes(b'hint "hi";\n')
-    out = tmp_path / "out" / "vocal_npc.pbo"
+    out = tmp_path / "out" / "voicenpc.pbo"
 
     pack(src, out)
 
     files = read_pbo(out)
-    assert files["$PREFIX$"].strip() == b"vocal_npc"
+    assert files["$PREFIX$"].strip() == b"voicenpc"
     assert files["config.cpp"] == b"class CfgPatches {};\n"
     assert files["functions\\fn_init.sqf"] == b'hint "hi";\n'

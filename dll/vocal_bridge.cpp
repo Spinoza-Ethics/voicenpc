@@ -38,7 +38,7 @@ constexpr DWORD kSendMs = 2000;
 constexpr DWORD kReceiveMs = 3000;
 const char* const kUnreachable = "error|companion unreachable";
 const char* const kBadCommand = "error|unknown command";
-const char* const kVersion = "VocalNpc bridge 0.2";
+const char* const kVersion = "voicenpc bridge 0.2";
 
 INTERNET_PORT ResolvePort() {
     wchar_t buf[16] = {};
@@ -71,7 +71,7 @@ struct Handle {
 // POSTs payload to http://127.0.0.1:<port>/<route> and returns the body.
 // Returns kUnreachable on any transport failure.
 std::string Forward(const std::string& route, const std::string& payload) {
-    Handle session(WinHttpOpen(L"VocalNpc/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY,
+    Handle session(WinHttpOpen(L"voicenpc/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY,
                                WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
     if (!session) return kUnreachable;
     WinHttpSetTimeouts(session.h, kResolveMs, kConnectMs, kSendMs, kReceiveMs);
