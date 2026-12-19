@@ -32,7 +32,7 @@ if ($Publish) {
         $deadline = (Get-Date).AddMinutes(15)
         $remoteSha = $null
         while ((Get-Date) -lt $deadline) {
-            $line = (git -C $root ls-remote origin refs/heads/main 2>$null) | Select-Object -First 1
+            $line = cmd /c "git -C `"$root`" ls-remote origin refs/heads/main 2>nul" | Select-Object -First 1
             if ($line) { $remoteSha = ($line -split "\s+")[0] }
             if ($remoteSha -eq $Sha) { break }
             Start-Sleep -Seconds 5
@@ -65,7 +65,8 @@ if (-not (Test-Path -LiteralPath $zip)) {
     exit 1
 }
 
-gh release view "v$version" --repo $repo *> $null
+# cmd keeps gh's "release not found" stderr out of PowerShell's error handling.
+cmd /c "gh release view v$version --repo $repo >nul 2>&1"
 if ($LASTEXITCODE -eq 0) {
     Write-Host "Release v$version already exists; pushing without a new release." -ForegroundColor Yellow
     exit 0
