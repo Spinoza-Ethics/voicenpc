@@ -3,7 +3,7 @@ import json
 import pytest
 
 from history import Turn
-from llm import HARD_REPLY_CHARS, MAX_OUTPUT_TOKENS, GeminiClient, GeminiError, check_key
+from llm import HARD_REPLY_CHARS, GeminiClient, GeminiError, check_key
 from prompts import BASE_RULES, system_instruction
 
 KEY = "AIzaSECRETKEY1234"
@@ -74,7 +74,7 @@ def test_generation_is_capped_and_mildly_creative():
     t = Recorder()
     make(t).generate("hi")
     config = t.calls[0][2]["generationConfig"]
-    assert config["maxOutputTokens"] == MAX_OUTPUT_TOKENS == 120
+    assert config["maxOutputTokens"] == 120
     assert config["temperature"] == 0.6
 
 
