@@ -56,6 +56,11 @@ Push-Location $root; try { & python -m pytest tools -q } finally { Pop-Location 
 $c = $LASTEXITCODE
 if ($a -ne 0 -or $b -ne 0 -or $c -ne 0) { throw "Some tests failed (see above)." }
 
+Step "Enabling the release-on-push hook"
+& git -C $root config core.hooksPath .githooks
+if ($LASTEXITCODE -ne 0) { throw "Could not set core.hooksPath (is this a git clone?)." }
+Good "Pushing main now builds the zip and publishes it as a GitHub Release"
+
 Step "Setup complete"
 Write-Host "Next:"
 Write-Host "  1. Start the companion:   cd companion; python main.py"

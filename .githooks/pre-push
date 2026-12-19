@@ -1,0 +1,14 @@
+#!/bin/sh
+# Builds the player zip and publishes it as a GitHub Release when main is pushed.
+# Enabled by: git config core.hooksPath .githooks   (setup-dev.ps1 does this)
+
+zero=0000000000000000000000000000000000000000
+root="$(git rev-parse --show-toplevel)"
+
+while read local_ref local_sha remote_ref remote_sha; do
+    [ "$remote_ref" = "refs/heads/main" ] || continue
+    [ "$local_sha" = "$zero" ] && continue
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/tools/release_on_push.ps1" -Sha "$local_sha" || exit 1
+done
+
+exit 0
