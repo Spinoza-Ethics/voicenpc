@@ -1,14 +1,15 @@
-# Called by .githooks/pre-push when main is pushed.
+# Called by .githooks/pre-push when main is pushed. Does NOT build anything.
 #
-# Normal run (from the hook):
-#   1. Runs build.ps1 (tests, DLL, companion.exe, dist\voicenpc-v<version>.zip).
-#      If the build fails, the push is cancelled.
-#   2. Starts a hidden background copy of this script with -Publish, then returns
-#      so git continues with the push.
+# Before push (hook run, no -Publish):
+#   1. Reads VERSION from the commit being pushed.
+#   2. Requires dist\voicenpc-v<version>.zip to already exist (made by build.ps1).
+#      If it is missing, the push is cancelled with a message.
+#   3. If release v<version> already exists, does nothing more.
+#   4. Starts a hidden background copy with -Publish, then returns so the push runs.
 #
 # Publish run (background):
 #   Waits until origin/main points at the pushed commit, then creates the GitHub
-#   Release v<version> on that commit with the zip attached and marked Latest.
+#   Release v<version> on that commit with the zip attached, marked Latest.
 #   Output goes to build\release-on-push.log.
 
 param(
@@ -19,6 +20,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$repo = "Spinoza-Ethics/voicenpc"
 
 if ($Publish) {
     $log = Join-Path $root "build\release-on-push.log"
@@ -26,7 +28,6 @@ if ($Publish) {
     Start-Transcript -LiteralPath $log -Force | Out-Null
     try {
         $zip = Join-Path $root "dist\voicenpc-v$Version.zip"
-        if (-not (Test-Path -LiteralPath $zip)) { throw "Missing $zip" }
 
         $deadline = (Get-Date).AddMinutes(15)
         $remoteSha = $null
@@ -34,12 +35,12 @@ if ($Publish) {
             $line = (git -C $root ls-remote origin refs/heads/main 2>$null) | Select-Object -First 1
             if ($line) { $remoteSha = ($line -split "\s+")[0] }
             if ($remoteSha -eq $Sha) { break }
-            Start-Sleep -Seconds 10
+            Start-Sleep -Seconds 5
         }
         if ($remoteSha -ne $Sha) { throw "origin/main never reached $Sha; no release created." }
 
         gh release create "v$Version" $zip `
-            --repo Spinoza-Ethics/voicenpc `
+            --repo $repo `
             --target $Sha `
             --title "voicenpc v$Version" `
             --generate-notes `
@@ -55,16 +56,23 @@ if ($Publish) {
     exit 0
 }
 
-Write-Host "Building the release before pushing main..." -ForegroundColor Cyan
-& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "build.ps1")
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Build failed. Push cancelled." -ForegroundColor Red
+$version = (git -C $root show "${Sha}:VERSION").Trim()
+if (-not $version) { Write-Host "Could not read VERSION from $Sha. Push cancelled." -ForegroundColor Red; exit 1 }
+
+$zip = Join-Path $root "dist\voicenpc-v$version.zip"
+if (-not (Test-Path -LiteralPath $zip)) {
+    Write-Host "No release zip for v$version. Run build.ps1 first, then push. Push cancelled." -ForegroundColor Red
     exit 1
 }
 
-$version = (Get-Content -LiteralPath (Join-Path $root "VERSION") -Raw).Trim()
+gh release view "v$version" --repo $repo *> $null
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "Release v$version already exists; pushing without a new release." -ForegroundColor Yellow
+    exit 0
+}
+
 $self = $PSCommandPath
 $args = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -Publish -Sha $Sha -Version $version"
 Start-Process -FilePath "powershell.exe" -ArgumentList $args -WindowStyle Hidden
-Write-Host "Release v$version will be published as soon as the push finishes." -ForegroundColor Green
+Write-Host "Release v$version (zip ready) will be published once the push lands." -ForegroundColor Green
 exit 0
