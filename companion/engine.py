@@ -171,6 +171,10 @@ class Engine:
             log.warning("profile not made, using a fallback: %s", exc)
             return fallback_profile(role)
         with self._lock:
+            # A talk that raced us may have stored one already; the first one wins.
+            existing = self._profiles.get(job.unit_id)
+            if existing is not None:
+                return existing
             self._profiles.put(job.unit_id, profile)
         return profile
 

@@ -8,7 +8,7 @@ from config import TalkSettings
 from engine import EMPTY_REPLY, GENERIC_ERROR, Engine, EngineError
 from history import PerUnitHistory
 from llm import GeminiError
-from profiles import fallback_profile
+from profiles import ProfileStore, fallback_profile
 
 REPORT = "\n".join(
     [
@@ -87,13 +87,14 @@ def wait_done(engine, timeout=2.0):
     raise AssertionError("worker did not finish")
 
 
-def make_engine(recorder=None, transcriber=None, llm=None, history=None, talk=None):
+def make_engine(recorder=None, transcriber=None, llm=None, history=None, talk=None, profiles=None):
     return Engine(
         recorder=recorder or FakeRecorder(),
         transcriber=transcriber or FakeTranscriber(),
         llm=llm or FakeLLM(),
         history=history,
         talk=talk,
+        profiles=profiles,
     )
 
 
@@ -277,3 +278,22 @@ def test_failed_turns_are_not_added_to_history():
 def test_talk_settings_are_exposed_for_the_mod():
     eng = make_engine(talk=TalkSettings(key=33, key_name="F", range_m=30))
     assert eng.talk_settings() == TalkSettings(33, "F", 30)
+
+
+def test_first_profile_wins_when_two_talks_race_to_make_one():
+    store = ProfileStore()
+
+    class RacingLLM(FakeLLM):
+        def make_profile(self, name, relation, role):
+            # Another talk to the same NPC finishes first while this one is in flight.
+            store.put("id1", "Made first.")
+            return super().make_profile(name, relation, role)
+
+    llm = RacingLLM()
+    eng = make_engine(llm=llm, profiles=store)
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    wait_done(eng)
+    assert llm.calls[0]["profile"] == "Made first."
+    assert store.get("id1") == "Made first."
+

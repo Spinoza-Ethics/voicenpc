@@ -21,7 +21,9 @@ def fallback_profile(role: str) -> str:
 
 
 class ProfileStore:
-    def __init__(self, max_units: int = 20) -> None:
+    """One profile per NPC for the whole session. 200 covers any realistic mission."""
+
+    def __init__(self, max_units: int = 200) -> None:
         if max_units < 1:
             raise ValueError("max_units must be at least 1")
         self._max_units = max_units

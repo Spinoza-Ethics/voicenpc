@@ -179,3 +179,11 @@ def test_make_profile_rejects_empty_text():
     t = Recorder(body=ok_body("   "))
     with pytest.raises(GeminiError):
         make(t).make_profile("Miller", "friendly", "soldier")
+
+
+def test_profile_is_cut_at_a_sentence_end_not_mid_word():
+    long = " ".join(["The farm was quiet and the winters were long."] * 40)
+    t = Recorder(body=ok_body(long))
+    text = make(t).make_profile("Miller", "friendly", "soldier")
+    assert len(text) <= 600
+    assert text.endswith(".")

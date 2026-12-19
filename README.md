@@ -63,7 +63,7 @@ It refuses to finish if `config.json` or your API key would end up in the releas
 | Companion | `cd companion; python -m pytest tests` |
 | DLL (build it first) | `cd dll; python -m pytest tests` |
 | Mod function list and PBO packer | `python -m pytest tools` |
-| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py` |
+| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py` |
 
 ## Release test checklist
 

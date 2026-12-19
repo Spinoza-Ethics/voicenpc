@@ -36,3 +36,10 @@ def test_max_units_must_be_positive():
 
     with pytest.raises(ValueError):
         ProfileStore(max_units=0)
+
+
+def test_default_store_keeps_a_whole_session_of_npcs():
+    store = ProfileStore()
+    for i in range(60):
+        store.put(f"unit-{i}", f"life {i}")
+    assert store.get("unit-0") == "life 0"

@@ -33,8 +33,9 @@ def test_enemies_for_a_seeing_question():
     assert labels(select_context(REPORT, "you see anything")) == ["YOU", "ENEMY"]
 
 
-def test_weapons_and_inventory_for_an_ammo_question():
-    assert labels(select_context(REPORT, "got any ammo?")) == ["YOU", "WEAPONS", "INVENTORY"]
+def test_weapons_for_an_ammo_question_and_inventory_for_a_gear_question():
+    assert labels(select_context(REPORT, "got any ammo?")) == ["YOU", "WEAPONS"]
+    assert labels(select_context(REPORT, "what gear do you carry?")) == ["YOU", "INVENTORY"]
 
 
 def test_full_report_only_when_asked_for_it():
@@ -72,3 +73,18 @@ def test_civilian_when_unarmed():
         ]
     )
     assert role_from_context(unarmed) == ROLE_CIVILIAN
+
+
+def test_holding_a_rifle_alone_makes_a_soldier():
+    report = "\n".join(
+        [
+            "YOU: Bravo 2, rifleman.",
+            "WEAPONS: holding MX 6.5 mm (28 rounds in the magazine, 4 spare magazines with 120 rounds). Primary MX, handgun none, launcher none.",
+            "INVENTORY: first aid kit x1.",
+        ]
+    )
+    assert role_from_context(report) == ROLE_SOLDIER
+
+
+def test_got_alone_does_not_pull_in_the_inventory_line():
+    assert labels(select_context(REPORT, "I got a question for you")) == ["YOU"]

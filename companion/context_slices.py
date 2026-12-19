@@ -26,7 +26,7 @@ TRIGGERS: dict[str, frozenset[str]] = {
     ),
     "SQUAD": frozenset({"squad", "team", "group", "guys", "men", "alone", "friendly", "others"}),
     "WEAPONS": frozenset({"ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"}),
-    "INVENTORY": frozenset({"inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades", "got"}),
+    "INVENTORY": frozenset({"inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades"}),
     "VEHICLE": frozenset({"vehicle", "truck", "tank", "chopper", "heli", "car", "ride"}),
     "PLAYER": frozenset({"hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding"}),
 }
@@ -65,11 +65,14 @@ def select_context(report: str, player_text: str) -> str:
 
 
 def role_from_context(report: str) -> str:
-    """Soldier if the NPC carries combat gear, otherwise civilian."""
-    gear_lines = [
-        line.lower() for line in _lines(report) if _label(line) in ("WEAPONS", "INVENTORY")
-    ]
-    for line in gear_lines:
-        if set(_WORD.findall(line)) & _ROLE_GEAR:
+    """Soldier if the NPC holds a weapon or carries combat gear, otherwise civilian."""
+    for line in _lines(report):
+        label = _label(line)
+        if label not in ("WEAPONS", "INVENTORY"):
+            continue
+        lowered = line.lower()
+        if label == "WEAPONS" and "holding nothing" not in lowered:
+            return ROLE_SOLDIER
+        if set(_WORD.findall(lowered)) & _ROLE_GEAR:
             return ROLE_SOLDIER
     return ROLE_CIVILIAN

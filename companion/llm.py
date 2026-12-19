@@ -25,7 +25,6 @@ HARD_REPLY_CHARS = 600
 MAX_OUTPUT_TOKENS = 220
 TEMPERATURE = 0.6
 PROFILE_MAX_TOKENS = 200
-PROFILE_MAX_CHARS = 600
 PROFILE_RULES = (
     "You write short, vivid, original life stories for characters in a war game. "
     "Output plain text only."
@@ -169,7 +168,7 @@ class GeminiClient:
         text = " ".join(self._post(body).split())
         if not text:
             raise GeminiError("Gemini returned an empty profile")
-        return text[:PROFILE_MAX_CHARS]
+        return fit_reply(text)
 
     def _post(self, body: dict) -> str:
         """Send one generateContent request and return the reply text, unshortened."""
