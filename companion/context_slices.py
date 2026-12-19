@@ -30,7 +30,9 @@ TRIGGERS: dict[str, frozenset[str]] = {
     "WEAPONS": frozenset({"ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"}),
     "INVENTORY": frozenset({"inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades"}),
     "VEHICLE": frozenset({"vehicle", "truck", "tank", "chopper", "heli", "car", "ride"}),
-    "PLAYER": frozenset({"hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding"}),
+    "PLAYER": frozenset(
+        {"hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding", "grid", "coordinates", "coords"}
+    ),
 }
 
 _WORD = re.compile(r"[a-z']+")

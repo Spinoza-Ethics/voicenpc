@@ -114,7 +114,7 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 
 - Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are in `companion\prompts.py`. Edit them in your editor and restart the companion.
 - Talk key and talk range: `ptt_key`, `ptt_key_name` and `talk_range_m` in `config.json`. The companion asks for a new talk key at each start. The mod picks up changes within about 10 s.
-- The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion sends only the lines the player's words ask about (`companion\context_slices.py`), and the whole report only when the player says "full report" or "sitrep".
+- The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion always sends the NPC's own identity (YOU line) and the player's kit (PLAYER INVENTORY), and sends the other lines only when the player's words ask about them (`companion\context_slices.py`). The whole report is sent only when the player says "full report" or "sitrep".
 
 ## Things to know
 

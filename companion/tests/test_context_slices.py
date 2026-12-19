@@ -16,6 +16,12 @@ REPORT = "\n".join(
     ]
 )
 
+PLAYER_KIT_LINE_BODY = (
+    "Rifle MX 6.5 mm (28 rounds in the magazine), handgun 9 mm, 6 magazines, "
+    "frag grenade x1, first aid kit x2, backpack radio."
+)
+REPORT_WITH_PLAYER_KIT = REPORT + "\nPLAYER INVENTORY: " + PLAYER_KIT_LINE_BODY
+
 
 def labels(text: str) -> list[str]:
     return [line.split(":", 1)[0] for line in text.splitlines() if line]
@@ -111,5 +117,6 @@ def test_grid_question_pulls_in_position_line():
     assert "POSITION" in labels(select_context(REPORT, "what's your grid?"))
 
 
-PLAYER_KIT_LINE_BODY = "Rifle MX 6.5 mm (28 rounds in the magazine), handgun 9 mm, 6 magazines, frag grenade x1, first aid kit x2, backpack radio."
-REPORT_WITH_PLAYER_KIT = REPORT + "\nPLAYER INVENTORY: " + PLAYER_KIT_LINE_BODY
+def test_asking_for_the_players_own_grid_pulls_in_the_player_line():
+    assert "PLAYER" in labels(select_context(REPORT, "what's my grid?"))
+    assert "PLAYER" in labels(select_context(REPORT, "give me my coordinates"))
