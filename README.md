@@ -110,7 +110,7 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] An enemy vehicle the squad has not spotted does not appear in any VEHICLE line (ask "what vehicles are nearby?").
 - [ ] Ask a squadmate "how are you holding up?" after being shot at: their answer reflects suppression, fatigue and wounds in the YOU line.
 - [ ] Stand near a civilian and an enemy vehicle and ask "what do you see?" and "any civilians around?": the replies describe them, with weapon and crew where known.
-- [ ] Orange 3D mark: a half-size dot and a half-size label "<name> (n)" with no adjectives (a bush reads "Bush", not "abandoned ...").
+- [ ] Mark colours and label, judged against your side: your own side's men and vehicles blue; civilians purple; any other side red; objects and empty ground orange. The icon and its label take the colour. Check an empty car as well: an unmanned vehicle's colour follows its side and is unverified in game.
 - [ ] The T mark is drawn for 15 s, then disappears (no fade). A new T press places a new mark. AI still uses the mark after it disappears ("watch that").
 - [ ] Mark colours, judged against your side: your own side's men and vehicles blue; civilians purple; any other side (enemy, Independent, anything else) red. Objects and empty ground orange. The icon and its label take the colour.
 - [ ] A marked man or vehicle is labelled "<Name>: 1 unit sees this.", "<Name>: N units see this." or "<Name>: No units see this.", counting living squadmates who see it (not those who only heard of it). Ground marks read "Marked point" with no count.

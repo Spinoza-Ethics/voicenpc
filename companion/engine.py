@@ -287,9 +287,9 @@ class Engine:
     def _route(self, transcript: str, job: _Job, t_stt: float) -> None:
         """Work out who was addressed and whether it was an order, then answer."""
         roster = parse_roster(job.context)
-        marked = parse_marked_unit(job.context)
+        marked_unit_id = parse_marked_unit(job.context)
         job = replace(job, context=strip_roster(job.context))
-        address = resolve_address(transcript, roster, marked)
+        address = resolve_address(transcript, roster, marked_unit_id)
 
         if address.kind == KIND_AMBIGUOUS:
             # The question is from the NPC system, not from whoever the player looks at:

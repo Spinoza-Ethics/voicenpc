@@ -57,8 +57,12 @@ def strip_phrase(text: str, phrase: str) -> str:
     return " ".join(re.sub(pattern, " ", text).split()).strip(" ,.;:!?")
 
 
+def _has_label(line: str, label: str) -> bool:
+    return line.partition(":")[0].strip() == label
+
+
 def _is_roster_line(line: str) -> bool:
-    return line.partition(":")[0].strip() == ROSTER_LABEL
+    return _has_label(line, ROSTER_LABEL)
 
 
 def parse_roster(report: str) -> list[RosterEntry]:
@@ -81,21 +85,18 @@ def parse_roster(report: str) -> list[RosterEntry]:
     return entries
 
 
-def _is_marked_line(line: str) -> bool:
-    return line.partition(":")[0].strip() == MARKED_LABEL
-
-
 def parse_marked_unit(report: str) -> str:
     """The netId of the squadmate the player has T-marked, or "" when no man is marked."""
     for line in report.splitlines():
-        if _is_marked_line(line):
+        if _has_label(line, MARKED_LABEL):
             return line.partition(":")[2].strip()
     return ""
 
 
 def strip_roster(report: str) -> str:
     return "\n".join(
-        line for line in report.splitlines() if not (_is_roster_line(line) or _is_marked_line(line))
+        line for line in report.splitlines()
+        if not (_has_label(line, ROSTER_LABEL) or _has_label(line, MARKED_LABEL))
     )
 
 

@@ -247,6 +247,7 @@ def test_look_at_that_is_a_marked_look_order_and_plain_look_is_not():
     assert resolve("look at that").action == "look_marked"
     assert resolve("look there").action == "look_marked"
     assert resolve("look over there").action == "look_marked"
+    assert resolve("team look there").action == "look_marked"
     assert resolve("look") is None
 
 

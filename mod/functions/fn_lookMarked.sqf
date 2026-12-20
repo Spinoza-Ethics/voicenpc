@@ -26,6 +26,8 @@ private _targetASL = if (_isPoint) then {
 
 private _sees = {
     params ["_u"];
+    // Looking at itself (the marked man is in the addressed group) is seeing it.
+    if (!_isPoint && {_u == _target}) exitWith { true };
     private _from = eyePos _u;
     private _toTarget = vectorNormalized (_targetASL vectorDiff _from);
     private _angle = acos (((eyeDirection _u) vectorDotProduct _toTarget) min 1 max -1);

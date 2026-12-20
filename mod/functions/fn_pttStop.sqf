@@ -41,16 +41,21 @@ VN_aimPos = screenToWorld [0.5, 0.5];
             _roster pushBack format ["%1=%2=%3", netId _x, _clean, (_squad find _x) + 1];
         };
     } forEach _squad;
-    if (count _roster > 0) then {
+    // Each report line is joined to the one before with a newline.
+    private _addLine = {
+        params ["_line"];
         if (_context != "") then { _context = _context + (toString [10]); };
-        _context = _context + "ROSTER: " + (_roster joinString ";");
+        _context = _context + _line;
+    };
+
+    if (count _roster > 0) then {
+        ["ROSTER: " + (_roster joinString ";")] call _addLine;
     };
 
     // A T-marked squadmate: the companion resolves a shared name to him. Only a living man in our squad.
     if (call VN_fnc_hasMark && {VN_markedKind == "man"} && {alive VN_marked}
         && {!isPlayer VN_marked} && {group VN_marked == group player}) then {
-        if (_context != "") then { _context = _context + (toString [10]); };
-        _context = _context + "MARKED_UNIT: " + netId VN_marked;
+        ["MARKED_UNIT: " + netId VN_marked] call _addLine;
     };
 
     // Joined with +, not format: the report is long and format truncates long text.

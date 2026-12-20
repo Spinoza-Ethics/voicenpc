@@ -88,9 +88,9 @@ def resolve_address(transcript: str, roster: list[RosterEntry], marked_unit: str
     """
     name = match_name(transcript, roster)
     if name.kind == KIND_AMBIGUOUS:
-        marked = [entry for entry in name.entries if marked_unit and entry.unit_id == marked_unit]
-        if marked:
-            return Address(KIND_UNIT, marked[:1], name.phrase)
+        marked_entries = [entry for entry in name.entries if marked_unit and entry.unit_id == marked_unit]
+        if marked_entries:
+            return Address(KIND_UNIT, marked_entries[:1], name.phrase)
         return Address(KIND_AMBIGUOUS, list(name.entries), name.phrase)
     if name.kind == KIND_ONE:
         return Address(KIND_UNIT, list(name.entries), name.phrase)
