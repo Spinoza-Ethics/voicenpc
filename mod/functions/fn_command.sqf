@@ -11,10 +11,10 @@
               addressed NPC, or to every squadmate when npc is objNull.
 
     Places: an order that goes to a place (move, go there, patrol, secure, guard,
-    watch, suppress, shoot at ground) uses the T-key mark when there is one, else
-    the point the player was aiming at when the key was released (VN_aimPos).
-    Enemy-specific orders (suppress, fire) need a mark: with no mark at all they
-    say "Nothing is marked."; a ground mark is a point they can fire at.
+    watch, suppress) uses the T-key mark when there is one, else the point the
+    player was aiming at when the key was released (VN_aimPos). "Shoot that" needs
+    something to shoot: with no mark at all it says "Nothing is marked."; a ground
+    mark is a point it can fire at.
 
     Orders are only taken for the player's own group. Returns "" on success, or
     a short text for the NPC to say instead of its acknowledgement when the
@@ -68,8 +68,8 @@ private _hasMark = call VN_fnc_hasMark;
 private _markObj = if (_hasMark && {VN_markedKind != "ground"}) then { VN_marked } else { objNull };
 // Where a place order goes: the mark's approach point, else the crosshair point.
 private _placePos = if (_hasMark) then { call VN_fnc_markPos } else { _aimPos };
-// Where a watch or fire-at-point goes: the marked thing's live position, else the crosshair point.
-private _seePos = if (_hasMark) then { if (isNull _markObj) then { VN_markPos } else { getPosATL _markObj } } else { _aimPos };
+// Where a watch or a point-fire goes: the mark's live position, or the mark point, or the crosshair when nothing is marked.
+private _pointPos = if (_hasMark) then { if (isNull _markObj) then { VN_markPos } else { getPosATL _markObj } } else { _aimPos };
 
 // Replaces the group's waypoints with one of the given type at a position.
 private _setWaypoint = {
@@ -93,33 +93,30 @@ switch (_action) do {
     };
     case "watch_marked": {
         // Watch the marked object, else the point (the mark, or the crosshair).
-        private _watchTo = if (isNull _markObj) then { _seePos } else { _markObj };
+        private _watchTo = if (isNull _markObj) then { _pointPos } else { _markObj };
         { _x doWatch _watchTo; } forEach _addressed;
     };
     case "suppress_marked": {
-        if (!_hasMark) then {
-            _problem = "Nothing is marked.";
+        if (isNull _markObj) then {
+            // A point (a ground mark, or the crosshair when nothing is marked): suppress it.
+            { _x doSuppressiveFire _pointPos; } forEach _addressed;
         } else {
-            if (isNull _markObj) then {
-                // A ground mark: fire at the point, no one needs to have seen it.
-                { _x doSuppressiveFire _seePos; } forEach _addressed;
+            // Only the squadmates who know about the mark engage it.
+            private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
+            if (count _seen == 0) then {
+                _problem = "I can't see it.";
             } else {
-                // Only the squadmates who know about the mark engage it.
-                private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
-                if (count _seen == 0) then {
-                    _problem = "I can't see it.";
-                } else {
-                    { _x doSuppressiveFire _markObj; } forEach _seen;
-                };
+                { _x doSuppressiveFire _markObj; } forEach _seen;
             };
         };
     };
     case "fire_marked": {
+        // "Shoot that" needs something to shoot: a marked thing, or a ground mark. The crosshair alone is not enough.
         if (!_hasMark) then {
             _problem = "Nothing is marked.";
         } else {
             if (isNull _markObj) then {
-                { _x doSuppressiveFire _seePos; } forEach _addressed;
+                { _x doSuppressiveFire _pointPos; } forEach _addressed;
             } else {
                 private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
                 if (count _seen == 0) then {

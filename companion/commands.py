@@ -26,8 +26,6 @@ LEAD_INS: tuple[tuple[str, ...], ...] = (
     ("go", "ahead", "and"),
     ("tell", "everyone", "to"),
     ("tell", "the", "squad", "to"),
-    ("tell", "all", "of", "you", "to"),
-    ("all", "of", "you"),
     ("can", "you"),
     ("could", "you"),
     ("would", "you"),
@@ -35,7 +33,6 @@ LEAD_INS: tuple[tuple[str, ...], ...] = (
     ("let's",),
     ("please",),
     ("hey",),
-    ("everyone",),
 )
 # A fuzzy match must be this close (difflib ratio) to a multi-word phrase.
 FUZZY_RATIO = 0.85

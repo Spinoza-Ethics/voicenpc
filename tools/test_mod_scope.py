@@ -82,11 +82,13 @@ def test_marked_names_never_come_from_a_model_file():
     assert '"Object"' in names
 
 
-def test_place_orders_fall_back_to_the_crosshair_but_enemy_orders_need_a_mark():
+def test_place_orders_fall_back_to_the_crosshair_but_shoot_that_needs_a_mark():
     handler = _read("fn_command.sqf")
     assert "_placePos = if (_hasMark) then { call VN_fnc_markPos } else { _aimPos }" in handler
     assert 'case "move_marked": {\n        { _x doMove _placePos; } forEach _movers;' in handler
-    assert handler.count('_problem = "Nothing is marked.";') == 2, "only suppress and fire refuse without a mark"
+    assert 'case "suppress_marked": {\n        if (isNull _markObj) then {' in handler
+    fire = handler[handler.index('case "fire_marked"'):handler.index('case "patrol_marked"')]
+    assert '_problem = "Nothing is marked.";' in fire, "shoot that refuses with no mark at all"
 
 
 def test_start_of_talk_does_not_name_the_looked_at_unit():

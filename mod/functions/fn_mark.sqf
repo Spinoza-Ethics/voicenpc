@@ -32,7 +32,7 @@ private _target = objNull;
 if ([cursorObject] call _markable) then {
     _target = cursorObject;
 } else {
-    private _near = (nearestObjects [_hitPos, ["Man", "AllVehicles", "Building"], VN_snapRadius])
+    private _near = (nearestObjects [_hitPos, ["Thing", "Man", "AllVehicles", "Building"], VN_snapRadius])
         + (nearestTerrainObjects [_hitPos, ["TREE", "SMALL TREE", "BUSH", "ROCK", "HOUSE", "WALL"], VN_snapRadius, false]);
     _near = _near select { [_x] call _markable };
     if (count _near > 0) then {

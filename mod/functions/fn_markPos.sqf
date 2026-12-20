@@ -11,7 +11,7 @@
 
 private _live = !isNull VN_marked && {VN_markedKind != "ground"};
 private _pos = if (_live) then { getPosATL VN_marked } else { VN_markPos };
-if (!_live || {VN_markedKind == "man"} || {VN_marked isKindOf "CAManBase"}) exitWith { _pos };
+if (!_live || {VN_marked isKindOf "CAManBase"}) exitWith { _pos };
 
 private _dir = [_pos, getPosATL player] call BIS_fnc_dirTo;
 _pos vectorAdd [5 * sin _dir, 5 * cos _dir, 0]

@@ -63,7 +63,7 @@ It refuses to finish if `config.json` or your API key would end up in the releas
 | Companion | `cd companion; python -m pytest tests` |
 | DLL (build it first) | `cd dll; python -m pytest tests` |
 | Mod function list and PBO packer | `python -m pytest tools` |
-| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py commands.py roster.py address.py team.py` |
+| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py commands.py roster.py address.py team.py transcript_fix.py` |
 
 ## Release test checklist
 
@@ -103,7 +103,7 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] Mark 20 times without clearing: the 21st says "Marker limit reached. Say clear the marks."
 - [ ] "Team, how are you holding up?": one or two different squadmates reply; the second does not repeat the first.
 - [ ] Unaddressed "crouch" and "follow me": same as before.
-- [ ] Press T on an empty car, a crewed car, a building and a crate: each is marked, labelled and drawn. "Move to the mark" walks the squad next to it. Press T again to clear.
+- [ ] Press T on an empty car, a crewed car, a building and a crate: each is marked, labelled and drawn. "Move to the mark" walks the squad next to it. Pressing T on another thing re-places the mark (there is no toggle-off).
 - [ ] After marking a vehicle, ask a squadmate about it: the MARKED line is used.
 - [ ] Press T (the mark key) on an enemy: an orange dot with its type appears over it. Ask a squadmate "who is that?" and "where is it?": they answer with type, grid, bearing and distance. Pressing T again re-places the mark (there is no toggle-off).
 - [ ] A squadmate's death is announced in chat as "[Name] Down.". Enemy deaths are not announced.
@@ -149,7 +149,7 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 Statuses: `pending`, `idle`, `reply`, `empty`, `error`, plus:
 
 - `command`: a spoken squad order. `<action>` is the order id (`companion\commands.py`), run by `mod\functions\fn_command.sqf`. No AI call is made. `<scope>` is `team` (every squadmate obeys), `unit` (only `<unit id>` obeys) or empty (the older group or looked-at behaviour).
-- `ask`: two squadmates share the spoken name; the text is "Which Miller?".
+- `ask`: two squadmates share the spoken name; the text is "Which Miller?". The unit is empty (not the unit being looked at), and the mod shows the question under the "Voicenpc" tag.
 - `nobody`: nobody was in range and no squadmate was named.
 - `need_context`: the player named a squadmate other than the one the mod picked. `<unit id>` is that unit's net id. The mod builds that unit's report, sends it with `context`, and keeps polling.
 

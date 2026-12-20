@@ -9,13 +9,15 @@ from __future__ import annotations
 import re
 from typing import Any, Protocol
 
+from config import DEFAULT_WHISPER_MODEL
+
 
 class Transcriber(Protocol):
     def transcribe(self, samples: Any, prompt: str = "") -> str: ...
 
 
 class WhisperTranscriber:
-    def __init__(self, model_name: str = "small.en", model: Any | None = None) -> None:
+    def __init__(self, model_name: str = DEFAULT_WHISPER_MODEL, model: Any | None = None) -> None:
         self._model_name = model_name
         self._model = model
 
