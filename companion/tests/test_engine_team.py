@@ -101,7 +101,7 @@ def test_team_chat_is_answered_by_one_or_two_different_squadmates():
         results, eng, llm = say("team how are you holding up", seed=seed)
         replies = [r for r in results if r.status != "need_context"]
         assert 1 <= len(replies) <= 2
-        assert all(r.status == "reply" and r.scope == "" for r in replies)
+        assert all(r.status == "reply" and r.scope == "team" for r in replies)
         names = [r.unit for r in replies]
         assert len(set(names)) == len(names)
         assert all(r.unit_id in {"n1", "n2", "n3"} for r in replies)
@@ -160,6 +160,18 @@ def test_team_talk_with_nobody_at_all_says_no_one_to_talk_to():
 def test_unaddressed_orders_keep_the_legacy_result_with_no_scope():
     results, _, _ = say("crouch", unit="n1")
     assert [(r.status, r.scope, r.more) for r in results] == [("command", "", False)]
+
+
+def test_a_named_squadmate_reply_is_not_team_scoped_and_keeps_its_name():
+    results, _, _ = say("Miller how are you", unit="n2", name="Sam Carter")
+    replies = [r for r in results if r.status == "reply"]
+    assert [(r.unit, r.unit_id, r.scope) for r in replies] == [("John Miller", "n1", "")]
+
+
+def test_a_team_talk_reply_keeps_the_speakers_real_name_in_unit():
+    results, _, _ = say("team how are you holding up", seed=0)
+    replies = [r for r in results if r.status == "reply"]
+    assert replies and all(r.scope == "team" and r.unit in {"John Miller", "Sam Carter", "Ana Lopez"} for r in replies)
 
 
 def test_a_failed_answer_is_not_passed_to_the_next_speaker_as_chat():

@@ -7,8 +7,9 @@ Three kinds of address word are recognised, in this order (the most specific win
      digit or word from one to nine ("unit 2", "number two"). The number is the
      unit's place in the squad (RosterEntry.number).
   3. The team: "team", "squad", "everyone", "everybody", "guys", "all of you".
-     A team word counts only at the start (optionally after "hey", "ok" and
-     similar) or at the end of the utterance, so "my team's gear" is not an order.
+     A team word counts anywhere in the utterance ("tell everyone to crouch",
+     "hey team, hold fire"). A possessive is a different word, so "my team's
+     gear" is not an order.
 
 Address.remove_from strips the address words so the rest can be read as an order.
 """
@@ -34,7 +35,6 @@ TEAM_PHRASES: tuple[tuple[str, ...], ...] = (
     ("everybody",),
     ("guys",),
 )
-FILLERS = frozenset({"hey", "ok", "okay", "right", "alright", "listen", "yo", "hi", "attention"})
 
 _WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*")
 # A keyword and its number as neighbouring words, so "man, two guys" is not unit two.
@@ -73,12 +73,9 @@ def _unit_address(transcript: str, roster: list[RosterEntry]) -> Address | None:
 
 def _team_phrase(transcript: str) -> str:
     words = _WORD.findall(fold(transcript))
-    starts = [0] + ([1] if words and words[0] in FILLERS else [])
     for phrase in TEAM_PHRASES:
         size = len(phrase)
-        if any(tuple(words[s : s + size]) == phrase for s in starts):
-            return " ".join(phrase)
-        if tuple(words[-size:]) == phrase:
+        if any(tuple(words[i : i + size]) == phrase for i in range(len(words) - size + 1)):
             return " ".join(phrase)
     return ""
 

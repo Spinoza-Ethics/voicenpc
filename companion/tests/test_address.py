@@ -33,7 +33,8 @@ def test_a_number_without_a_keyword_or_a_known_unit_is_not_an_address():
 
 
 def test_keyword_and_number_must_be_neighbouring_words():
-    assert resolve_address("hey man, two guys go left", ROSTER).kind == KIND_NONE
+    # "two" is not unit two here; "guys" is the team word, so the team is addressed.
+    assert resolve_address("hey man, two guys go left", ROSTER).kind == KIND_TEAM
 
 
 def test_unit_numbers_need_the_roster_to_carry_numbers():
@@ -46,19 +47,33 @@ def test_team_words_at_the_start_or_end_address_the_team():
         assert resolve_address(text, ROSTER).kind == KIND_TEAM, text
 
 
+def test_team_words_anywhere_in_the_sentence_address_the_team():
+    for text in (
+        "tell everyone to crouch",
+        "the team, follow me",
+        "tell the squad to crouch",
+        "squad hold fire",
+        "hey squad follow me",
+        "squad follow me",
+        "follow me squad",
+        "hey team, hold fire",
+    ):
+        assert resolve_address(text, ROSTER).kind == KIND_TEAM, text
+
+
 def test_all_of_you_is_a_team_address_and_removed_as_one_phrase():
     a = resolve_address("all of you hold fire", ROSTER)
     assert a.kind == KIND_TEAM
     assert a.remove_from("all of you hold fire") == "hold fire"
 
 
-def test_team_word_inside_a_sentence_does_not_address_the_team():
+def test_team_word_inside_a_possessive_does_not_address_the_team():
     assert resolve_address("my team's gear is ready", ROSTER).kind == KIND_NONE
-    assert resolve_address("tell everyone to crouch", ROSTER).kind == KIND_NONE
 
 
-def test_team_remove_from_strips_the_team_word():
+def test_team_remove_from_strips_the_team_word_wherever_it_is():
     assert resolve_address("Team, follow me", ROSTER).remove_from("Team, follow me") == "follow me"
+    assert resolve_address("tell everyone to crouch", ROSTER).remove_from("tell everyone to crouch") == "tell to crouch"
 
 
 def test_name_beats_unit_number_beats_team():

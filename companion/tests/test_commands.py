@@ -1,6 +1,7 @@
 import pytest
 
-from commands import COMMANDS, resolve
+from commands import COMMANDS, resolve, resolve_team_order
+
 
 
 @pytest.mark.parametrize(
@@ -19,7 +20,11 @@ from commands import COMMANDS, resolve
         ("follow me", "follow_me"),
         ("regroup", "regroup"),
         ("move here", "move_here"),
+        ("go here", "move_here"),
+        ("move there", "move_marked"),
+        ("go there", "move_marked"),
         ("move to the mark", "move_marked"),
+
         ("column", "formation_column"),
         ("line", "formation_line"),
         ("wedge", "formation_wedge"),
@@ -91,3 +96,16 @@ def test_a_single_common_word_is_only_an_order_when_it_is_nearly_alone():
 def test_multi_word_phrases_still_work_inside_a_short_sentence():
     assert resolve("everyone hold fire now") is not None
     assert resolve("all of you follow me please").action == "follow_me"
+
+
+def test_team_order_drops_the_address_lead_in_words():
+    assert resolve_team_order("tell to crouch").action == "crouch"
+    assert resolve_team_order("tell the to crouch").action == "crouch"
+    assert resolve_team_order("the to get down").action == "prone"
+    assert resolve_team_order("hey hold fire").action == "hold_fire"
+
+
+def test_team_order_still_ignores_ordinary_speech():
+    assert resolve_team_order("tell to how are you holding up") is None
+    assert resolve_team_order("the line of trees ahead") is None
+

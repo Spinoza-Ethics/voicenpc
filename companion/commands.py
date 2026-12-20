@@ -15,6 +15,9 @@ from dataclasses import dataclass
 
 MAX_WORDS = 6
 MAX_WORDS_FOR_ONE_WORD_PHRASE = 2
+# Words said around an order to the team ("tell everyone to crouch", "the squad, stop").
+# They are dropped before matching, so "tell to crouch" reads as "crouch".
+TEAM_LEAD_INS = frozenset({"tell", "to", "the", "please"})
 
 _WORD = re.compile(r"[a-z']+")
 _QUESTION_WORDS = frozenset({"who", "what", "where", "when", "why", "how", "which", "is", "are", "did", "does"})
@@ -35,8 +38,8 @@ COMMANDS: tuple[Command, ...] = (
     Command("prone", "Going prone.", ("prone", "go prone", "get down", "lie down", "hit the dirt")),
     Command("follow_me", "Following.", ("follow me", "follow", "come with me", "on me")),
     Command("regroup", "Regrouping.", ("regroup", "form up", "fall in", "rally on me")),
-    Command("move_here", "Moving.", ("move here", "go here", "move there", "go there")),
-    Command("move_marked", "Moving to the mark.", ("move to the mark", "go to the mark", "move to target", "go to marked")),
+    Command("move_here", "Moving.", ("move here", "go here")),
+    Command("move_marked", "Moving to the mark.", ("move to the mark", "go to the mark", "move to target", "go to marked", "move there", "go there")),
     Command("formation_column", "Column.", ("column", "form column", "column formation")),
     Command("formation_line", "Line.", ("line", "form line", "line formation", "line abreast")),
     Command("formation_wedge", "Wedge.", ("wedge", "form wedge", "wedge formation")),
@@ -76,3 +79,13 @@ def resolve(transcript: str) -> Command | None:
         if _contains(words, phrase):
             return command
     return None
+
+
+def resolve_team_order(text: str) -> Command | None:
+    """resolve() for an order to the whole team, after its address words are removed.
+
+    The lead-in words are dropped first, so "tell everyone to crouch" (address removed:
+    "tell to crouch") is the same order as "crouch".
+    """
+    words = [word for word in _WORD.findall(text.lower()) if word not in TEAM_LEAD_INS]
+    return resolve(" ".join(words))

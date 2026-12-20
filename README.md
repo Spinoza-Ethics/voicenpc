@@ -87,6 +87,9 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] Say a squadmate's name ("Miller, what do you see?") while standing 150 m from them and not looking at them. Miller answers. Two squadmates with the same name make the NPC ask "Which Miller?".
 - [ ] Say "hold fire", "open fire", "crouch", "stand up", "get down", "follow me", "regroup", "column", "wedge", "move here", "hold position". Each one runs at once and the companion log shows no Gemini request.
 - [ ] "Team, follow me": everyone follows, with 0 to 2 acknowledgements.
+- [ ] "Tell everyone to crouch" and "hey team, hold fire": the squad obeys; chat shows "Team: ..." for the acknowledgements.
+- [ ] Mark a unit with T, then say "go there": the squad walks to the mark. With nothing marked, chat shows "Nothing is marked."
+- [ ] "Say 'move here'": the squad goes to the aim point, as before.
 - [ ] "Unit 2, hold position" and "Miller, hold position": only that unit stops, and it always acknowledges. Unit numbers match the command bar (verify in game).
 - [ ] "Miller, follow me" moves only Miller.
 - [ ] "Unit 2, wedge formation": refused with "Formations are for the whole team."
@@ -131,7 +134,7 @@ Statuses: `pending`, `idle`, `reply`, `empty`, `error`, plus:
 - `nobody`: nobody was in range and no squadmate was named.
 - `need_context`: the player named a squadmate other than the one the mod picked. `<unit id>` is that unit's net id. The mod builds that unit's report, sends it with `context`, and keeps polling.
 
-One talk can produce several results. `<more>` is `1` when another result of the same talk follows (a team talk has one or two speakers), and the mod keeps polling until `<more>` is `0`.
+One talk can produce several results. `<more>` is `1` when another result of the same talk follows (a team talk has one or two speakers), and the mod keeps polling until `<more>` is `0`. Team results (team orders and team conversation replies) have `<scope>` `team`; their `<unit>` is the speaking squadmate's name, which the mod does not show: it shows "Team".
 
 The companion port is `port` in `config.json` (default 8765). The DLL uses the `VN_PORT` environment variable, default 8765.
 
@@ -140,7 +143,7 @@ The companion port is `port` in `config.json` (default 8765). The DLL uses the `
 - Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are in `companion\prompts.py`. Edit them in your editor and restart the companion.
 - Talk key, mark key and talk range: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) and `talk_range_m` in `config.json`. The companion asks for a new talk key at each start. The mod picks up changes within about 10 s.
 - Spoken squad orders are a phrase table in `companion\commands.py`. Add a phrase there, and a matching `case` in `mod\functions\fn_command.sqf`; `python -m pytest tools` checks every order has a case. Orders only match short speech (6 words or fewer) that is not a question.
-- Who is addressed (`companion\address.py`, odds in `companion\team.py`). A squadmate's name, a unit number ("unit 2", "number two", "soldier 3") or the team ("team", "squad", "everyone", "everybody", "guys", "all of you") at the start or end of the sentence. Name beats unit number, which beats team. A named or numbered order goes to that unit only; a team order gets 0 to 2 acknowledgements (60% one, 20% two, 20% none); team conversation gets one or two answers (65% one, 35% two), never none. Unaddressed speech behaves as before.
+- Who is addressed (`companion\address.py`, odds in `companion\team.py`). A squadmate's name, a unit number ("unit 2", "number two", "soldier 3") or the team ("team", "squad", "everyone", "everybody", "guys", "all of you") anywhere in the sentence. Name beats unit number, which beats team. A named or numbered order goes to that unit only; a team order gets 0 to 2 acknowledgements (60% one, 20% two, 20% none); team conversation gets one or two answers (65% one, 35% two), never none. Team results show as "Team" in chat, not as the squadmate's name. Unaddressed speech behaves as before.
 - Marking (T) takes a person, vehicle (empty or crewed), building or static object. Vehicles and objects are described in the MARKED line by kind (`mod\functions\fn_mark.sqf`, `fn_buildContext.sqf`).
 - The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion always sends the NPC's own identity (NAME and YOU lines), the unit the player marked (MARKED) and the player's kit (PLAYER INVENTORY), and sends the other lines only when the player's words ask about them (`companion\context_slices.py`; for example CIVILIANS for "civilians", "locals", "people"). The whole report is sent only when the player says "full report" or "sitrep".
 

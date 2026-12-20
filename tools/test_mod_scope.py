@@ -33,6 +33,13 @@ def test_poll_reply_reads_scope_and_more_and_runs_the_order_once():
     assert re.search(r'_scope == "team"\)\s*then\s*\{\s*objNull', poll)
 
 
+def test_poll_reply_labels_team_results_as_team():
+    poll = _read("fn_pollReply.sqf")
+    assert re.search(r'if \(_scope == "team"\) then \{ _who = "Team"; \};', poll), (
+        "fn_pollReply.sqf must show team results as \"Team\""
+    )
+
+
 def test_roster_line_carries_the_unit_number():
     stop = _read("fn_pttStop.sqf")
     assert '"%1=%2=%3"' in stop, "ROSTER entries must be netId=name=number"

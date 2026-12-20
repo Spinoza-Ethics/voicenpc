@@ -4,7 +4,8 @@
     with nobody in range and is addressing a squadmate by name. Polls the
     companion every 0.5 s until a final result arrives, then shows each result in
     system chat as "<name>: <text>", using the speaker's real name for every
-    relation (side chat would show the squad callsign instead). Gives up after 45 s.
+    relation (side chat would show the squad callsign instead). Team results show
+    as "Team" instead of the squadmate's name. Gives up after 45 s.
 
     One talk can produce several results (a team talk has one or two speakers).
     Every result but the last has more = "1"; keep polling while it is set.
@@ -59,6 +60,8 @@ while {!_done && time < _deadline} do {
             if (count _mates > 0) then { _speaker = _mates select 0; };
         };
         private _who = if (_unitName != "") then { _unitName } else { if (isNull _speaker) then { "voicenpc" } else { [_speaker] call VN_fnc_unitName } };
+        // A team result is shown as "Team", not as the squadmate who spoke for it.
+        if (_scope == "team") then { _who = "Team"; };
 
         switch (_status) do {
             case "pending": {};

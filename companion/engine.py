@@ -35,7 +35,7 @@ from typing import Any, Callable
 
 from address import KIND_TEAM, KIND_UNIT, resolve_address
 from audio import MicrophoneError
-from commands import Command, resolve as resolve_command
+from commands import Command, resolve as resolve_command, resolve_team_order
 from config import TalkSettings
 from context_slices import role_from_context, select_context
 from history import PerUnitHistory
@@ -306,7 +306,7 @@ class Engine:
             return
 
         if address.kind == KIND_TEAM:
-            command = resolve_command(address.remove_from(transcript))
+            command = resolve_team_order(address.remove_from(transcript))
             if command:
                 self._team_order(command, roster, job)
                 return
@@ -392,6 +392,8 @@ class Engine:
         self, transcript: str, job: _Job, t_stt: float, team: bool = False, said: tuple[tuple[str, str], ...] = ()
     ) -> Result:
         t1 = self._clock()
+        # A team talk is shown as "Team" by the mod; the speaker's name is kept in unit.
+        scope = SCOPE_TEAM if team else ""
         try:
             role = role_from_context(job.context)
             profile = self._profile_for(job, role)
@@ -407,13 +409,13 @@ class Engine:
             )
         except GeminiError as exc:
             log.error("%s", exc)
-            return Result(STATUS_ERROR, f"AI error: {exc}", job.name, job.relation, unit_id=job.unit_id)
+            return Result(STATUS_ERROR, f"AI error: {exc}", job.name, job.relation, unit_id=job.unit_id, scope=scope)
         t_llm = self._clock() - t1
 
         with self._lock:
             self._history.add(job.unit_id, transcript, reply)
         log.info("%s (%s): %s  (speech %.1fs, AI %.1fs)", job.name or "AI", job.relation, reply, t_stt, t_llm)
-        return Result(STATUS_REPLY, reply, job.name, job.relation, unit_id=job.unit_id)
+        return Result(STATUS_REPLY, reply, job.name, job.relation, unit_id=job.unit_id, scope=scope)
 
 
 def _chat_note(said: tuple[tuple[str, str], ...]) -> str:
