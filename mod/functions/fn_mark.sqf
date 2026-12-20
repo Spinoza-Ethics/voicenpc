@@ -1,15 +1,21 @@
 /*
     VN_fnc_mark
-    Mark key pressed. Marks what the player is looking at: a person, a vehicle
-    (empty or crewed, the vehicle itself), a building or a static object. Failing
-    that, the person under the crosshair, else the nearest enemy person or crewed
-    enemy vehicle within 150 m. The player, other players, the player's own
-    vehicle and dead men or vehicles are never marked. Pressing the key on the
-    marked thing again clears the mark.
+    Mark key pressed. Places a new mark on what the player is looking at, replacing
+    any old one. There is no toggle-off: pressing the key again re-places the mark.
 
-    The mark is stored in VN_marked, with VN_markedKind ("man", "vehicle" or
-    "object") and VN_markedLabel, and drawn by VN_fnc_drawMarks. Men and vehicles
-    are "revealed" to the squad so they show up in squadmates' reports.
+    Target, in order:
+      1. The thing under the crosshair (cursorObject), if it is a valid target.
+      2. Else the nearest valid object within VN_snapRadius of the crosshair's hit point
+         (a man, vehicle, building or terrain object).
+      3. Else a ground mark at the hit point.
+
+    Never marked: the player, other players, the player's own vehicle. A dead vehicle
+    is not marked. There is no fallback to enemies further away: the crosshair decides.
+
+    Stored: VN_marked (objNull for ground), VN_markPos, VN_markedKind ("man",
+    "vehicle", "object" or "ground"), VN_markedLabel (plain name, VN_fnc_markName),
+    VN_markShownAt. Men and vehicles are "revealed" to the squad so they show up in
+    squadmates' reports. The mark is drawn for 5 s (VN_fnc_drawMarks).
 */
 
 private _markable = {
@@ -21,56 +27,39 @@ private _markable = {
     && {!(_u isKindOf "AllVehicles") || {alive _u}}
 };
 
+private _hitPos = screenToWorld [0.5, 0.5];
 private _target = objNull;
 if ([cursorObject] call _markable) then {
     _target = cursorObject;
 } else {
-    if ([cursorTarget] call _markable && {cursorTarget isKindOf "CAManBase"}) then {
-        _target = cursorTarget;
-    } else {
-        private _best = 150;
-        {
-            if ([_x] call _markable
-                && {[side group player, side _x] call BIS_fnc_sideIsEnemy}
-                && {(_x isKindOf "CAManBase") || {count crew _x > 0}}
-                && {player distance _x < _best}) then {
-                _best = player distance _x;
-                _target = _x;
-            };
-        } forEach (player nearEntities [["CAManBase", "LandVehicle", "Air", "Ship"], 150]);
+    private _near = (nearestObjects [_hitPos, ["Man", "AllVehicles", "Building"], VN_snapRadius])
+        + (nearestTerrainObjects [_hitPos, ["TREE", "SMALL TREE", "BUSH", "ROCK", "HOUSE", "WALL"], VN_snapRadius, false]);
+    _near = _near select { [_x] call _markable };
+    if (count _near > 0) then {
+        _near = [_near, [], { _hitPos distance _x }, "ASCEND"] call BIS_fnc_sortBy;
+        _target = _near select 0;
     };
 };
 
-if (isNull _target) exitWith {
-    systemChat "voicenpc: nothing to mark.";
+private _kind = "ground";
+if (!isNull _target) then {
+    _kind = if (_target isKindOf "CAManBase") then {
+        "man"
+    } else {
+        if (_target isKindOf "AllVehicles") then { "vehicle" } else { "object" }
+    };
 };
-
-if (!isNil "VN_marked" && {_target == VN_marked}) exitWith {
-    VN_marked = objNull;
-    systemChat "voicenpc: mark cleared.";
-};
-
-private _kind = if (_target isKindOf "CAManBase") then {
-    "man"
-} else {
-    if (_target isKindOf "AllVehicles") then { "vehicle" } else { "object" }
-};
-
-// Display name, else the model's name, else a plain word.
-private _name = getText (configFile >> "CfgVehicles" >> typeOf _target >> "displayName");
-if (_name == "") then {
-    private _model = (getModelInfo _target) param [0, ""];
-    private _parts = _model splitString "\/";
-    // The file name without its extension: "crate.p3d" becomes "crate".
-    _name = ((_parts select (count _parts - 1)) splitString ".") param [0, ""];
-};
-if (_name == "") then { _name = "object"; };
+private _pos = if (isNull _target) then { _hitPos } else { getPosATL _target };
+private _label = if (_kind == "ground") then { "Marked point" } else { [_target, _kind] call VN_fnc_markName };
 
 VN_marked = _target;
+VN_markPos = _pos;
 VN_markedKind = _kind;
-VN_markedLabel = _name;
+VN_markedLabel = _label;
+VN_markShownAt = time;
+VN_markCountAt = -1000;
 
-if (_kind != "object") then {
+if (_kind == "man" || {_kind == "vehicle"}) then {
     private _listeners = (units group player) select { alive _x && {!isPlayer _x} };
     {
         if (!isPlayer _x && {alive _x} && {!(_x in _listeners)}
@@ -81,4 +70,8 @@ if (_kind != "object") then {
     { _x reveal [_target, 4]; } forEach _listeners;
 };
 
-systemChat format ["voicenpc: marked %1 (%2), grid %3.", VN_markedLabel, str side _target, mapGridPosition _target];
+if (_kind == "ground") then {
+    systemChat format ["voicenpc: marked a point, grid %1.", mapGridPosition _pos];
+} else {
+    systemChat format ["voicenpc: marked %1, grid %2.", _label, mapGridPosition _pos];
+};

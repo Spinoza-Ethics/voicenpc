@@ -11,11 +11,11 @@ from typing import Any, Protocol
 
 
 class Transcriber(Protocol):
-    def transcribe(self, samples: Any) -> str: ...
+    def transcribe(self, samples: Any, prompt: str = "") -> str: ...
 
 
 class WhisperTranscriber:
-    def __init__(self, model_name: str = "base.en", model: Any | None = None) -> None:
+    def __init__(self, model_name: str = "small.en", model: Any | None = None) -> None:
         self._model_name = model_name
         self._model = model
 
@@ -38,10 +38,12 @@ class WhisperTranscriber:
         """Load (and on first run, download) the model now instead of on first use."""
         self._load()
 
-    def transcribe(self, samples: Any) -> str:
+    def transcribe(self, samples: Any, prompt: str = "") -> str:
+        """Speech to text. `prompt` is whisper's initial prompt: names and words it should expect."""
         if len(samples) == 0:
             return ""
-        segments = self._load().transcribe(samples)
+        options = {"initial_prompt": prompt} if prompt else {}
+        segments = self._load().transcribe(samples, **options)
         text = " ".join(seg.text.strip() for seg in segments)
         return strip_non_speech(text)
 

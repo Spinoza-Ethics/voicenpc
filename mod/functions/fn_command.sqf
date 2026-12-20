@@ -10,6 +10,12 @@
       ""      legacy: group orders go to the whole group; a stance goes to the
               addressed NPC, or to every squadmate when npc is objNull.
 
+    Places: an order that goes to a place (move, go there, patrol, secure, guard,
+    watch, suppress, shoot at ground) uses the T-key mark when there is one, else
+    the point the player was aiming at when the key was released (VN_aimPos).
+    Enemy-specific orders (suppress, fire) need a mark: with no mark at all they
+    say "Nothing is marked."; a ground mark is a point they can fire at.
+
     Orders are only taken for the player's own group. Returns "" on success, or
     a short text for the NPC to say instead of its acknowledgement when the
     order cannot be carried out.
@@ -56,8 +62,14 @@ if (_aimPos isEqualTo [0, 0, 0]) then { _aimPos = getPosATL player; };
 
 private _problem = "";
 
-// True when the player has a live mark (a dead man or vehicle is not a mark; an object always is).
-private _hasMark = !(isNil "VN_marked" || {isNull VN_marked} || {VN_markedKind != "object" && {!alive VN_marked}});
+// True when the player has a usable mark (see VN_fnc_hasMark).
+private _hasMark = call VN_fnc_hasMark;
+// The marked object, or objNull for a ground mark or no mark.
+private _markObj = if (_hasMark && {VN_markedKind != "ground"}) then { VN_marked } else { objNull };
+// Where a place order goes: the mark's approach point, else the crosshair point.
+private _placePos = if (_hasMark) then { call VN_fnc_markPos } else { _aimPos };
+// Where a watch or fire-at-point goes: the marked thing's live position, else the crosshair point.
+private _seePos = if (_hasMark) then { if (isNull _markObj) then { VN_markPos } else { getPosATL _markObj } } else { _aimPos };
 
 // Replaces the group's waypoints with one of the given type at a position.
 private _setWaypoint = {
@@ -77,29 +89,28 @@ switch (_action) do {
     case "regroup": { { _x doFollow player; } forEach _movers; };
     case "move_here": { { _x doMove _aimPos; } forEach _movers; };
     case "move_marked": {
-        if (!_hasMark) then {
-            _problem = "Nothing is marked.";
-        } else {
-            // A vehicle or building is approached, not entered: see VN_fnc_markPos.
-            private _markedPos = [VN_marked] call VN_fnc_markPos;
-            { _x doMove _markedPos; } forEach _movers;
-        };
+        { _x doMove _placePos; } forEach _movers;
     };
     case "watch_marked": {
-        // Watch the mark if there is one, else the point the player was aiming at.
-        private _watchTo = if (_hasMark) then { VN_marked } else { _aimPos };
+        // Watch the marked object, else the point (the mark, or the crosshair).
+        private _watchTo = if (isNull _markObj) then { _seePos } else { _markObj };
         { _x doWatch _watchTo; } forEach _addressed;
     };
     case "suppress_marked": {
         if (!_hasMark) then {
             _problem = "Nothing is marked.";
         } else {
-            // Only the squadmates who know about the mark engage it.
-            private _seen = _addressed select { (_x knowsAbout VN_marked) >= 1 };
-            if (count _seen == 0) then {
-                _problem = "I can't see it.";
+            if (isNull _markObj) then {
+                // A ground mark: fire at the point, no one needs to have seen it.
+                { _x doSuppressiveFire _seePos; } forEach _addressed;
             } else {
-                { _x doSuppressiveFire VN_marked; } forEach _seen;
+                // Only the squadmates who know about the mark engage it.
+                private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
+                if (count _seen == 0) then {
+                    _problem = "I can't see it.";
+                } else {
+                    { _x doSuppressiveFire _markObj; } forEach _seen;
+                };
             };
         };
     };
@@ -107,28 +118,20 @@ switch (_action) do {
         if (!_hasMark) then {
             _problem = "Nothing is marked.";
         } else {
-            private _seen = _addressed select { (_x knowsAbout VN_marked) >= 1 };
-            if (count _seen == 0) then {
-                _problem = "I can't see it.";
+            if (isNull _markObj) then {
+                { _x doSuppressiveFire _seePos; } forEach _addressed;
             } else {
-                { _x doTarget VN_marked; _x doFire VN_marked; } forEach _seen;
+                private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
+                if (count _seen == 0) then {
+                    _problem = "I can't see it.";
+                } else {
+                    { _x doTarget _markObj; _x doFire _markObj; } forEach _seen;
+                };
             };
         };
     };
-    case "patrol_marked": {
-        if (!_hasMark) then {
-            _problem = "Nothing is marked.";
-        } else {
-            [[VN_marked] call VN_fnc_markPos, "CYCLE"] call _setWaypoint;
-        };
-    };
-    case "secure_marked": {
-        if (!_hasMark) then {
-            _problem = "Nothing is marked.";
-        } else {
-            [[VN_marked] call VN_fnc_markPos, "SAD"] call _setWaypoint;
-        };
-    };
+    case "patrol_marked": { [_placePos, "CYCLE"] call _setWaypoint; };
+    case "secure_marked": { [_placePos, "SAD"] call _setWaypoint; };
     case "guard_here": { [_aimPos, "GUARD"] call _setWaypoint; };
     case "reload": { { _x action ["Reload", _x]; } forEach _addressed; };
     case "no_retreat": { { _x allowFleeing 0; } forEach _men; };

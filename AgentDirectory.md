@@ -8,13 +8,14 @@ Purpose: let a fresh agent find the right file, make a change safely, and valida
 - `README.md`: bridge protocol table, in-game checklist, tuning notes, "Things to know".
 - Three layers talk over localhost:
   `Arma mod (SQF)` -> `vocal_bridge_x64.dll (C++)` -> `companion (Python, HTTP 127.0.0.1)`.
-- Current baseline (after commit `22ff87a`): 316 tests pass; `mypy` clean; release build packs.
+- Current baseline: 439 tests pass (companion, tools, dll); `mypy` clean; release build packs.
 
 ## 2. Where things live
 
 | Concern | File(s) |
 |---|---|
-| Spoken order phrases (short speech, no AI) | `companion/commands.py` (`COMMANDS` table) |
+| Spoken order phrases (short speech, no AI) | `companion/commands.py` (`COMMANDS` table, `LEAD_INS`, fuzzy `resolve`) |
+| Speech to text, whisper prompt, name correction | `companion/stt.py` (`WhisperTranscriber.transcribe(samples, prompt)`), `companion/transcript_fix.py` (`whisper_prompt`, `correct`) |
 | Order execution in Arma | `mod/functions/fn_command.sqf` (`switch` on action, scope `""`/`unit`/`team`) |
 | Who is addressed: name, unit number, team | `companion/address.py` (`resolve_address`) |
 | Name matching and ROSTER parsing | `companion/roster.py` (`match_name`, `parse_roster`, `strip_phrase`) |
@@ -27,7 +28,7 @@ Purpose: let a fresh agent find the right file, make a change safely, and valida
 | Conversation memory | `companion/history.py` |
 | Push-to-talk key handling and poll loop | `mod/functions/fn_init.sqf`, `fn_pttStart.sqf`, `fn_pttStop.sqf`, `fn_pollReply.sqf` |
 | Situation report text for the NPC | `mod/functions/fn_buildContext.sqf` |
-| Marking (T key), draw, approach point | `fn_mark.sqf`, `fn_drawMarks.sqf`, `fn_markPos.sqf` |
+| Marking (T key), draw, approach point | `fn_mark.sqf` (target order: crosshair, snap within `VN_snapRadius`, ground), `fn_drawMarks.sqf` (orange, half size, 5 s fade), `fn_markPos.sqf` (approach point), `fn_hasMark.sqf` (is there a usable mark), `fn_markName.sqf` (plain names, classname table) |
 | Voice-made map marks ("mark that", "clear the marks") | `fn_markAi.sqf` (numbered local markers, cap 20) |
 | Chat line tags and wrapping | `fn_chatLine.sqf` (all squad and system chat goes through it) |
 | Mark colour, friendly-death callout | `fn_init.sqf` (`VN_markColor`, `EntityKilled`) |
@@ -107,6 +108,8 @@ Any change to 1 to 3 needs: the companion test, the mod parser, the `tools/test_
 7. `t_stt` logs as 0.0 for resumed (context-waiting) talks.
 8. Plan files under `.kilo/plans/` are tracked in git; the new plan here is untracked until committed.
 9. In-game unverified SQF from the feature plan: behaviour and ROE names (`setBehaviour`, `setUnitCombatMode`), `action ["Reload", unit]`, `moveOut` for dismount, the `CYCLE`/`SAD`/`GUARD` waypoints (which replace the group's waypoints, the player's group included), and `setMarkerTypeLocal` with `"hd_dot"`. Checklist rows exist in `README.md`.
+10. T-mark feature (improvements plan), unverified in game: `screenToWorld` hit point used for snapping, `nearestObjects` and `nearestTerrainObjects` return types and `typeOf` for terrain objects, the exact classname of the bush `f_biscus_l` (`fn_markName.sqf` table), `isKindOf` on terrain base classes ("Tree", "Bush", "Rock", "Wall"), `drawIcon3D` at 0.5 size and 0.0175 text, `doSuppressiveFire` with a position, `knowsAbout` > 0 for squadmates.
+11. Whisper initial prompt is passed as `initial_prompt` through `**params` (verified in the installed pywhispercpp source, not yet run on a real model). The `small.en` model is downloaded on first run and its latency on the target PC is unmeasured.
 
 ## 8. Validation before handing back
 

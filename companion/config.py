@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_PORT = 8765
+DEFAULT_WHISPER_MODEL = "small.en"  # better than base.en on squad names; medium.en is too slow on CPU
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_TALK_KEY = 54  # DirectInput code for Right Shift
 DEFAULT_TALK_KEY_NAME = "Right Shift"
@@ -47,7 +48,7 @@ class Config:
     ptt_mode: str = "hold"
     max_history_turns: int = 5
     sample_rate: int = 16000
-    whisper_model: str = "base.en"
+    whisper_model: str = DEFAULT_WHISPER_MODEL
     ptt_key: int = DEFAULT_TALK_KEY
     ptt_key_name: str = DEFAULT_TALK_KEY_NAME
     talk_range_m: int = DEFAULT_TALK_RANGE_M
@@ -145,7 +146,7 @@ def parse_config(data: Any) -> Config:
         # Upgrading with the talk key set to T: move the default mark key out of the way.
         mark_key, mark_key_name = FALLBACK_MARK_KEY, FALLBACK_MARK_KEY_NAME
 
-    whisper_model = data.get("whisper_model", "base.en")
+    whisper_model = data.get("whisper_model", DEFAULT_WHISPER_MODEL)
     if not isinstance(whisper_model, str) or not whisper_model.strip():
         raise ConfigError("whisper_model must be a non-empty string")
 

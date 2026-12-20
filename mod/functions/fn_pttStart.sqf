@@ -30,8 +30,9 @@ if (_res != "ok") exitWith {
 
 VN_target = _npc;
 VN_recording = true;
+// The unit in range is only the default addressee for unnamed speech; it is not announced as the recipient.
 if (isNull _npc) then {
     ["Voicenpc", "Listening. Say a squadmate's name or give an order."] call VN_fnc_chatLine;
 } else {
-    ["Voicenpc", format ["Talking to %1 (%2).", _name, [_npc] call VN_fnc_relation]] call VN_fnc_chatLine;
+    ["Voicenpc", "Listening."] call VN_fnc_chatLine;
 };

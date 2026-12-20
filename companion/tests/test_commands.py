@@ -83,7 +83,64 @@ def test_questions_are_never_commands():
     assert resolve("what is the wedge") is None
 
 
+def test_a_fuzzy_phrase_is_still_an_order_when_a_word_is_slightly_off():
+    assert resolve("hold fier").action == "hold_fire"
+
+
+@pytest.mark.parametrize(
+    "said, action",
+    [
+        ("can you get down behind that wall", "prone"),
+        ("could you hold fire", "hold_fire"),
+        ("please hold fire", "hold_fire"),
+        ("let's follow me", "follow_me"),
+        ("go ahead and sneak", "behaviour_stealth"),
+        ("i want you to crouch", "crouch"),
+        ("tell everyone to crouch", "crouch"),
+        ("everyone hold fire now", "hold_fire"),
+        ("get your heads down", "prone"),
+        ("keep your heads down", "prone"),
+        ("pick it up", "stand"),
+        ("lock and load", "open_fire"),
+        ("hey hold fire", "hold_fire"),
+        ("hold fier", "hold_fire"),
+    ],
+)
+def test_natural_phrasing_is_an_order(said, action):
+    command = resolve(said)
+    assert command is not None, said
+    assert command.action == action
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "is that a line of trees",
+        "stop the truck",
+        "fire the flare",
+        "what do you see up ahead",
+        "can you see the wedge",
+        "could you tell me where the line is",
+        "the line of trees ahead",
+        "please send the file over",
+        "hold the fire until I tell you",
+    ],
+)
+def test_ordinary_speech_with_order_words_is_not_an_order(said):
+    assert resolve(said) is None, said
+
+
+def test_fillers_do_not_count_towards_the_word_limit():
+    assert resolve("could you please get down behind that wall").action == "prone"
+
+
+def test_no_fuzzy_match_for_a_single_word_phrase():
+    assert resolve("fyre") is None
+    assert resolve("stoq") is None
+
+
 def test_every_action_is_unique_and_has_phrases_and_an_ack():
+
     actions = [c.action for c in COMMANDS]
     assert len(actions) == len(set(actions))
     for command in COMMANDS:

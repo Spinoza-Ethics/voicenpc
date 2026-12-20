@@ -41,8 +41,10 @@ class FakeTranscriber:
     def __init__(self, text="hello there", exc=None):
         self.text = text
         self.exc = exc
+        self.prompts = []
 
-    def transcribe(self, samples):
+    def transcribe(self, samples, prompt=""):
+        self.prompts.append(prompt)
         if self.exc:
             raise self.exc
         return self.text
@@ -171,7 +173,7 @@ def test_unknown_relation_is_normalised_to_friendly():
 
 def test_poll_is_pending_while_worker_runs():
     class SlowTranscriber(FakeTranscriber):
-        def transcribe(self, samples):
+        def transcribe(self, samples, prompt=""):
             time.sleep(0.1)
             return "slow"
 
@@ -392,15 +394,31 @@ def test_two_squadmates_with_the_same_name_make_the_npc_ask_which():
     llm = FakeLLM()
     eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Miller report"))
     res = talk(eng, said_by_unit="n2", name="Sam Carter")
-    assert (res.status, res.text, res.unit, res.unit_id) == ("ask", "Which Miller?", "Sam Carter", "n2")
+    assert (res.status, res.text, res.unit, res.unit_id) == ("ask", "Which Miller?", "", "")
     assert llm.calls == []
     assert eng.poll().status == "idle"
 
 
-def test_the_question_comes_from_the_first_candidate_when_nobody_was_addressed():
+def test_the_question_is_system_tagged_even_when_the_looked_at_unit_is_one_of_the_candidates():
     eng = make_engine(transcriber=FakeTranscriber(text="Miller report"))
-    res = talk(eng, said_by_unit="", name="")
-    assert (res.status, res.unit, res.unit_id) == ("ask", "John Miller", "n1")
+    res = talk(eng, said_by_unit="n1", name="John Miller")
+    assert (res.status, res.unit, res.unit_id) == ("ask", "", "")
+
+
+def test_a_named_squadmate_while_looking_at_another_unit_is_answered_as_the_named_one():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Miller what do you see"))
+    res = talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT + "\nROSTER: n1=Miller;n2=Sam Carter")
+    assert (res.status, res.unit, res.unit_id) == ("need_context", "Miller", "n1")
+    eng.provide_context("n1", "Miller", "friendly", REPORT)
+    res = wait_done(eng)
+    assert (res.status, res.unit, res.unit_id) == ("reply", "Miller", "n1")
+
+
+def test_an_unnamed_order_still_goes_to_the_looked_at_unit():
+    eng = make_engine(transcriber=FakeTranscriber(text="hold fire"))
+    res = talk(eng, said_by_unit="n2", name="Sam Carter")
+    assert (res.status, res.action, res.unit, res.unit_id) == ("command", "hold_fire", "Sam Carter", "n2")
 
 
 def test_with_no_target_and_no_name_there_is_no_one_to_talk_to():
@@ -429,3 +447,25 @@ def test_a_new_talk_drops_a_talk_still_waiting_for_context():
     res = talk(eng, said_by_unit="n1", name="John Miller")
     assert res.status == "reply"
     assert eng.poll().status == "idle"
+
+
+def test_a_misheard_squadmate_name_is_corrected_before_routing():
+    transcriber = FakeTranscriber(text="Millar hold fire")
+    eng = make_engine(llm=FakeLLM(), transcriber=transcriber)
+    res = talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT + "\nROSTER: n1=Miller;n2=Sam Carter")
+    assert (res.status, res.action, res.unit, res.unit_id) == ("command", "hold_fire", "Miller", "n1")
+
+
+def test_whisper_is_given_the_squad_names_as_its_prompt():
+    transcriber = FakeTranscriber(text="hold fire")
+    eng = make_engine(transcriber=transcriber)
+    talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT + "\nROSTER: n1=Miller;n2=Sam Carter")
+    assert "Miller" in transcriber.prompts[0] and "Carter" in transcriber.prompts[0]
+
+
+def test_without_a_roster_whisper_gets_no_prompt_and_nothing_is_corrected():
+    transcriber = FakeTranscriber(text="Millar hold fire")
+    eng = make_engine(transcriber=transcriber)
+    res = talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT)
+    assert transcriber.prompts == [""]
+    assert (res.status, res.action) == ("command", "hold_fire")

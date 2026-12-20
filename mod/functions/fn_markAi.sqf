@@ -34,14 +34,15 @@ if (_action == "mark_clear") exitWith {
 if (count _live >= 20) exitWith { "Marker limit reached. Say clear the marks." };
 
 // What to mark: the marked thing if there is one, else the point the player was aiming at.
-private _hasMark = !(isNil "VN_marked" || {isNull VN_marked} || {VN_markedKind != "object" && {!alive VN_marked}});
-private _pos = if (_hasMark) then { getPosATL VN_marked } else { VN_aimPos };
+private _hasMark = call VN_fnc_hasMark;
+private _markObj = if (_hasMark && {VN_markedKind != "ground"}) then { VN_marked } else { objNull };
+private _pos = if (!_hasMark) then { VN_aimPos } else { if (isNull _markObj) then { VN_markPos } else { getPosATL _markObj } };
 if (_pos isEqualTo [0, 0, 0]) then { _pos = getPosATL player; };
 
-// An enemy is marked only when a squadmate has seen it (knowsAbout >= 1).
-private _needsSight = _hasMark && {[side group player, side VN_marked] call BIS_fnc_sideIsEnemy};
+// An enemy object is marked only when a squadmate has seen it (knowsAbout >= 1).
+private _needsSight = !isNull _markObj && {[side group player, side _markObj] call BIS_fnc_sideIsEnemy};
 private _sighted = if (_needsSight) then {
-    (units group player) select { alive _x && {!isPlayer _x} && {(_x knowsAbout VN_marked) >= 1} }
+    (units group player) select { alive _x && {!isPlayer _x} && {(_x knowsAbout _markObj) >= 1} }
 } else {
     []
 };

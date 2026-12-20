@@ -11,13 +11,20 @@ VN_polling = false;
 VN_keyDown = false;
 VN_markKeyDown = false;
 VN_target = objNull;
+// The T-key mark. VN_marked is the object (objNull for a ground mark); VN_markPos is
+// always set; VN_markedKind is "man", "vehicle", "object", "ground" or "" (no mark).
 VN_marked = objNull;
 VN_markedKind = "";
 VN_markedLabel = "";
+VN_markPos = [0, 0, 0];
+VN_markShownAt = -1000;    // the mark is drawn for 5 s after it is placed
+VN_markCount = 0;          // squadmates who know about the mark (refreshed every 0.5 s)
+VN_markCountAt = -1000;
+VN_snapRadius = 10;        // a T press snaps to an object this close to the crosshair
 VN_aimPos = [0, 0, 0];
 
-// Mark colour, shared by the T-key mark and the AI marks: a blue dot.
-VN_markColor = [0, 0.4, 1, 1];
+// Colour of the T-key mark: orange. AI map marks (fn_markAi) keep ColorBlue and are a separate thing.
+VN_markColor = [1, 0.5, 0, 1];
 
 // Defaults until the companion answers. VN_fnc_syncConfig overwrites them.
 VN_talkRange = 20;

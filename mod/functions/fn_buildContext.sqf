@@ -184,7 +184,13 @@ if (count _plParts == 0) then { _plParts = ["nothing"]; };
 ["PLAYER INVENTORY: weapons " + (_plWeapons joinString ", ") + ". Carrying " + ((_plParts select [0, 25]) joinString ", ") + "."] call _add;
 
 // --- The thing the player marked with the mark key (friendlies only) ----------
-if (_relation == "friendly" && {!isNil "VN_marked"} && {!isNull VN_marked} && {VN_markedKind == "object" || {alive VN_marked}}) then {
+// A ground mark is a point only: grid and bearing, no object details.
+if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind == "ground"}) then {
+    private _gp = VN_markPos;
+    [format ["MARKED: the player marked a point on the ground, %1, grid %2, altitude difference %3 m.",
+        [_pos, _gp] call VN_fnc_dirText, mapGridPosition _gp, round ((_gp select 2) - (_pos select 2))]] call _add;
+};
+if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind != "ground"}) then {
     private _m = VN_marked;
     private _mp = getPosATL _m;
     private _mGrid = mapGridPosition _mp;

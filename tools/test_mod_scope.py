@@ -51,8 +51,53 @@ def test_mark_records_the_kind_of_thing_marked():
     mark = _read("fn_mark.sqf")
     assert 'VN_markedKind = _kind' in mark
     assert "CAManBase" in mark and "AllVehicles" in mark
-    # Only men and vehicles are revealed to the squad; a building is not a unit to reveal.
-    assert re.search(r'if \(_kind != "object"\) then', mark)
+    # Only men and vehicles are revealed to the squad; a building or a ground point is not a unit to reveal.
+    assert re.search(r'if \(_kind == "man" \|\| \{_kind == "vehicle"\}\) then', mark)
+
+
+def test_mark_snaps_to_objects_near_the_crosshair_and_has_no_enemy_fallback():
+    mark = _read("fn_mark.sqf")
+    assert "VN_snapRadius" in mark and "nearestObjects" in mark and "nearestTerrainObjects" in mark
+    assert "150" not in mark, "the 150 m nearest-enemy fallback was removed"
+    assert '"ground"' in mark, "empty ground is marked as a ground mark"
+    assert "VN_markShownAt = time" in mark
+
+
+def test_mark_colour_is_orange_and_ai_marks_stay_blue():
+    init = _read("fn_init.sqf")
+    assert "VN_markColor = [1, 0.5, 0, 1]" in init
+    assert '"ColorBlue"' in _read("fn_markAi.sqf")
+
+
+def test_mark_draw_is_half_size_and_fades_after_five_seconds():
+    draw = _read("fn_drawMarks.sqf")
+    assert "0.5, 0.5, 0" in draw and "0.0175" in draw
+    assert "time - VN_markShownAt > 5" in draw
+    assert "knowsAbout" in draw and "Marked point" in draw
+
+
+def test_marked_names_never_come_from_a_model_file():
+    names = _read("fn_markName.sqf")
+    assert "getModelInfo" not in names and "splitString" not in names
+    assert '"Object"' in names
+
+
+def test_place_orders_fall_back_to_the_crosshair_but_enemy_orders_need_a_mark():
+    handler = _read("fn_command.sqf")
+    assert "_placePos = if (_hasMark) then { call VN_fnc_markPos } else { _aimPos }" in handler
+    assert 'case "move_marked": {\n        { _x doMove _placePos; } forEach _movers;' in handler
+    assert handler.count('_problem = "Nothing is marked.";') == 2, "only suppress and fire refuse without a mark"
+
+
+def test_start_of_talk_does_not_name_the_looked_at_unit():
+    ptt = _read("fn_pttStart.sqf")
+    assert "Talking to" not in ptt
+    assert '"Listening."' in ptt
+
+
+def test_ask_results_are_tagged_voicenpc_not_the_addressee():
+    poll = _read("fn_pollReply.sqf")
+    assert re.search(r'case "ask": \{[\s\S]*?\["Voicenpc", _text\] call VN_fnc_chatLine;', poll)
 
 
 def test_draw_and_context_handle_every_kind():

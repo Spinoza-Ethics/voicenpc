@@ -48,7 +48,7 @@ TEMPLATE = {
     "talk_range_m": 20,
     "mark_key": 20,
     "mark_key_name": "T",
-    "whisper_model": "base.en",
+    "whisper_model": "small.en",
 }
 
 EXIT_CONFIG = 2
@@ -283,7 +283,7 @@ def build_engine(cfg: Config) -> Any:
     from stt import WhisperTranscriber
 
     transcriber = WhisperTranscriber(cfg.whisper_model)
-    say("Loading the speech model (the first time this downloads about 150 MB)...")
+    say("Loading the speech model (the first time this downloads about 470 MB)...")
     transcriber.preload()
     return Engine(
         recorder=Recorder(sample_rate=cfg.sample_rate),

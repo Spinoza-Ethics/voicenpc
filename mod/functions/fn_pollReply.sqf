@@ -15,7 +15,8 @@
       ["<status>","<text>","<relation>","<unit name>","<action>","<unit net id>","<scope>","<more>"]
     Statuses:
       pending       keep waiting
-      reply, empty, error, ask   show the text as the unit
+      reply, empty, error   show the text as the unit
+      ask           show the text as "Voicenpc" (a question from the NPC system, e.g. "Which Miller?")
       command       run the squad order <action> once, for the scope ("team", "unit" or ""),
                     then show each acknowledgement; empty text shows nothing
       nobody        nobody was addressed
@@ -104,10 +105,14 @@ while {!_done && time < _deadline} do {
                 _done = true;
             };
             case "reply";
-            case "ask";
             case "empty";
             case "error": {
                 [_who, _text] call VN_fnc_chatLine;
+                if (_last) then { _done = true; };
+            };
+            case "ask": {
+                // The question is the NPC system's, not the unit's: it is tagged "Voicenpc".
+                ["Voicenpc", _text] call VN_fnc_chatLine;
                 if (_last) then { _done = true; };
             };
             default {

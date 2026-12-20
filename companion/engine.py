@@ -45,6 +45,7 @@ from prompts import normalize_relation
 from roster import KIND_AMBIGUOUS, RosterEntry, parse_roster, strip_roster
 from stt import Transcriber
 from team import MODE_CHAT, MODE_ORDER, pick_speakers
+from transcript_fix import correct, whisper_prompt
 
 log = logging.getLogger("companion.engine")
 
@@ -263,8 +264,9 @@ class Engine:
 
     def _pipeline(self, samples: Any, job: _Job) -> None:
         t0 = self._clock()
+        names = [entry.name for entry in parse_roster(job.context)]
         try:
-            transcript = self._transcriber.transcribe(samples).strip()
+            transcript = self._transcriber.transcribe(samples, whisper_prompt(names)).strip()
         except Exception as exc:  # noqa: BLE001
             log.error("transcription failed: %s", exc)
             self._emit(Result(STATUS_ERROR, "Transcription failed.", job.name, job.relation, unit_id=job.unit_id), final=True)
@@ -275,6 +277,10 @@ class Engine:
             log.info("Didn't hear any words. Hold the key while you speak.")
             self._emit(Result(STATUS_EMPTY, EMPTY_REPLY, job.name, job.relation, unit_id=job.unit_id), final=True)
             return
+        corrected = correct(transcript, names)
+        if corrected != transcript:
+            log.info("Heard %r, read as %r", transcript, corrected)
+            transcript = corrected
         log.info("You said: %s", transcript)
         self._route(transcript, job, t_stt)
 
@@ -285,9 +291,10 @@ class Engine:
         address = resolve_address(transcript, roster)
 
         if address.kind == KIND_AMBIGUOUS:
-            asked = RosterEntry(job.unit_id, job.name) if job.unit_id else address.entries[0]
+            # The question is from the NPC system, not from whoever the player looks at:
+            # no unit is named, so the mod shows it under the "Voicenpc" tag.
             self._emit(
-                Result(STATUS_ASK, f"Which {address.phrase.title()}?", asked.name, job.relation, unit_id=asked.unit_id),
+                Result(STATUS_ASK, f"Which {address.phrase.title()}?", "", job.relation, unit_id=""),
                 final=True,
             )
             return

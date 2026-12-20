@@ -38,6 +38,8 @@ class CfgFunctions
             class mark {};
             class markPos {};
             class markAi {};
+            class markName {};
+            class hasMark {};
             class chatLine {};
             class drawMarks {};
         };

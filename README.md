@@ -88,7 +88,7 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] Say "hold fire", "open fire", "crouch", "stand up", "get down", "follow me", "regroup", "column", "wedge", "move here", "hold position". Each one runs at once and the companion log shows no Gemini request.
 - [ ] "Team, follow me": everyone follows, with 0 to 2 acknowledgements.
 - [ ] "Tell everyone to crouch" and "hey team, hold fire": the squad obeys; chat shows "[Team] ..." for the acknowledgements.
-- [ ] Mark a unit with T, then say "go there": the squad walks to the mark. With nothing marked, chat shows "Nothing is marked."
+- [ ] Mark a unit with T, then say "go there": the squad walks to the mark. With nothing marked, "go there" and "move to the crosshair" walk the squad to the point the crosshair was on when you let go of the talk key.
 - [ ] "Say 'move here'": the squad goes to the aim point, as before.
 - [ ] "Unit 2, hold position" and "Miller, hold position": only that unit stops, and it always acknowledges. Unit numbers match the command bar (verify in game).
 - [ ] "Miller, follow me" moves only Miller.
@@ -105,12 +105,19 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] Unaddressed "crouch" and "follow me": same as before.
 - [ ] Press T on an empty car, a crewed car, a building and a crate: each is marked, labelled and drawn. "Move to the mark" walks the squad next to it. Press T again to clear.
 - [ ] After marking a vehicle, ask a squadmate about it: the MARKED line is used.
-- [ ] Press T (the mark key) on an enemy: a blue dot with its type appears over it. Ask a squadmate "who is that?" and "where is it?": they answer with type, grid, bearing and distance. Press T on the same unit to clear the mark.
+- [ ] Press T (the mark key) on an enemy: an orange dot with its type appears over it. Ask a squadmate "who is that?" and "where is it?": they answer with type, grid, bearing and distance. Pressing T again re-places the mark (there is no toggle-off).
 - [ ] A squadmate's death is announced in chat as "[Name] Down.". Enemy deaths are not announced.
 - [ ] An enemy vehicle the squad has not spotted does not appear in any VEHICLE line (ask "what vehicles are nearby?").
 - [ ] Ask a squadmate "how are you holding up?" after being shot at: their answer reflects suppression, fatigue and wounds in the YOU line.
 - [ ] Stand near a civilian and an enemy vehicle and ask "what do you see?" and "any civilians around?": the replies describe them, with weapon and crew where known.
-- [ ] Stand near a civilian and an enemy vehicle and ask "what do you see?" and "any civilians around?": the replies describe them, with weapon and crew where known.
+- [ ] Orange 3D mark: a half-size dot and a half-size label "<name> (n)" with no adjectives (a bush reads "Bush", not "abandoned ...").
+- [ ] The T mark fades after 5 s. A new T press places a new mark. AI still uses the faded mark ("watch that").
+- [ ] T on empty ground: a "Marked point" appears; "go there" walks the squad to it.
+- [ ] Looking at Sam and saying "Miller, hold fire": only Miller's name appears in chat; no "Talking to Sam" line appears when you press the talk key.
+- [ ] Two Millers, looking at one: "Which Miller?" is tagged Voicenpc, not with the unit you look at.
+- [ ] Say a squadmate's name slightly wrong ("Millar, hold fire"): the companion log shows "Heard ..., read as ..." and the order runs.
+- [ ] "Can you get down behind that wall" and "tell everyone to crouch" run as orders with no Gemini request in the log.
+- [ ] `--verbose` shows the speech time for small.en. Confirm the latency is acceptable on the target PC; if not, set `whisper_model` to `base.en`.
 - [ ] Ask "what's the best attack?": the answer is one concrete action with cover and a bearing.
 - [ ] Standing more than `talk_range_m` away from everyone, with no AI squadmate alive, and pressing the key says "no one close enough to talk to". With a squadmate alive, the key starts listening and a sentence naming nobody gets "No one to talk to."
 - [ ] Two NPCs in range: looking at one talks to that one.
@@ -158,7 +165,9 @@ The companion port is `port` in `config.json` (default 8765). The DLL uses the `
 - Talk key, mark key and talk range: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) and `talk_range_m` in `config.json`. The companion asks for a new talk key at each start. The mod picks up changes within about 10 s.
 - Spoken squad orders are a phrase table in `companion\commands.py`. Add a phrase there, and a matching `case` in `mod\functions\fn_command.sqf`; `python -m pytest tools` checks every order has a case. Orders only match short speech (6 words or fewer) that is not a question.
 - Who is addressed (`companion\address.py`, odds in `companion\team.py`). A squadmate's name, a unit number ("unit 2", "number two", "soldier 3") or the team ("team", "squad", "everyone", "everybody", "guys", "all of you") anywhere in the sentence. Name beats unit number, which beats team. A named or numbered order goes to that unit only; a team order gets 0 to 2 acknowledgements (60% one, 20% two, 20% none); team conversation gets one or two answers (65% one, 35% two), never none. Team results show as "Team" in chat, not as the squadmate's name. Unaddressed speech behaves as before.
-- Marking (T) takes a person, vehicle (empty or crewed), building or static object. Vehicles and objects are described in the MARKED line by kind (`mod\functions\fn_mark.sqf`, `fn_buildContext.sqf`).
+- Marking (T) takes what the crosshair is on: a person, vehicle, building or object. If the crosshair is in the air or on empty ground, it snaps to the nearest object within `VN_snapRadius` (10 m, `mod\functions\fn_init.sqf`); otherwise it places a ground mark at the crosshair point. A T press always places a new mark. The 150 m nearest-enemy fallback is gone. The mark is drawn for 5 s; it stays in place for orders and replies after that (`mod\functions\fn_mark.sqf`, `fn_drawMarks.sqf`, `fn_markName.sqf`).
+- Speech: `whisper_model` defaults to `small.en` (about 470 MB on the first run). Existing `config.json` files keep their value; set `base.en` for a faster, less accurate model. The companion gives whisper the squad names and order phrases as a prompt, and corrects a misheard squadmate name to the nearest roster name (`companion\transcript_fix.py`).
+- Orders in plain speech: polite lead-ins ("can you", "please", "tell everyone to") are dropped and close matches to order phrases are accepted (`companion\commands.py`). Speech outside the table still goes to the NPC.
 - The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion always sends the NPC's own identity (NAME and YOU lines), the unit the player marked (MARKED) and the player's kit (PLAYER INVENTORY), and sends the other lines only when the player's words ask about them (`companion\context_slices.py`; for example CIVILIANS for "civilians", "locals", "people"). The whole report is sent only when the player says "full report" or "sitrep".
 
 ## Things to know

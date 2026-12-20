@@ -12,12 +12,33 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 
 MAX_WORDS = 6
 MAX_WORDS_FOR_ONE_WORD_PHRASE = 2
 # Words said around an order to the team ("tell everyone to crouch", "the squad, stop").
 # They are dropped before matching, so "tell to crouch" reads as "crouch".
 TEAM_LEAD_INS = frozenset({"tell", "to", "the", "please"})
+# Polite or wordy lead-ins ("can you get down", "please hold fire"). Longest first.
+# They are removed before matching, so they do not count towards MAX_WORDS.
+LEAD_INS: tuple[tuple[str, ...], ...] = (
+    ("i", "want", "you", "to"),
+    ("go", "ahead", "and"),
+    ("tell", "everyone", "to"),
+    ("tell", "the", "squad", "to"),
+    ("tell", "all", "of", "you", "to"),
+    ("all", "of", "you"),
+    ("can", "you"),
+    ("could", "you"),
+    ("would", "you"),
+    ("will", "you"),
+    ("let's",),
+    ("please",),
+    ("hey",),
+    ("everyone",),
+)
+# A fuzzy match must be this close (difflib ratio) to a multi-word phrase.
+FUZZY_RATIO = 0.85
 
 _WORD = re.compile(r"[a-z']+")
 _QUESTION_WORDS = frozenset({"who", "what", "where", "when", "why", "how", "which", "is", "are", "did", "does"})
@@ -32,10 +53,10 @@ class Command:
 
 COMMANDS: tuple[Command, ...] = (
     Command("hold_fire", "Holding fire.", ("hold fire", "hold your fire", "cease fire", "stop firing", "weapons hold")),
-    Command("open_fire", "Opening fire.", ("fire", "open fire", "fire at will", "weapons free")),
+    Command("open_fire", "Opening fire.", ("fire", "open fire", "fire at will", "weapons free", "lock and load")),
     Command("crouch", "Crouching.", ("crouch", "get low", "kneel")),
-    Command("stand", "Standing.", ("stand", "stand up", "on your feet", "get up")),
-    Command("prone", "Going prone.", ("prone", "go prone", "get down", "lie down", "hit the dirt")),
+    Command("stand", "Standing.", ("stand", "stand up", "on your feet", "get up", "pick it up")),
+    Command("prone", "Going prone.", ("prone", "go prone", "get down", "lie down", "hit the dirt", "get your heads down", "keep your heads down")),
     Command("follow_me", "Following.", ("follow me", "follow", "come with me", "on me")),
     Command("regroup", "Regrouping.", ("regroup", "form up", "fall in", "rally on me")),
     Command("move_here", "Moving.", ("move here", "go here")),
@@ -94,20 +115,58 @@ def _contains(words: list[str], phrase: tuple[str, ...]) -> bool:
     return any(tuple(words[i : i + size]) == phrase for i in range(len(words) - size + 1))
 
 
+def strip_fillers(words: list[str]) -> list[str]:
+    """Drop polite lead-ins ("can you", "please", "let's") from both ends of an utterance."""
+    result = list(words)
+    found = True
+    while found:
+        found = False
+        for lead in LEAD_INS:
+            if tuple(result[: len(lead)]) == lead:
+                result = result[len(lead) :]
+                found = True
+                break
+    while result and result[-1] == "please":
+        result.pop()
+    return result
+
+
+def _near(words: list[str], phrase: tuple[str, ...]) -> bool:
+    """True when a run of two or more words is close to a multi-word phrase (typos, a slurred word)."""
+    target = " ".join(phrase)
+    for size in range(max(2, len(phrase) - 1), min(len(words), len(phrase) + 1) + 1):
+        for start in range(len(words) - size + 1):
+            window = " ".join(words[start : start + size])
+            if SequenceMatcher(None, window, target).ratio() >= FUZZY_RATIO:
+                return True
+    return False
+
+
+def _is_question(word: str) -> bool:
+    return word.removesuffix("'s") in _QUESTION_WORDS
+
+
 def resolve(transcript: str) -> Command | None:
     """The command the player spoke, or None if it is ordinary speech.
 
     A one-word phrase ("fire", "line", "stop") is an order only when it is nearly
     the whole utterance, so "stop the truck" or "is that a line of trees" are
-    left to the AI.
+    left to the AI. Exact phrases are tried before close matches, and close
+    matches are only tried for multi-word phrases.
     """
-    words = _WORD.findall(transcript.lower())
-    if not words or len(words) > MAX_WORDS or words[0].removesuffix("'s") in _QUESTION_WORDS:
+    raw = _WORD.findall(transcript.lower())
+    if not raw or _is_question(raw[0]):
+        return None
+    words = strip_fillers(raw)
+    if not words or len(words) > MAX_WORDS or _is_question(words[0]):
         return None
     for phrase, command in _TABLE:
         if len(phrase) == 1 and len(words) > MAX_WORDS_FOR_ONE_WORD_PHRASE:
             continue
         if _contains(words, phrase):
+            return command
+    for phrase, command in _TABLE:
+        if len(phrase) > 1 and _near(words, phrase):
             return command
     return None
 

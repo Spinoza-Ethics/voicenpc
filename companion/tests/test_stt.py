@@ -33,3 +33,32 @@ def test_non_speech_tags_are_removed_but_speech_kept():
 def test_empty_samples_skip_the_model():
     t = WhisperTranscriber(model=FakeModel(["should not be used"]))
     assert t.transcribe(np.zeros(0, dtype="float32")) == ""
+
+
+def test_squad_prompt_is_passed_to_whisper():
+    seen = {}
+
+    class RecordingModel(FakeModel):
+        def transcribe(self, samples, **params):
+            seen.update(params)
+            return super().transcribe(samples)
+
+    t = WhisperTranscriber(model=RecordingModel(["hold fire"]))
+    assert t.transcribe(np.ones(16000, dtype="float32"), prompt="Squad: Miller.") == "hold fire"
+    assert seen == {"initial_prompt": "Squad: Miller."}
+
+
+def test_no_prompt_means_no_prompt_argument():
+    seen = {}
+
+    class RecordingModel(FakeModel):
+        def transcribe(self, samples, **params):
+            seen.update(params)
+            return super().transcribe(samples)
+
+    WhisperTranscriber(model=RecordingModel(["hi"])).transcribe(np.ones(16000, dtype="float32"))
+    assert seen == {}
+
+
+def test_default_model_is_small_english():
+    assert WhisperTranscriber().__dict__["_model_name"] == "small.en"
