@@ -71,7 +71,7 @@ def test_mark_colour_is_orange_and_ai_marks_stay_blue():
 
 def test_mark_draw_is_half_size_and_fades_after_five_seconds():
     draw = _read("fn_drawMarks.sqf")
-    assert "0.5, 0.5, 0" in draw and "0.0175" in draw
+    assert "0.5, 0.5, 0" in draw and "0.035" in draw
     assert "time - VN_markShownAt > 5" in draw
     assert "knowsAbout" in draw and "Marked point" in draw
 

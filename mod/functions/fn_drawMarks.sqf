@@ -41,5 +41,5 @@ if (VN_markedKind != "ground") then {
 };
 
 drawIcon3D [
-    "\A3\ui_f\data\map\markers\military\dot_CA.paa", VN_markColor, _pos, 0.5, 0.5, 0, _text, 2, 0.0175, "PuristaMedium"
+    "\A3\ui_f\data\map\markers\military\dot_CA.paa", VN_markColor, _pos, 0.5, 0.5, 0, _text, 2, 0.035, "PuristaMedium"
 ];
