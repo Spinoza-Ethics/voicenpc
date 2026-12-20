@@ -34,6 +34,9 @@ $zip = Join-Path $root "dist\voicenpc-v$version.zip"
 function Step($text) { Write-Host ""; Write-Host "== $text" -ForegroundColor Cyan }
 function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (see above)." } }
 
+# A build that fails part-way must not leave an earlier Yes in place for this version.
+python (Join-Path $root "tools\release_marker.py") clear; Check "Clearing the release request"
+
 Step "Checking nothing is holding the files open"
 if (Get-Process -Name arma3_x64, arma3 -ErrorAction SilentlyContinue) {
     throw "Close Arma 3 first. It locks the mod files."
@@ -127,7 +130,7 @@ if ($PublishRelease) {
     Write-Host "No terminal to ask in; defaulting to No (use -PublishRelease to publish)."
 } else {
     $answer = Read-Host "Publish GitHub Release v$version when main is pushed? [y/N]"
-    $publish = $answer -match '^(y|yes)$'
+    $publish = $answer.Trim() -match '^(y|yes)$'
 }
 if ($publish) {
     python $releaseTool set $version; Check "Recording the release request"

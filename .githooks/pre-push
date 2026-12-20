@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the player zip and publishes it as a GitHub Release when main is pushed.
+# On a push to main, publishes a GitHub Release if build.ps1 was answered Yes for this version.
 # Enabled by: git config core.hooksPath .githooks   (setup-dev.ps1 does this)
 
 zero=0000000000000000000000000000000000000000
