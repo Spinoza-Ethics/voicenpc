@@ -508,3 +508,41 @@ def test_the_mark_tag_is_not_kept_in_history():
     eng.stop("id1", "Bravo 2", "friendly", MARK_REPORT)
     wait_done(eng)
     assert "[MARK" not in repr(history.turns("id1"))
+
+
+# -- section 1 and 4: mark orders for any relation, several units in one order ---------
+
+NUMBERED_ROSTER = REPORT + "\nROSTER: n1=John Miller=1;n2=Sam Carter=2;n3=Pete Miller=3"
+
+
+def test_clear_the_marks_runs_for_a_hostile_unit_in_range():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="clear the marks"))
+    res = talk(eng, relation="enemy")
+    assert (res.status, res.action, res.text) == ("command", "mark_clear", "Marks cleared.")
+    assert llm.calls == []
+
+
+def test_other_orders_still_do_not_run_for_a_hostile_unit():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="hold fire"))
+    res = talk(eng, relation="enemy")
+    assert res.status == "reply"
+    assert len(llm.calls) == 1
+
+
+def test_a_lead_list_order_names_every_unit_with_one_acknowledgement():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="one and three, hold fire"))
+    res = talk(eng, said_by_unit="n2", name="Sam Carter", context=NUMBERED_ROSTER)
+    assert (res.status, res.action, res.unit_id, res.scope) == ("command", "hold_fire", "n1,n3", "unit")
+    assert res.text == "Holding fire."
+    assert llm.calls == []
+    assert eng.poll().status == "idle", "one command result, nothing else queued"
+
+
+def test_a_lead_list_talk_goes_to_the_first_unit_named():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Sam and Pete, what do you see"))
+    res = talk(eng, said_by_unit="n1", name="John Miller", context=NUMBERED_ROSTER)
+    assert (res.status, res.unit_id) == ("need_context", "n2")

@@ -17,10 +17,7 @@ VN_marked = objNull;
 VN_markedKind = "";
 VN_markedLabel = "";
 VN_markPos = [0, 0, 0];
-VN_markShownAt = -1000;    // the mark is drawn for 8 s, then erased by VN_fnc_clearMark
-VN_markCount = 0;          // squadmates who know about the mark (refreshed every 0.5 s)
-VN_markCountAt = -1000;
-VN_snapRadius = 10;        // a T press snaps to an object this close to the crosshair
+VN_snapRadius = 5;         // a T press snaps to an object this close to the crosshair ray
 VN_aimPos = [0, 0, 0];
 
 // Colour of the T-key mark, set by VN_fnc_mark from the side of what was marked.

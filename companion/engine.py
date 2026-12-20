@@ -69,6 +69,8 @@ STATUS_NEED_CONTEXT = "need_context"
 
 # Action of a reply that names a target for a map mark; unit_id then holds the ref.
 ACTION_MARK_REF = "mark_ref"
+# Orders that run for any relation of the unit in range (the player's own map work, not a squad order).
+RELATION_FREE_ACTIONS = frozenset({"mark_clear"})
 
 SCOPE_UNIT = "unit"
 SCOPE_TEAM = "team"
@@ -313,9 +315,11 @@ class Engine:
                 self._team_order(command, roster, job)
                 return
             if command:
-                log.info("Order for %s: %s", entry.name, command.action)
+                # Several units named ("one and three, hold fire"): every one obeys, one acknowledgement.
+                ids = ",".join(item.unit_id for item in address.entries)
+                log.info("Order for %s: %s", ", ".join(item.name for item in address.entries), command.action)
                 self._emit(
-                    Result(STATUS_COMMAND, command.ack, entry.name, "friendly", command.action, entry.unit_id, SCOPE_UNIT),
+                    Result(STATUS_COMMAND, command.ack, entry.name, "friendly", command.action, ids, SCOPE_UNIT),
                     final=True,
                 )
                 return
@@ -335,15 +339,15 @@ class Engine:
             self._talk_to(transcript, speakers, job, t_stt, team=True)
             return
 
-        if job.relation == "friendly":
-            command = resolve_command(transcript)
-            if command:
-                log.info("Order for %s: %s", job.name or "the squad", command.action)
-                self._emit(
-                    Result(STATUS_COMMAND, command.ack, job.name, job.relation, command.action, job.unit_id),
-                    final=True,
-                )
-                return
+        command = resolve_command(transcript)
+        # Map-mark orders are the player's own work: they run whatever the relation of the unit in range.
+        if command and (job.relation == "friendly" or command.action in RELATION_FREE_ACTIONS):
+            log.info("Order for %s: %s", job.name or "the squad", command.action)
+            self._emit(
+                Result(STATUS_COMMAND, command.ack, job.name, job.relation, command.action, job.unit_id),
+                final=True,
+            )
+            return
         if not job.unit_id:
             self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True)
             return

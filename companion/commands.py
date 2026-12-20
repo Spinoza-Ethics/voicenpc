@@ -87,6 +87,14 @@ COMMANDS: tuple[Command, ...] = (
     Command("retreat_ok", "Falling back if needed.", ("fall back",)),
     Command("leave_vehicle", "Getting out.", ("get out", "dismount")),
     Command("mark_clear", "Marks cleared.", ("clear the marks", "clear marks")),
+    # Team colours: per unit (a named unit or a multi-select) or the whole squad ("everyone red").
+    # Phrases avoid the word "team", which is an address word.
+    Command("team_main", "Back to white.", ("assign white", "join white", "default colour")),
+    Command("team_red", "Red team.", ("assign red", "join red", "switch to red")),
+    Command("team_green", "Green team.", ("assign green", "join green")),
+    Command("team_blue", "Blue team.", ("assign blue", "join blue")),
+    Command("team_yellow", "Yellow team.", ("assign yellow", "join yellow")),
+    Command("team_clear", "No team colour.", ("unassign", "reset colour", "no colour")),
 )
 
 # Orders that apply to the whole squad, never to one unit. A named order of this kind

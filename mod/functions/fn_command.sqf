@@ -19,12 +19,19 @@
     Orders are only taken for the player's own group. Returns "" on success, or
     a short text for the NPC to say instead of its acknowledgement when the
     order cannot be carried out.
+
+    _picked: the units named in a multi-unit order ("one and three"). When it is
+    not empty it replaces npc as the addressed units (unit scope only).
 */
 
-params ["_npc", "_action", ["_scope", ""]];
+params ["_npc", "_action", ["_scope", ""], ["_picked", []]];
+
+// Any new order replaces a running "shoot that" loop (VN_fnc_command's fire_marked case starts a new one).
+VN_fireStamp = -1;
 
 // Marks are the player's own map work, not a squad order: they need no squad.
 private _isMarkAction = _action == "mark_clear";
+diag_log format ["VN command: action=%1 scope=%2 npc=%3 markers=%4", _action, _scope, _npc, count allMapMarkers];
 
 private _grp = group player;
 private _men = (units _grp) select { alive _x && {!isPlayer _x} };
@@ -40,8 +47,10 @@ if (_scope == "unit" && {_groupOrder}) exitWith {
     "Group orders are for the whole team."
 };
 
+// Several units named in one order ("one and three, hold fire"): only squadmates count.
+_picked = _picked select { _x in _men };
 // The ones a stance order applies to.
-private _addressed = if (isNull _npc) then { _men } else { [_npc] };
+private _addressed = if (count _picked > 0) then { _picked } else { if (isNull _npc) then { _men } else { [_npc] } };
 // The ones a move or hold order applies to: a single unit, else the whole group.
 private _movers = if (_scope == "unit") then { _addressed } else { _men };
 
@@ -128,11 +137,32 @@ switch (_action) do {
             if (isNull _markObj) then {
                 { _x doSuppressiveFire _pointPos; } forEach _addressed;
             } else {
+                // Shooting is a fire order: the shooters are told to fire at will, and the mark is revealed to them first.
+                { _x reveal [_markObj, 4]; } forEach _addressed;
                 private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
                 if (count _seen == 0) then {
                     _problem = "I can't see it.";
                 } else {
-                    { _x doTarget _markObj; _x doFire _markObj; } forEach _seen;
+                    ["RED"] call _combat;
+                    private _stamp = diag_tickTime;
+                    VN_fireStamp = _stamp;
+                    // Re-issued every second until the target is dead, out of sight, or a new order replaces this loop.
+                    [_seen, _markObj, _stamp] spawn {
+                        params ["_shooters", "_tgt", "_stamp"];
+                        private _end = time + 60;
+                        private _alive = {
+                            params ["_t"];
+                            !isNull _t && {!(_t isKindOf "AllVehicles" || {_t isKindOf "CAManBase"}) || {alive _t}}
+                        };
+                        while {VN_fireStamp == _stamp && {[_tgt] call _alive} && {time < _end}} do {
+                            private _inSight = _shooters select {
+                                alive _x && {([_x, "VIEW"] checkVisibility [eyePos _x, eyePos _tgt]) >= 0.5}
+                            };
+                            if (count _inSight == 0) exitWith {};
+                            { _x doTarget _tgt; _x doFire _tgt; } forEach _inSight;
+                            sleep 1;
+                        };
+                    };
                 };
             };
         };
@@ -164,6 +194,13 @@ switch (_action) do {
     case "speed_normal": { _grp setSpeedMode "NORMAL"; };
     case "speed_full": { _grp setSpeedMode "FULL"; };
     case "hold_position": { { doStop _x; } forEach _movers; };
+    // Team colour is per unit: a named unit, a multi-select, or the whole squad ("everyone red").
+    case "team_main": { { _x assignTeam "MAIN"; } forEach _movers; };
+    case "team_red": { { _x assignTeam "RED"; } forEach _movers; };
+    case "team_green": { { _x assignTeam "GREEN"; } forEach _movers; };
+    case "team_blue": { { _x assignTeam "BLUE"; } forEach _movers; };
+    case "team_yellow": { { _x assignTeam "YELLOW"; } forEach _movers; };
+    case "team_clear": { { _x unassignTeam; } forEach _movers; };
     default { _problem = "Unknown order."; };
 };
 

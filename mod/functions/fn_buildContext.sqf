@@ -131,6 +131,7 @@ if !(_wpPos isEqualTo [0, 0, 0]) then {
     _orders = format ["current order %1, %2", waypointType [_grp, _wpIdx], [getPosATL _npc, _wpPos] call VN_fnc_dirText];
 };
 ["ORDERS: " + _orders + "."] call _add;
+["TEAM: your team colour is " + (assignedTeam _npc) + " (MAIN means none)."] call _add;
 
 // --- Position and terrain --------------------------------------------------
 private _alt = round ((getPosASL _npc) select 2);

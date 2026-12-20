@@ -60,7 +60,14 @@ def test_mark_snaps_to_objects_near_the_crosshair_and_has_no_enemy_fallback():
     assert "VN_snapRadius" in mark and "nearestObjects" in mark and "nearestTerrainObjects" in mark
     assert "150" not in mark, "the 150 m nearest-enemy fallback was removed"
     assert '"ground"' in mark, "empty ground is marked as a ground mark"
-    assert "VN_markShownAt = time" in mark
+    assert "call VN_fnc_clearMark;" in mark, "a new press clears the old mark first"
+
+
+def test_mark_snap_ranks_objects_by_distance_from_the_crosshair_ray():
+    mark = _read("fn_mark.sqf")
+    assert "positionCameraToWorld" in mark and "_offRay" in mark
+    assert "[_near, [], { [_x] call _offRay }" in mark, "the snap sorts by distance from the ray, not the hit point"
+    assert "VN_snapRadius = 5" in _read("fn_init.sqf"), "the T snap radius was lowered to 5 m"
 
 
 def test_mark_colour_is_chosen_by_side_and_ai_marks_stay_blue():
@@ -75,39 +82,30 @@ def test_mark_colour_is_chosen_by_side_and_ai_marks_stay_blue():
     assert '"ColorBlue"' in _read("fn_markAi.sqf")
 
 
-def test_mark_is_drawn_for_eight_seconds_then_erased_with_no_fade():
+def test_mark_stays_until_replaced_with_no_timer_and_no_fade():
     draw = _read("fn_drawMarks.sqf")
-    assert "time - VN_markShownAt > 8" in draw
-    assert "time - VN_markShownAt > 15" not in draw
-    assert "time - VN_markShownAt > 5" not in draw
-    assert "fade" not in draw.lower(), "the mark is cut off at 8 s, not faded"
+    assert "VN_markShownAt" not in draw and "time - VN_markShownAt" not in draw
+    assert "fade" not in draw.lower(), "the mark is never faded"
     assert "1, 1, 0" in draw and "0.035" in draw
     assert "VN_markDrawColor" in draw and "VN_markColor" not in draw
+    for name in ("fn_mark.sqf", "fn_clearMark.sqf", "fn_init.sqf"):
+        source = _read(name)
+        assert "sleep 8" not in source and "VN_markShownAt" not in source, f"{name} has no 8 s timer"
 
 
-def test_mark_is_erased_by_a_timer_that_only_clears_its_own_press():
-    mark = _read("fn_mark.sqf")
-    assert "sleep 8" in mark
-    assert "VN_markShownAt == _stamp" in mark, "an older timer must not clear a newer mark"
-    assert "call VN_fnc_clearMark" in mark
-    clear = _read("fn_clearMark.sqf")
-    for line in (
-        "VN_marked = objNull;",
-        'VN_markedKind = "";',
-        'VN_markedLabel = "";',
-        "VN_markPos = [0, 0, 0];",
-        "VN_markCount = 0;",
-        "VN_markShownAt = -1000;",
-    ):
-        assert line in clear, f"fn_clearMark.sqf must reset: {line}"
-
-
-
-def test_mark_label_counts_the_units_who_see_it():
+def test_mark_survives_death_and_is_cleared_only_by_replacement_or_clear_command():
+    has = _read("fn_hasMark.sqf")
+    assert "alive VN_marked" not in has, "a dead man or vehicle keeps its mark"
     draw = _read("fn_drawMarks.sqf")
-    assert "knowsAbout VN_marked) >= 1" in draw, "the count is the units who see it, not who heard of it"
-    assert "No units see this." in draw and "1 unit sees this." in draw and "units see this." in draw
+    assert 'VN_markedKind in ["man", "vehicle"] && {!alive' not in draw
+    assert "VN_fnc_clearMark" in _read("fn_mark.sqf")
+
+
+def test_mark_label_is_the_classification_without_a_unit_count():
+    draw = _read("fn_drawMarks.sqf")
+    assert "VN_markCount" not in draw and "units see this" not in draw and "knowsAbout" not in draw
     assert "Marked point" in draw
+    assert "VN_markedLabel" in draw
 
 
 def test_marked_unit_is_reported_to_the_companion_only_for_a_squadmate():
@@ -116,31 +114,45 @@ def test_marked_unit_is_reported_to_the_companion_only_for_a_squadmate():
     assert 'VN_markedKind == "man"' in stop and "group VN_marked == group player" in stop
 
 
-def test_look_at_that_reveals_only_the_units_that_see_the_target():
+def test_look_at_that_watches_the_target_and_reveals_only_the_units_that_see_it():
     look = _read("fn_lookMarked.sqf")
-    assert "lookAt" in look and "checkVisibility" in look and "30" in look
+    assert "doWatch" in look and "lookAt" not in look, "look is a persistent doWatch, not a one-shot lookAt"
+    assert "checkVisibility" in look and "30" in look
     seen_branch = look[look.index("if (_x in _seenBy) then {"):look.index('[_name, "Can\'t see it."]')]
     assert "reveal [_target, 4]" in seen_branch, "reveal happens in the seen branch"
-    assert "reveal" not in look[look.index("params"): look.index("{ _x lookAt _target; }")], "looking does not reveal"
+    assert "reveal" not in look[look.index("params"): look.index("{ _x doWatch _target; }")], "looking does not reveal"
     assert "Got it, I see it." in look and "Can't see it." in look
     handler = _read("fn_command.sqf")
     assert 'case "look_marked"' in handler and "spawn VN_fnc_lookMarked" in handler
 
 
+def test_shoot_that_reveals_the_mark_fires_red_and_reissues_until_stopped():
+    handler = _read("fn_command.sqf")
+    fire = handler[handler.index('case "fire_marked"'):handler.index('case "patrol_marked"')]
+    assert "reveal [_markObj, 4]" in fire and '["RED"] call _combat' in fire
+    assert "doTarget _tgt; _x doFire _tgt" in fire or "doTarget _tgt; _x doFire _tgt;" in fire
+    assert "sleep 1" in fire and "VN_fireStamp == _stamp" in fire, "the loop stops when a new order replaces it"
+    assert "VN_fireStamp = -1;" in handler, "any new order cancels a running shoot loop"
+    assert "checkVisibility" in fire, "the loop stops when the target is out of sight"
+
+
 def test_marked_names_never_come_from_a_model_file():
     names = _read("fn_markName.sqf")
     assert "getModelInfo" not in names and "splitString" not in names
-    assert '"Object"' in names
+    assert '"Object"' in names and '"Building"' in names
+    assert '"House"' in names, "terrain houses are buildings too"
 
 
-def test_labels_are_classifications_never_names_or_displaynames():
+def test_labels_are_classifications_and_vehicles_use_their_config_display_name():
     names = _read("fn_markName.sqf")
     for label in ('"Enemy"', '"Civilian"', '"Friendly"', '"Truck"', '"Car"', '"Tank"', '"Helicopter"', '"Plane"', '"Ship"'):
         assert label in names, f"fn_markName.sqf must return {label}"
     assert "f_biscus" not in names and "Bush" not in names, "the classname table was removed"
     body = names[names.index("params"):]
-    assert "VN_fnc_unitName" not in body and "displayName" not in body
+    assert "VN_fnc_unitName" not in body
+    assert 'getText (configOf _obj >> "displayName")' in body, "a vehicle is named by its config displayName"
     assert names.index('"Truck"') < names.index('"Car"'), "Truck is a Car in the config tree: test it first"
+    assert body.index('"displayName"') < body.index('"Truck"'), "the display name is tried before the kind word"
 
 
 def test_situation_report_uses_classifications_not_display_names():
@@ -262,3 +274,29 @@ def test_buildcontext_lists_enemy_vehicles_only_when_the_npc_knows_them():
     assert "BIS_fnc_sideIsFriendly" in vehicle_block
     assert "knowsAbout _x" in vehicle_block, "an unseen enemy vehicle must not reach the report"
     assert "crew %3" in vehicle_block
+
+
+def test_poll_reply_splits_a_multi_unit_order_into_the_addressed_units():
+    poll = _read("fn_pollReply.sqf")
+    assert 'splitString ","' in poll and "objectFromNetId _x" in poll
+    assert "VN_fnc_command\" call" not in poll
+    assert "[_target, _action, _scope, _picked] call VN_fnc_command" in poll
+
+
+def test_command_takes_the_picked_units_and_only_squadmates_count():
+    handler = _read("fn_command.sqf")
+    assert "_picked" in handler and "_picked select { _x in _men }" in handler
+    assert "_addressed = if (count _picked > 0)" in handler
+
+
+def test_every_team_colour_action_assigns_or_clears_per_unit():
+    handler = _read("fn_command.sqf")
+    assert 'case "team_red": { { _x assignTeam "RED"; } forEach _movers; };' in handler
+    assert 'case "team_clear": { { _x unassignTeam; } forEach _movers; };' in handler
+    for colour in ("MAIN", "GREEN", "BLUE", "YELLOW"):
+        assert f'assignTeam "{colour}"' in handler
+
+
+def test_the_situation_report_says_the_units_team_colour():
+    context = _read("fn_buildContext.sqf")
+    assert 'assignedTeam _npc' in context and '"TEAM: ' in context

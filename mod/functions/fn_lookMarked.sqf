@@ -7,11 +7,11 @@
     A unit sees the target when it has good visibility to it (checkVisibility >= 0.5)
     and the target is within 30 degrees of where it is looking. Only a unit that sees
     it acquires knowledge: a seen man or vehicle is revealed to that unit (reveal, so
-    knowsAbout >= 1 and the T-mark count in VN_fnc_drawMarks rises). A ground point is
+    knowsAbout >= 1). A ground point is
     never revealed; the seen units only acknowledge it. An unseen unit says so.
 
     Polls every 0.25 s for up to 3 s, and stops early once every unit has seen the target.
-    lookAt is not reset afterwards: the unit keeps looking until its next order.
+    doWatch keeps each unit's head on the target until its next order (or doWatch objNull).
 */
 
 params ["_units", "_target"];
@@ -34,7 +34,7 @@ private _sees = {
     _angle <= 30 && {([_u, "VIEW"] checkVisibility [_from, _targetASL]) >= 0.5}
 };
 
-{ _x lookAt _target; } forEach _units;
+{ _x doWatch _target; } forEach _units;
 
 private _seenBy = [];
 private _end = time + 3;

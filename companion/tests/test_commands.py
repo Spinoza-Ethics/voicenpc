@@ -261,3 +261,32 @@ def test_new_group_level_orders_go_to_the_team():
     for action in ("watch_marked", "suppress_marked", "fire_marked", "reload", "mark_clear"):
         assert not is_group_level(action), action
 
+
+
+# -- team colours (section 5) ----------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "said, action",
+    [
+        ("assign red", "team_red"),
+        ("join blue", "team_blue"),
+        ("switch to red", "team_red"),
+        ("assign green", "team_green"),
+        ("assign yellow", "team_yellow"),
+        ("assign white", "team_main"),
+        ("unassign", "team_clear"),
+        ("reset colour", "team_clear"),
+    ],
+)
+def test_team_colour_phrases_are_orders(said, action):
+    assert resolve(said).action == action
+
+
+def test_a_colour_as_an_address_is_not_a_colour_order():
+    assert resolve("red team") is None
+    assert resolve("blue team, hold fire").action == "hold_fire"
+
+
+def test_team_colour_orders_are_per_unit_not_group_level():
+    assert not is_group_level("team_red")
+    assert not is_group_level("team_clear")

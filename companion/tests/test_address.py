@@ -118,3 +118,65 @@ def test_roster_line_carries_the_unit_number_and_old_format_still_parses():
         RosterEntry("n2", "Sam Carter", 2),
         RosterEntry("n3", "Ana Lopez", None),
     ]
+
+
+# -- bare unit numbers and lead lists (sections 3 and 4) -------------------------------
+
+NUMBERED = [
+    RosterEntry("n1", "John Miller", 1),
+    RosterEntry("n2", "Sam Carter", 2),
+    RosterEntry("n3", "Ana Lopez", 3),
+]
+
+
+def test_a_bare_number_first_addresses_that_unit():
+    a = resolve_address("two, follow me", NUMBERED)
+    assert (a.kind, a.entries) == (KIND_UNIT, [NUMBERED[1]])
+    assert a.remove_from("two, follow me") == "follow me"
+
+
+def test_a_bare_number_as_a_digit_or_word_both_work():
+    assert resolve_address("3 hold position", NUMBERED).entries == [NUMBERED[2]]
+    assert resolve_address("one, crouch", NUMBERED).entries == [NUMBERED[0]]
+
+
+def test_a_distance_after_a_number_is_not_an_address():
+    assert resolve_address("two hundred meters north", NUMBERED).kind == KIND_NONE
+    assert resolve_address("three meters left", NUMBERED).kind == KIND_NONE
+
+
+def test_a_number_later_in_the_sentence_is_not_an_address():
+    assert resolve_address("we should move two units north", NUMBERED).kind == KIND_NONE
+
+
+def test_a_lone_number_with_nothing_after_it_is_not_an_address():
+    assert resolve_address("two", NUMBERED).kind == KIND_NONE
+
+
+def test_unit_two_and_a_name_first_still_work_with_the_bare_rule():
+    assert resolve_address("unit two", NUMBERED).entries == [NUMBERED[1]]
+    assert resolve_address("Miller two", NUMBERED).entries == [NUMBERED[0]]
+
+
+def test_a_lead_list_of_numbers_addresses_each_unit():
+    a = resolve_address("one and three, hold fire", NUMBERED)
+    assert (a.kind, a.entries) == (KIND_UNIT, [NUMBERED[0], NUMBERED[2]])
+    assert a.remove_from("one and three, hold fire") == "hold fire"
+
+
+def test_a_lead_list_of_names_and_units_with_the_keyword():
+    a = resolve_address("Carter and Miller, move here", NUMBERED)
+    assert [e.unit_id for e in a.entries] == ["n2", "n1"]
+    b = resolve_address("units one and two hold position", NUMBERED)
+    assert [e.unit_id for e in b.entries] == ["n1", "n2"]
+
+
+def test_a_dangling_and_is_not_taken_into_the_address():
+    a = resolve_address("one and then hold fire", NUMBERED)
+    assert a.kind == KIND_UNIT and a.entries == [NUMBERED[0]]
+    assert a.remove_from("one and then hold fire") == "and then hold fire"
+
+
+def test_a_single_name_is_not_a_lead_list():
+    a = resolve_address("Miller hold fire", NUMBERED)
+    assert a.entries == [NUMBERED[0]]

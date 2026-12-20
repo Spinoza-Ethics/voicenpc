@@ -58,8 +58,8 @@ PLAY (every time)
    ("Miller, get down").
 
    Press T (the mark key) while looking at something to mark it: a
-   coloured dot appears over it for 8 seconds, then it is erased, and
-   your squad is told about it. Blue is your side, purple civilians,
+   coloured dot appears over it and stays until you press T again (it
+   does not time out), and your squad is told about it. Blue is your side, purple civilians,
    red any other side, orange objects and ground. Looking at empty
    ground marks that spot. Press T again to mark something else. Say
    "mark that" to a squadmate and they will mark the target they mean

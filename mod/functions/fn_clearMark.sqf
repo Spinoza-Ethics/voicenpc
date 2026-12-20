@@ -1,8 +1,8 @@
 /*
     VN_fnc_clearMark
-    No params. Erases the T-key mark and the selected-marker state. Called 8 s after
-    a T press by the timer in VN_fnc_mark, and nowhere else, so the draw code and the
-    timer cannot disagree about whether a mark exists.
+    No params. Resets the T-key mark state. Called by VN_fnc_mark before it stores a
+    new mark, so a new press always starts from a clean state. A mark is never erased
+    by a timer: it stays until the next T press replaces it.
 
     Does not touch VN_markRefs (the snapshot of the last situation report): a reply
     that arrives after the reset can still mark the object it named.
@@ -13,5 +13,3 @@ VN_marked = objNull;
 VN_markedKind = "";
 VN_markedLabel = "";
 VN_markPos = [0, 0, 0];
-VN_markCount = 0;
-VN_markShownAt = -1000;

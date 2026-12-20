@@ -91,7 +91,12 @@ while {!_done && time < _deadline} do {
                     _ran = true;
                     // A team order goes to everyone, so it has no single addressee.
                     private _target = if (_scope == "team") then { objNull } else { _addressee };
-                    _problem = [_target, _action, _scope] call VN_fnc_command;
+                    // Several units named ("one and three, hold fire"): the unit net ids are comma-separated.
+                    private _picked = if (_scope == "unit") then {
+                        ((_unitId splitString ",") apply { objectFromNetId _x }) select { !isNull _x }
+                    } else { [] };
+                    if (count _picked > 0) then { _target = _picked select 0; };
+                    _problem = [_target, _action, _scope, _picked] call VN_fnc_command;
                     // A failure is said once, by the first speaker, in place of the acknowledgement.
                     if (_problem != "") then { _text = _problem; };
                 } else {

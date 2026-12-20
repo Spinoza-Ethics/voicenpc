@@ -24,6 +24,7 @@ TRIGGERS: dict[str, frozenset[str]] = {
     "POSITION": frozenset({"where", "grid", "position", "road", "cover", "direction", "altitude", "height"}),
     "HIGH GROUND": frozenset({"high", "hill", "ridge", "height", "elevated"}),
     "ORDERS": frozenset({"order", "orders", "move", "waypoint"}),
+    "TEAM": frozenset({"colour", "color", "team", "assigned", "assign", "red", "green", "blue", "yellow", "white"}),
     "ENEMY": frozenset(
         {"see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "around", "nearby",
          "mark", "marker", "map"}

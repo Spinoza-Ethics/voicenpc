@@ -2,22 +2,23 @@
     VN_fnc_mark
     Mark key pressed. Places a new mark on what the player is looking at, replacing
     any old one. There is no toggle-off: pressing the key again re-places the mark.
+    A mark stays until the next T press or "clear the marks" (VN_fnc_clearMark); there is no timeout.
 
     Target, in order:
       1. The thing under the crosshair (cursorObject), if it is a valid target.
-      2. Else the nearest valid object within VN_snapRadius of the crosshair's hit point
-         (a man, vehicle, building or terrain object).
+      2. Else the valid object nearest the crosshair RAY (the line from the camera
+         through the crosshair's hit point), within VN_snapRadius of that hit point:
+         a man, vehicle, building or terrain object.
       3. Else a ground mark at the hit point.
 
     Never marked: the player, other players, the player's own vehicle. A dead vehicle
-    is not marked. There is no fallback to enemies further away: the crosshair decides.
+    or man is still marked (its mark is kept until replaced or cleared).
+    There is no fallback to enemies further away: the crosshair decides.
 
     Stored: VN_marked (objNull for ground), VN_markPos, VN_markedKind ("man",
     "vehicle", "object" or "ground"), VN_markedLabel (classification, VN_fnc_markName),
-    VN_markShownAt, VN_markDrawColor. Men and vehicles are "revealed" to the squad so
-    they show up in squadmates' reports. The mark is drawn for 8 s (VN_fnc_drawMarks).
-    8 s after the press a timer erases it (VN_fnc_clearMark): orders and replies that
-    come later no longer see the mark.
+    VN_markDrawColor. Men and vehicles are "revealed" to the squad so they show up
+    in squadmates' reports. The mark is drawn until it is replaced or cleared (VN_fnc_drawMarks).
 
     Colour (VN_markDrawColor), by side against the player's side: blue for the player's
     side, purple for civilians, red for any other side. Objects and ground marks: orange.
@@ -33,6 +34,18 @@ private _markable = {
 };
 
 private _hitPos = screenToWorld [0.5, 0.5];
+// Distance of an object's centre from the crosshair ray (camera -> hit point), in metres.
+// Objects behind the camera are pushed away by their distance from the camera.
+private _camPos = positionCameraToWorld [0, 0, 0];
+private _rayDir = vectorNormalized (_hitPos vectorDiff _camPos);
+private _offRay = {
+    params ["_o"];
+    private _rel = (getPosWorld _o) vectorDiff _camPos;
+    private _along = _rel vectorDotProduct _rayDir;
+    if (_along < 0) exitWith { 1000 + vectorMagnitude _rel };
+    vectorMagnitude (_rel vectorDiff (_rayDir vectorMultiply _along))
+};
+
 private _target = objNull;
 if ([cursorObject] call _markable) then {
     _target = cursorObject;
@@ -41,7 +54,7 @@ if ([cursorObject] call _markable) then {
         + (nearestTerrainObjects [_hitPos, ["TREE", "SMALL TREE", "BUSH", "ROCK", "HOUSE", "WALL"], VN_snapRadius, false]);
     _near = _near select { [_x] call _markable };
     if (count _near > 0) then {
-        _near = [_near, [], { _hitPos distance _x }, "ASCEND"] call BIS_fnc_sortBy;
+        _near = [_near, [], { [_x] call _offRay }, "ASCEND"] call BIS_fnc_sortBy;
         _target = _near select 0;
     };
 };
@@ -57,20 +70,12 @@ if (!isNull _target) then {
 private _pos = if (isNull _target) then { _hitPos } else { getPosATL _target };
 private _label = if (_kind == "ground") then { "Marked point" } else { [_target, _kind] call VN_fnc_markName };
 
+// Forget the old mark before storing the new one.
+call VN_fnc_clearMark;
 VN_marked = _target;
 VN_markPos = _pos;
 VN_markedKind = _kind;
 VN_markedLabel = _label;
-VN_markShownAt = time;
-VN_markCountAt = -1000;
-
-// Erase the mark after 8 s. The timer only clears a mark whose stamp is still the
-// one it was started with, so an older timer cannot erase a newer press.
-[VN_markShownAt] spawn {
-    params ["_stamp"];
-    sleep 8;
-    if (VN_markShownAt == _stamp) then { call VN_fnc_clearMark; };
-};
 
 // Side colour, judged against the player's side (not BIS_fnc_sideIsFriendly: an
 // independent side is red, not friendly-orange).

@@ -2,23 +2,18 @@
     VN_fnc_drawMarks
     Runs every frame from the Draw3D handler registered in VN_fnc_init. Draws the
     T-key mark over the marked thing in VN_markDrawColor (side colour, see VN_fnc_mark),
-    for 8 s after it was placed. VN_fnc_clearMark erases the mark at 8 s, so this check
-    only guards the frames around that moment.
+    until the mark is replaced by a new T press or cleared by "clear the marks".
 
-    Label for a man or vehicle: "<name>: <count>", where the count is the living
-    squadmates (not the player) who see it (knowsAbout >= 1):
-      "1 unit sees this." / "N units see this." / "No units see this."
-    refreshed every 0.5 s. An object reads its name only. A ground mark reads
-    "Marked point" with no count.
+    Label: the classification (VN_markedLabel: Enemy, Civilian, Friendly, Truck, Building...).
+    A ground mark reads "Marked point". No count of the units who see the mark.
 
-    A marked man or vehicle that dies or is deleted clears the mark. An object
-    clears when it is deleted. A ground mark never clears by itself.
+    A marked man, vehicle or object keeps its mark when it dies or is deleted: the
+    mark is drawn at its last known position (a deleted object has no position, so
+    its mark is dropped).
 */
 
 if (VN_markedKind == "") exitWith {};
 if (VN_markedKind != "ground" && {isNull VN_marked}) exitWith { VN_markedKind = ""; };
-if (VN_markedKind in ["man", "vehicle"] && {!alive VN_marked}) exitWith { VN_markedKind = ""; VN_marked = objNull; };
-if (time - VN_markShownAt > 8) exitWith {};
 
 private _pos = if (VN_markedKind == "ground") then {
     VN_markPos vectorAdd [0, 0, 0.5]
@@ -31,25 +26,7 @@ private _pos = if (VN_markedKind == "ground") then {
     }
 };
 
-private _text = "Marked point";
-if (VN_markedKind != "ground") then {
-    if (VN_markedKind == "object") then {
-        _text = VN_markedLabel;
-    } else {
-        if (time - VN_markCountAt >= 0.5) then {
-            VN_markCountAt = time;
-            VN_markCount = count ((units group player) select {
-                alive _x && {!isPlayer _x} && {(_x knowsAbout VN_marked) >= 1}
-            });
-        };
-        private _countText = switch (true) do {
-            case (VN_markCount == 0): { "No units see this." };
-            case (VN_markCount == 1): { "1 unit sees this." };
-            default { format ["%1 units see this.", VN_markCount] };
-        };
-        _text = format ["%1: %2", VN_markedLabel, _countText];
-    };
-};
+private _text = if (VN_markedKind == "ground") then { "Marked point" } else { VN_markedLabel };
 
 drawIcon3D [
     "\A3\ui_f\data\map\markers\military\dot_CA.paa", VN_markDrawColor, _pos, 1, 1, 0, _text, 2, 0.035, "PuristaMedium"

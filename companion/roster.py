@@ -127,6 +127,26 @@ def _phrases(entry: RosterEntry, level: int) -> tuple[str, ...]:
     return (part,)
 
 
+def match_at(words: list[str], at: int, roster: list[RosterEntry]) -> tuple[RosterEntry, int] | None:
+    """The one squadmate whose name starts at words[at], with the number of words it takes.
+
+    words are folded tokens. Full name first, then last, then first, as in match_name.
+    A name shared by two squadmates matches nobody here (None): the caller decides.
+    """
+    for level in range(3):
+        found: dict[str, tuple[RosterEntry, int]] = {}
+        for entry in roster:
+            for phrase in _phrases(entry, level):
+                parts = phrase.split()
+                if tuple(words[at : at + len(parts)]) == tuple(parts):
+                    found.setdefault(entry.unit_id, (entry, len(parts)))
+        if len(found) == 1:
+            return next(iter(found.values()))
+        if found:
+            return None
+    return None
+
+
 def match_name(transcript: str, roster: list[RosterEntry]) -> NameMatch:
     words = _WORD.findall(fold(transcript))
     for level in range(3):

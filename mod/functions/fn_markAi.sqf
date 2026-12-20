@@ -21,13 +21,14 @@ params ["_npc", "_action", ["_at", []], ["_label", ""]];
 private _markerNumber = {
     params ["_name"];
     if ((_name select [0, 8]) != "vn_mark_") exitWith { 0 };
-    private _n = parseNumber (_name select [8]);
+    private _n = parseNumber (_name select [8, count _name - 8]);
     if (_n > 0 && {_n == floor _n}) then { _n } else { 0 }
 };
 
 private _live = allMapMarkers select { (_x select [0, 8]) == "vn_mark_" };
 
 if (_action == "mark_clear") exitWith {
+    diag_log format ["VN mark_clear: %1 AI markers on the map (%2 markers in all)", count _live, count allMapMarkers];
     { deleteMarkerLocal _x; } forEach _live;
     ""
 };

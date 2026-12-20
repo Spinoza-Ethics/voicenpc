@@ -99,3 +99,11 @@ def test_rules_tell_the_npc_to_tag_the_target_it_marks():
     assert "[ref x]" in lowered
     assert "use only refs written in the block" in lowered
     assert "say you don't know where it is" in lowered
+
+
+def test_friendly_persona_acknowledges_only_orders_it_can_carry_out():
+    persona = PERSONAS["friendly"]
+    assert "order you can carry out" in persona
+    assert "\"Copy.\"" in persona, "real orders still get the short acknowledgement"
+    assert "I can't do that." in persona, "an impossible order is refused, not acknowledged"
+    assert "med kit" in persona and "fetch ammo" in persona
