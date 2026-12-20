@@ -11,11 +11,11 @@ private _msg = if (_raw find "error|" == 0) then { _raw select [6] } else { _raw
 
 if (_raw == "") exitWith {
     // callExtension returns "" when the DLL is not loaded at all.
-    systemChat "voicenpc: mod DLL did not load. Turn off BattlEye in the Arma 3 Launcher and restart the game.";
+    ["Voicenpc", "Mod DLL did not load. Turn off BattlEye in the Arma 3 Launcher and restart the game."] call VN_fnc_chatLine;
 };
 
 if (_msg == "companion unreachable") then {
     _msg = "companion is not running. Start companion.exe and leave it open.";
 };
 
-systemChat format ["voicenpc: %1", _msg];
+["Voicenpc", _msg] call VN_fnc_chatLine;

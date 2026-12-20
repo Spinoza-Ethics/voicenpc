@@ -130,3 +130,66 @@ def test_formation_and_speed_actions_are_group_level_and_others_are_not():
     assert not is_group_level("hold_position")
     assert not is_group_level("follow_me")
 
+
+@pytest.mark.parametrize(
+    "said, action",
+    [
+        ("relax", "behaviour_safe"),
+        ("at ease", "behaviour_safe"),
+        ("stay alert", "behaviour_aware"),
+        ("go stealth", "behaviour_stealth"),
+        ("sneak", "behaviour_stealth"),
+        ("combat ready", "behaviour_combat"),
+        ("watch that", "watch_marked"),
+        ("cover that", "watch_marked"),
+        ("suppress that", "suppress_marked"),
+        ("shoot that", "fire_marked"),
+        ("engage that", "fire_marked"),
+        ("patrol to the mark", "patrol_marked"),
+        ("secure the mark", "secure_marked"),
+        ("guard here", "guard_here"),
+        ("reload", "reload"),
+        ("hold the line", "no_retreat"),
+        ("fall back", "retreat_ok"),
+        ("get out", "leave_vehicle"),
+        ("dismount", "leave_vehicle"),
+        ("mark that", "mark_here"),
+        ("mark here", "mark_here"),
+        ("mark the spot", "mark_here"),
+        ("clear the marks", "mark_clear"),
+        ("clear marks", "mark_clear"),
+    ],
+)
+def test_new_orders_map_to_their_action(said, action):
+    command = resolve(said)
+    assert command is not None
+    assert command.action == action
+
+
+@pytest.mark.parametrize(
+    "said, action",
+    [
+        ("hold position", "hold_position"),
+        ("hold here", "hold_position"),
+        ("stay here", "hold_position"),
+        ("stop", "hold_position"),
+        ("get down", "prone"),
+        ("get up", "stand"),
+        ("move here", "move_here"),
+        ("go here", "move_here"),
+        ("move to the mark", "move_marked"),
+        ("fire", "open_fire"),
+        ("hold fire", "hold_fire"),
+    ],
+)
+def test_existing_orders_still_win_over_the_new_phrases(said, action):
+    assert resolve(said).action == action
+
+
+def test_new_group_level_orders_go_to_the_team():
+    for action in ("behaviour_safe", "behaviour_combat", "patrol_marked", "secure_marked", "guard_here",
+                   "no_retreat", "retreat_ok", "leave_vehicle"):
+        assert is_group_level(action), action
+    for action in ("watch_marked", "suppress_marked", "fire_marked", "reload", "mark_here", "mark_clear"):
+        assert not is_group_level(action), action
+

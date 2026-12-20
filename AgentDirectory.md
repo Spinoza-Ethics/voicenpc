@@ -28,6 +28,9 @@ Purpose: let a fresh agent find the right file, make a change safely, and valida
 | Push-to-talk key handling and poll loop | `mod/functions/fn_init.sqf`, `fn_pttStart.sqf`, `fn_pttStop.sqf`, `fn_pollReply.sqf` |
 | Situation report text for the NPC | `mod/functions/fn_buildContext.sqf` |
 | Marking (T key), draw, approach point | `fn_mark.sqf`, `fn_drawMarks.sqf`, `fn_markPos.sqf` |
+| Voice-made map marks ("mark that", "clear the marks") | `fn_markAi.sqf` (numbered local markers, cap 20) |
+| Chat line tags and wrapping | `fn_chatLine.sqf` (all squad and system chat goes through it) |
+| Mark colour, friendly-death callout | `fn_init.sqf` (`VN_markColor`, `EntityKilled`) |
 | Function registry (required for every SQF function) | `mod/config.cpp` (`CfgFunctions`) |
 | DLL bridge | `dll/vocal_bridge.cpp`; integration tests `dll/tests/test_bridge.py` |
 | Build and release | `build.ps1`, `tools/pack_pbo.py`, `tools/bump_version.py` |
@@ -103,6 +106,7 @@ Any change to 1 to 3 needs: the companion test, the mod parser, the `tools/test_
 6. Result construction for the job's unit is repeated in `engine.py`; a small helper would cut it.
 7. `t_stt` logs as 0.0 for resumed (context-waiting) talks.
 8. Plan files under `.kilo/plans/` are tracked in git; the new plan here is untracked until committed.
+9. In-game unverified SQF from the feature plan: behaviour and ROE names (`setBehaviour`, `setUnitCombatMode`), `action ["Reload", unit]`, `moveOut` for dismount, the `CYCLE`/`SAD`/`GUARD` waypoints (which replace the group's waypoints, the player's group included), and `setMarkerTypeLocal` with `"hd_dot"`. Checklist rows exist in `README.md`.
 
 ## 8. Validation before handing back
 

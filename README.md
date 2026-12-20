@@ -83,11 +83,11 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 **In game** (BattlEye off, `@voicenpc` ticked, singleplayer or Editor Preview, AI soldier in your group)
 - [ ] "voicenpc loaded" appears in chat at mission start.
 - [ ] Companion start shows the talk key. Press a key, choose F, and within ~10 s chat says "talk key is now F" and F works.
-- [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds, in chat as "<real name>: text" (never the squad callsign).
+- [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds, in chat as "[<real name>] text" (never the squad callsign). Long replies wrap onto indented lines under the tag.
 - [ ] Say a squadmate's name ("Miller, what do you see?") while standing 150 m from them and not looking at them. Miller answers. Two squadmates with the same name make the NPC ask "Which Miller?".
 - [ ] Say "hold fire", "open fire", "crouch", "stand up", "get down", "follow me", "regroup", "column", "wedge", "move here", "hold position". Each one runs at once and the companion log shows no Gemini request.
 - [ ] "Team, follow me": everyone follows, with 0 to 2 acknowledgements.
-- [ ] "Tell everyone to crouch" and "hey team, hold fire": the squad obeys; chat shows "Team: ..." for the acknowledgements.
+- [ ] "Tell everyone to crouch" and "hey team, hold fire": the squad obeys; chat shows "[Team] ..." for the acknowledgements.
 - [ ] Mark a unit with T, then say "go there": the squad walks to the mark. With nothing marked, chat shows "Nothing is marked."
 - [ ] "Say 'move here'": the squad goes to the aim point, as before.
 - [ ] "Unit 2, hold position" and "Miller, hold position": only that unit stops, and it always acknowledges. Unit numbers match the command bar (verify in game).
@@ -95,11 +95,21 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] "Unit 2, wedge formation": the whole squad forms WEDGE (named group orders go to the team).
 - [ ] "Stag column", "file formation", "diamond": each sets that formation for the squad.
 - [ ] "Slow down", "normal speed", "full speed": the squad changes speed.
+- [ ] "Relax", "stay alert", "go stealth", "combat ready": the squad's behaviour changes (verify each in game; ROE and behaviour names are unverified).
+- [ ] Mark an enemy with T, then "watch that", "suppress that", "shoot that": only squadmates who have seen it act; with nothing seen, the reply is "I can't see it.". "Engage" and "shoot" are refused with "Nothing is marked." when no mark exists.
+- [ ] "Patrol to the mark", "secure the mark", "guard here": the squad takes the matching waypoint (verify each in game).
+- [ ] "Reload", "hold the line", "fall back", "get out": reload and dismount apply to the addressed unit or the squad; "hold the line" and "fall back" change the squad's retreat behaviour.
+- [ ] "Mark that" three times: Mark 1, Mark 2, Mark 3 appear on the map, each with the chat line "Mark n placed". Delete Mark 3 with "clear the marks", then "mark that" gives Mark 1 again.
+- [ ] Mark 20 times without clearing: the 21st says "Marker limit reached. Say clear the marks."
 - [ ] "Team, how are you holding up?": one or two different squadmates reply; the second does not repeat the first.
 - [ ] Unaddressed "crouch" and "follow me": same as before.
 - [ ] Press T on an empty car, a crewed car, a building and a crate: each is marked, labelled and drawn. "Move to the mark" walks the squad next to it. Press T again to clear.
 - [ ] After marking a vehicle, ask a squadmate about it: the MARKED line is used.
-- [ ] Press T (the mark key) on an enemy: a red circle with its type appears over it. Ask a squadmate "who is that?" and "where is it?": they answer with type, grid, bearing and distance. Press T on the same unit to clear the mark.
+- [ ] Press T (the mark key) on an enemy: a blue dot with its type appears over it. Ask a squadmate "who is that?" and "where is it?": they answer with type, grid, bearing and distance. Press T on the same unit to clear the mark.
+- [ ] A squadmate's death is announced in chat as "[Name] Down.". Enemy deaths are not announced.
+- [ ] An enemy vehicle the squad has not spotted does not appear in any VEHICLE line (ask "what vehicles are nearby?").
+- [ ] Ask a squadmate "how are you holding up?" after being shot at: their answer reflects suppression, fatigue and wounds in the YOU line.
+- [ ] Stand near a civilian and an enemy vehicle and ask "what do you see?" and "any civilians around?": the replies describe them, with weapon and crew where known.
 - [ ] Stand near a civilian and an enemy vehicle and ask "what do you see?" and "any civilians around?": the replies describe them, with weapon and crew where known.
 - [ ] Ask "what's the best attack?": the answer is one concrete action with cover and a bearing.
 - [ ] Standing more than `talk_range_m` away from everyone, with no AI squadmate alive, and pressing the key says "no one close enough to talk to". With a squadmate alive, the key starts listening and a sentence naming nobody gets "No one to talk to."
@@ -142,6 +152,8 @@ The companion port is `port` in `config.json` (default 8765). The DLL uses the `
 
 ## Tuning the NPCs
 
+- Squad orders (`companion\commands.py`): the spoken phrases for each order. A new order needs a `Command` there and a `case` in `mod\functions\fn_command.sqf`; `python -m pytest tools` fails if one is missing. Orders for the whole squad (formations, speed, behaviour, patrol, secure, guard, hold the line, fall back, dismount) are routed to the team even when named. Mark orders ("mark that", "clear the marks") are handled in `mod\functions\fn_markAi.sqf`: markers are local, numbered from the map (next number is the highest existing plus one) and capped at 20.
+- Chat lines are tagged and wrapped by `mod\functions\fn_chatLine.sqf`: `[Name]` for a squadmate, `[Team]` for team results, `[Voicenpc]` for system notes.
 - Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are in `companion\prompts.py`. Edit them in your editor and restart the companion.
 - Talk key, mark key and talk range: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) and `talk_range_m` in `config.json`. The companion asks for a new talk key at each start. The mod picks up changes within about 10 s.
 - Spoken squad orders are a phrase table in `companion\commands.py`. Add a phrase there, and a matching `case` in `mod\functions\fn_command.sqf`; `python -m pytest tools` checks every order has a case. Orders only match short speech (6 words or fewer) that is not a question.

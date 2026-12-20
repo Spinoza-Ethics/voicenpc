@@ -16,6 +16,9 @@ VN_markedKind = "";
 VN_markedLabel = "";
 VN_aimPos = [0, 0, 0];
 
+// Mark colour, shared by the T-key mark and the AI marks: a blue dot.
+VN_markColor = [0, 0.4, 1, 1];
+
 // Defaults until the companion answers. VN_fnc_syncConfig overwrites them.
 VN_talkRange = 20;
 VN_pttName = "Right Shift";
@@ -28,8 +31,17 @@ if (isNil "VN_markKeys") then { VN_markKeys = [20]; };
 
 [] spawn VN_fnc_syncConfig;
 
-// Draws the red mark over VN_marked. Registered once.
+// Draws the blue mark over VN_marked. Registered once.
 addMissionEventHandler ["Draw3D", { call VN_fnc_drawMarks; }];
+
+// Announces a friendly squadmate's death in chat. Enemy deaths are not announced:
+// the player would not see them either.
+addMissionEventHandler ["EntityKilled", {
+    params ["_killed"];
+    if (!isNull _killed && {!isPlayer _killed} && {group _killed == group player}) then {
+        [[_killed] call VN_fnc_unitName, "Down."] call VN_fnc_chatLine;
+    };
+}];
 
 [] spawn {
     waitUntil { !isNull (findDisplay 46) };

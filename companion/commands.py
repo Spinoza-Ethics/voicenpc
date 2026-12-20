@@ -53,15 +53,32 @@ COMMANDS: tuple[Command, ...] = (
     Command("speed_normal", "Normal speed.", ("normal speed", "normal pace")),
     Command("speed_full", "Full speed.", ("full speed", "double time", "sprint")),
     Command("hold_position", "Holding position.", ("hold position", "hold here", "stay here", "stay put", "stop", "halt")),
+    Command("behaviour_safe", "Relaxing.", ("relax", "at ease")),
+    Command("behaviour_aware", "Staying alert.", ("stay alert",)),
+    Command("behaviour_stealth", "Going stealth.", ("go stealth", "sneak")),
+    Command("behaviour_combat", "Combat ready.", ("combat ready",)),
+    Command("watch_marked", "Watching.", ("watch that", "cover that")),
+    Command("suppress_marked", "Suppressing.", ("suppress that",)),
+    Command("fire_marked", "Engaging.", ("shoot that", "engage that")),
+    Command("patrol_marked", "Patrolling to the mark.", ("patrol to the mark",)),
+    Command("secure_marked", "Securing the mark.", ("secure the mark",)),
+    Command("guard_here", "Guarding here.", ("guard here",)),
+    Command("reload", "Reloading.", ("reload",)),
+    Command("no_retreat", "Holding the line.", ("hold the line",)),
+    Command("retreat_ok", "Falling back if needed.", ("fall back",)),
+    Command("leave_vehicle", "Getting out.", ("get out", "dismount")),
+    Command("mark_here", "Marked.", ("mark that", "mark here", "mark the spot")),
+    Command("mark_clear", "Marks cleared.", ("clear the marks", "clear marks")),
 )
 
 # Orders that apply to the whole squad, never to one unit. A named order of this kind
 # ("Miller, column") is routed to the team, because the game has no per-unit formation or speed.
-GROUP_LEVEL_PREFIXES = ("formation_", "speed_")
+GROUP_LEVEL_PREFIXES = ("formation_", "speed_", "behaviour_")
+GROUP_LEVEL_ACTIONS = frozenset({"patrol_marked", "secure_marked", "guard_here", "no_retreat", "retreat_ok", "leave_vehicle"})
 
 
 def is_group_level(action: str) -> bool:
-    return action.startswith(GROUP_LEVEL_PREFIXES)
+    return action.startswith(GROUP_LEVEL_PREFIXES) or action in GROUP_LEVEL_ACTIONS
 
 # (phrase words, command), longest phrase first.
 _TABLE: tuple[tuple[tuple[str, ...], Command], ...] = tuple(

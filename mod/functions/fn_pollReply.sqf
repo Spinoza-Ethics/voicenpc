@@ -6,6 +6,7 @@
     system chat as "<name>: <text>", using the speaker's real name for every
     relation (side chat would show the squad callsign instead). Team results show
     as "Team" instead of the squadmate's name. Gives up after 45 s.
+    Every line goes through VN_fnc_chatLine, which tags and wraps it.
 
     One talk can produce several results (a team talk has one or two speakers).
     Every result but the last has more = "1"; keep polling while it is set.
@@ -59,7 +60,7 @@ while {!_done && time < _deadline} do {
             private _mates = (units group player) select { alive _x && {!isPlayer _x} };
             if (count _mates > 0) then { _speaker = _mates select 0; };
         };
-        private _who = if (_unitName != "") then { _unitName } else { if (isNull _speaker) then { "voicenpc" } else { [_speaker] call VN_fnc_unitName } };
+        private _who = if (_unitName != "") then { _unitName } else { if (isNull _speaker) then { "Voicenpc" } else { [_speaker] call VN_fnc_unitName } };
         // A team result is shown as "Team", not as the squadmate who spoke for it.
         if (_scope == "team") then { _who = "Team"; };
 
@@ -67,7 +68,7 @@ while {!_done && time < _deadline} do {
             case "pending": {};
             case "need_context": {
                 if (isNull _speaker || {!alive _speaker}) then {
-                    systemChat "voicenpc: that squadmate is not available.";
+                    ["Voicenpc", "That squadmate is not available."] call VN_fnc_chatLine;
                     _done = true;
                 } else {
                     private _speakerRel = [_speaker] call VN_fnc_relation;
@@ -95,18 +96,18 @@ while {!_done && time < _deadline} do {
                     // Later speakers of a failed order stay quiet.
                     if (_problem != "") then { _text = ""; };
                 };
-                if (_text != "") then { systemChat format ["%1: %2", _who, _text]; };
+                if (_text != "") then { [_who, _text] call VN_fnc_chatLine; };
                 if (_last) then { _done = true; };
             };
             case "nobody": {
-                systemChat format ["voicenpc: %1", _text];
+                ["Voicenpc", _text] call VN_fnc_chatLine;
                 _done = true;
             };
             case "reply";
             case "ask";
             case "empty";
             case "error": {
-                systemChat format ["%1: %2", _who, _text];
+                [_who, _text] call VN_fnc_chatLine;
                 if (_last) then { _done = true; };
             };
             default {
@@ -118,7 +119,7 @@ while {!_done && time < _deadline} do {
 };
 
 if (!_done) then {
-    systemChat "voicenpc: no reply from companion (timed out).";
+    ["Voicenpc", "No reply from companion (timed out)."] call VN_fnc_chatLine;
 };
 
 VN_polling = false;

@@ -15,13 +15,13 @@ while {true} do {
         _parsed params [["_dik", 54], ["_name", "Right Shift"], ["_range", 20], ["_markDik", 20], ["_markName", "T"]];
         if (_dik isEqualType 0 && {_dik != (VN_pttKeys select 0)}) then {
             VN_pttKeys = [_dik];
-            systemChat format ["voicenpc: talk key is now %1.", _name];
+            ["Voicenpc", format ["Talk key is now %1.", _name]] call VN_fnc_chatLine;
         };
         VN_pttName = _name;
         if (_range isEqualType 0) then { VN_talkRange = _range; };
         if (_markDik isEqualType 0 && {_markDik != (VN_markKeys select 0)}) then {
             VN_markKeys = [_markDik];
-            systemChat format ["voicenpc: mark key is now %1.", _markName];
+            ["Voicenpc", format ["Mark key is now %1.", _markName]] call VN_fnc_chatLine;
         };
         if (_markName isEqualType "") then { VN_markName = _markName; };
     };

@@ -1,7 +1,7 @@
 /*
     VN_fnc_drawMarks
     Runs every frame from the Draw3D handler registered in VN_fnc_init. Draws a
-    red circle with the name over VN_marked while it is alive. A person's icon
+    blue dot (VN_markColor) with the name over VN_marked while it is alive. A person's icon
     sits at the eyes; a vehicle or object's icon sits just above its top. When a
     marked person or vehicle dies or is deleted, the mark is cleared. Objects
     stay marked until the player clears them.
@@ -18,6 +18,6 @@ private _pos = if (VN_markedKind == "man") then {
 };
 
 drawIcon3D [
-    "\A3\ui_f\data\map\markers\military\dot_CA.paa", [1, 0, 0, 1], _pos, 1, 1, 0,
+    "\A3\ui_f\data\map\markers\military\dot_CA.paa", VN_markColor, _pos, 1, 1, 0,
     VN_markedLabel, 2, 0.035, "PuristaMedium"
 ];

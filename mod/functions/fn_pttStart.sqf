@@ -11,13 +11,13 @@ if (VN_recording) exitWith {};
 // A reply to the last question is still on its way; a new question now would
 // make the chat lines ambiguous, so ask the player to wait.
 if (VN_polling) exitWith {
-    systemChat "voicenpc: still waiting for the last reply.";
+    ["Voicenpc", "Still waiting for the last reply."] call VN_fnc_chatLine;
 };
 
 private _npc = [VN_talkRange] call VN_fnc_findTarget;
 private _mates = (units group player) select { alive _x && {!isPlayer _x} };
 if (isNull _npc && {count _mates == 0}) exitWith {
-    systemChat format ["voicenpc: no one close enough to talk to (within %1 m).", VN_talkRange];
+    ["Voicenpc", format ["No one close enough to talk to (within %1 m).", VN_talkRange]] call VN_fnc_chatLine;
 };
 
 private _id = if (isNull _npc) then { "" } else { netId _npc };
@@ -31,7 +31,7 @@ if (_res != "ok") exitWith {
 VN_target = _npc;
 VN_recording = true;
 if (isNull _npc) then {
-    systemChat "voicenpc: listening. Say a squadmate's name or give an order.";
+    ["Voicenpc", "Listening. Say a squadmate's name or give an order."] call VN_fnc_chatLine;
 } else {
-    systemChat format ["voicenpc: talking to %1 (%2).", _name, [_npc] call VN_fnc_relation];
+    ["Voicenpc", format ["Talking to %1 (%2).", _name, [_npc] call VN_fnc_relation]] call VN_fnc_chatLine;
 };

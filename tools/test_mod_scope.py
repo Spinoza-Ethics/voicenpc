@@ -68,3 +68,41 @@ def test_move_marked_approaches_objects_rather_than_entering_them():
     markpos = _read("fn_markPos.sqf")
     assert "BIS_fnc_dirTo" in markpos and "CAManBase" in markpos
     assert "VN_fnc_markPos" in _read("fn_command.sqf")
+
+
+def test_ai_marks_are_numbered_from_the_map_and_capped():
+    mark_ai = _read("fn_markAi.sqf")
+    assert '"vn_mark_"' in mark_ai, "AI markers must use the vn_mark_ prefix"
+    assert "_top max" in mark_ai, "the next number is the highest one on the map plus one"
+    assert ">= 20" in mark_ai and "Marker limit reached. Say clear the marks." in mark_ai
+    assert "deleteMarkerLocal" in mark_ai and "createMarkerLocal" in mark_ai
+    assert '"hd_dot"' in mark_ai and '"ColorBlue"' in mark_ai
+
+
+def test_marks_and_ai_marks_are_routed_through_the_command_handler_without_a_squad():
+    handler = _read("fn_command.sqf")
+    assert "_isMarkAction" in handler, "mark actions must not need a squad"
+    assert "VN_fnc_markAi" in handler
+
+
+def test_chat_helper_wraps_and_tags_every_line():
+    chat = _read("fn_chatLine.sqf")
+    assert "_maxLen = 90" in chat
+    assert '"[%1] %2"' in chat
+    assert '"    "' in chat, "continuation lines are indented under their tag"
+
+
+def test_chat_lines_go_through_the_helper_not_raw_systemchat():
+    for name in ("fn_pollReply.sqf", "fn_pttStart.sqf", "fn_syncConfig.sqf", "fn_notifyError.sqf"):
+        source = _read(name)
+        assert 'systemChat "voicenpc' not in source, f"{name} still prints an untagged line"
+        assert 'format ["%1: %2"' not in source, f"{name} still uses the old Name: text form"
+        assert "VN_fnc_chatLine" in source, f"{name} must use VN_fnc_chatLine"
+
+
+def test_buildcontext_lists_enemy_vehicles_only_when_the_npc_knows_them():
+    context = _read("fn_buildContext.sqf")
+    vehicle_block = context[context.index("// --- Vehicles nearby"):context.index("// --- The player ---")]
+    assert "BIS_fnc_sideIsFriendly" in vehicle_block
+    assert "knowsAbout _x" in vehicle_block, "an unseen enemy vehicle must not reach the report"
+    assert "crew %3" in vehicle_block

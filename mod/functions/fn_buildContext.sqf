@@ -9,6 +9,8 @@
     Rules that keep it honest:
     - Enemies are listed only if the NPC knows about them (knowsAbout).
       Enemies it only heard get a rough position, not the true one.
+    - Enemy vehicles, like enemy men, are listed (with crew count) only when
+      the NPC knows about them.
     - Directions are compass points plus a clock position, where 12 o'clock is
       the player's facing. Distances come from the NPC.
     - The text is capped at 8000 characters.
@@ -60,6 +62,17 @@ if (_veh != _npc) then {
     private _seat = (assignedVehicleRole _npc) param [0, "passenger"];
     _where = "in " + getText (configFile >> "CfgVehicles" >> typeOf _veh >> "displayName") + " as " + _seat;
 };
+// The NPC's own worst wound: the hit point with the most damage, above 5 percent.
+private _hitInfo = getAllHitPointsDamage _npc;
+private _worstHit = "none";
+private _worstDmg = 0.05;
+{
+    private _d = (_hitInfo param [2, []]) param [_forEachIndex, 0];
+    if (_d > _worstDmg) then {
+        _worstDmg = _d;
+        _worstHit = _x select [3];
+    };
+} forEach (_hitInfo param [0, []]);
 private _relText = switch (_relation) do {
     case "enemy": { "ENEMY to the player" };
     case "civilian": { "CIVILIAN" };
@@ -67,9 +80,10 @@ private _relText = switch (_relation) do {
 };
 private _callsign = groupId _grp;
 private _leaderText = if (leader _grp == _npc) then { ", group leader" } else { "" };
-[format ["YOU: your name is %1. Rank %2, %3, %4%5. Squad callsign %6 is the group name, not your name. Health %7 percent, stance %8, behaviour %9, %10.",
+[format ["YOU: your name is %1. Rank %2, %3, %4%5. Squad callsign %6 is the group name, not your name. Health %7 percent, stance %8, behaviour %9, %10. Suppression %11 percent, fatigue %12 percent, life state %13, worst wound %14.",
     name _npc, rank _npc, getText (configFile >> "CfgVehicles" >> typeOf _npc >> "displayName"),
-    _relText, _leaderText, _callsign, round ((1 - damage _npc) * 100), stance _npc, behaviour _npc, _where]] call _add;
+    _relText, _leaderText, _callsign, round ((1 - damage _npc) * 100), stance _npc, behaviour _npc, _where,
+    round ((getSuppression _npc) * 100), round ((getFatigue _npc) * 100), lifeState _npc, _worstHit]] call _add;
 
 // --- Group orders -------------------------------------------------------------
 private _wpIdx = currentWaypoint _grp;
@@ -275,9 +289,14 @@ private _mateCount = 0;
 if (_mateCount == 0) then { ["SQUAD: you are alone."] call _add; };
 
 // --- Vehicles nearby ---------------------------------------------------------
+// Friendly and civilian vehicles are listed. Anything else (enemy, or a side the
+// NPC cannot place) is listed only once this NPC knows about it, so an unseen
+// enemy vehicle and its crew count never reach the report.
 private _vehCount = 0;
+private _grpSide = side _grp;
 {
-    if (_vehCount < 8 && {alive _x} && {_x != _veh}) then {
+    private _open = ([_grpSide, side _x] call BIS_fnc_sideIsFriendly) || {side _x == civilian};
+    if (_vehCount < 8 && {alive _x} && {_x != _veh} && {_open || {(_npc knowsAbout _x) > 0}}) then {
         [format ["VEHICLE: %1 (%2), crew %3, %4.",
             getText (configFile >> "CfgVehicles" >> typeOf _x >> "displayName"), str side _x, count (crew _x),
             [_pos, getPosATL _x] call VN_fnc_dirText]] call _add;
