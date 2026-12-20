@@ -374,7 +374,9 @@ class Engine:
             rest = talk.speakers[1:]
             result = self._answer(talk.transcript, known, t_stt, team=talk.team, said=tuple(said))
             self._emit(result, final=not rest)
-            said.append((known.name, result.text))
+            if result.status == STATUS_REPLY:
+                # A failed answer is not something the next squadmate should build on.
+                said.append((known.name, result.text))
             talk = replace(talk, speakers=rest)
 
     def _ask_context(self, talk: _Talk, head: RosterEntry) -> None:
@@ -383,7 +385,8 @@ class Engine:
             if self._awaiting is not None:
                 self._jobs -= 1  # a talk we are replacing was still open
             self._awaiting = talk
-            self._results.append(Result(STATUS_NEED_CONTEXT, "", head.name, "friendly", unit_id=head.unit_id))
+            # The talk goes on after the mod answers, so more is set.
+            self._results.append(Result(STATUS_NEED_CONTEXT, "", head.name, "friendly", unit_id=head.unit_id, more=True))
 
     def _answer(
         self, transcript: str, job: _Job, t_stt: float, team: bool = False, said: tuple[tuple[str, str], ...] = ()

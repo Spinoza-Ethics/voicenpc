@@ -24,13 +24,7 @@ KIND_NONE = "none"
 KIND_UNIT = "unit"
 KIND_TEAM = "team"
 
-UNIT_KEYWORDS = frozenset({"unit", "number", "soldier", "man"})
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
-# "man two hundred meters" is a distance, not unit two.
-NOT_A_UNIT_NUMBER_BEFORE = frozenset(
-    {"hundred", "thousand", "meter", "meters", "metre", "metres", "m", "km", "kilometer", "kilometers",
-     "kilometre", "kilometres", "feet", "minute", "minutes", "second", "seconds", "o"}
-)
 # Ordered longest first so "all of you" is tried before shorter words.
 TEAM_PHRASES: tuple[tuple[str, ...], ...] = (
     ("all", "of", "you"),
@@ -43,7 +37,12 @@ TEAM_PHRASES: tuple[tuple[str, ...], ...] = (
 FILLERS = frozenset({"hey", "ok", "okay", "right", "alright", "listen", "yo", "hi", "attention"})
 
 _WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*")
-_TOKEN = re.compile(r"[a-z]+|\d+")
+# A keyword and its number as neighbouring words, so "man, two guys" is not unit two.
+# The lookahead rejects distances such as "man two hundred meters".
+_UNIT_PHRASE = re.compile(
+    r"(?<![a-z])(unit|number|soldier|man) (\d|one|two|three|four|five|six|seven|eight|nine)(?![a-z\d])"
+    r"(?!\s*(?:hundred|thousand|meters?|metres?|km|kilometers?|kilometres?|feet|minutes?|seconds?|m|o)\b)"
+)
 
 
 @dataclass(frozen=True)
@@ -64,18 +63,11 @@ def _number(token: str) -> int | None:
 
 
 def _unit_address(transcript: str, roster: list[RosterEntry]) -> Address | None:
-    tokens = _TOKEN.findall(fold(transcript))
-    for i in range(len(tokens) - 1):
-        if tokens[i] not in UNIT_KEYWORDS:
-            continue
-        value = _number(tokens[i + 1])
-        if value is None:
-            continue
-        if i + 2 < len(tokens) and tokens[i + 2] in NOT_A_UNIT_NUMBER_BEFORE:
-            continue
+    for match in _UNIT_PHRASE.finditer(fold(transcript)):
+        value = _number(match.group(2))
         matches = [entry for entry in roster if entry.number == value]
         if matches:
-            return Address(KIND_UNIT, matches[:1], f"{tokens[i]} {tokens[i + 1]}")
+            return Address(KIND_UNIT, matches[:1], match.group(0))
     return None
 
 

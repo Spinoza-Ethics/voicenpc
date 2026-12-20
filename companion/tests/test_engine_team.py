@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from engine import Engine  # noqa: E402
 from history import PerUnitHistory  # noqa: E402
+from llm import GeminiError  # noqa: E402
 
 from test_engine import FakeLLM, FakeRecorder, FakeTranscriber  # noqa: E402
 
@@ -159,3 +160,34 @@ def test_team_talk_with_nobody_at_all_says_no_one_to_talk_to():
 def test_unaddressed_orders_keep_the_legacy_result_with_no_scope():
     results, _, _ = say("crouch", unit="n1")
     assert [(r.status, r.scope, r.more) for r in results] == [("command", "", False)]
+
+
+def test_a_failed_answer_is_not_passed_to_the_next_speaker_as_chat():
+    class FirstFailsLLM(FakeLLM):
+        def generate(self, user_text, **kwargs):
+            if not self.calls:
+                self.calls.append({"text": user_text})
+                raise GeminiError("down")
+            return super().generate(user_text, **kwargs)
+
+    llm = FirstFailsLLM()
+    for seed in range(60):
+        llm.calls.clear()
+        results, _, _ = say("team how are you holding up", seed=seed, llm=llm)
+        replies = [r for r in results if r.status != "need_context"]
+        if len(replies) == 2 and replies[0].status == "error":
+            assert "TEAM CHAT SO FAR" not in llm.calls[-1]["text"]
+            return
+    raise AssertionError("no seed gave an error followed by a second speaker")
+
+
+def test_a_need_context_result_says_the_talk_continues():
+    seen = []
+    for seed in range(60):
+        eng, _ = make("team status report", seed)
+        eng.start("n1", "John Miller")
+        eng.stop("n1", "John Miller", "friendly", REPORT)
+        seen = [r for r in drive(eng) if r.status == "need_context"]
+        if seen:
+            break
+    assert seen and all(r.more for r in seen)

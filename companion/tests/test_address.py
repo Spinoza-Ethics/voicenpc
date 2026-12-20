@@ -32,6 +32,10 @@ def test_a_number_without_a_keyword_or_a_known_unit_is_not_an_address():
     assert resolve_address("unit 7 follow me", ROSTER).kind == KIND_NONE
 
 
+def test_keyword_and_number_must_be_neighbouring_words():
+    assert resolve_address("hey man, two guys go left", ROSTER).kind == KIND_NONE
+
+
 def test_unit_numbers_need_the_roster_to_carry_numbers():
     old = [RosterEntry("n1", "John Miller")]
     assert resolve_address("unit 1 crouch", old).kind == KIND_NONE

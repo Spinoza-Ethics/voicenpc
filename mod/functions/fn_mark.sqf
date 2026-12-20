@@ -61,7 +61,8 @@ private _name = getText (configFile >> "CfgVehicles" >> typeOf _target >> "displ
 if (_name == "") then {
     private _model = (getModelInfo _target) param [0, ""];
     private _parts = _model splitString "\/";
-    _name = _parts select (count _parts - 1);
+    // The file name without its extension: "crate.p3d" becomes "crate".
+    _name = ((_parts select (count _parts - 1)) splitString ".") param [0, ""];
 };
 if (_name == "") then { _name = "object"; };
 

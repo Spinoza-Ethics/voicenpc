@@ -2,7 +2,7 @@
     VN_fnc_buildContext
     Params: [npc, relation]. Returns a plain-text SITUATION report from the NPC's
     point of view: time and weather, its own state and position, its weapons and
-    kit, the enemies it has spotted or heard, the unit the player marked, civilians it
+    kit, the enemies it has spotted or heard, the thing the player marked, civilians it
     has seen, its squad, nearby vehicles, and the player. It is sent with every
     question so the reply can use real facts.
 
@@ -176,8 +176,8 @@ if (_relation == "friendly" && {!isNil "VN_marked"} && {!isNull VN_marked} && {V
     private _mGrid = mapGridPosition _mp;
     private _mAlt = round ((_mp select 2) - (_pos select 2));
     private _mDir = [_pos, _mp] call VN_fnc_dirText;
-    private _mCover = if (count (lineIntersectsSurfaces [eyePos _npc, (ATLToASL _mp) vectorAdd [0, 0, 1.5], _npc, _m, true, 1]) > 0) then { "behind cover" } else { "in the open" };
     if (VN_markedKind == "man") then {
+        private _mCover = if (count (lineIntersectsSurfaces [eyePos _npc, eyePos _m, _npc, _m, true, 1]) > 0) then { "behind cover" } else { "in the open" };
         private _mk = _npc knowsAbout _m;
         private _mKnown = if (_mk >= 2) then { "identified" } else { if (_mk >= 1) then { "spotted" } else { "not yet seen by you" } };
         private _mWeapon = primaryWeapon _m;
@@ -196,6 +196,8 @@ if (_relation == "friendly" && {!isNil "VN_marked"} && {!isNull VN_marked} && {V
             _mGrid, _mAlt, _mWeaponText, stance _m, _mVeh, _mCover,
             round ((1 - damage _m) * 100)]] call _add;
     } else {
+        // Vehicles and objects: no eye position, so cover is checked to the top of the object's centre.
+        private _mCover = if (count (lineIntersectsSurfaces [eyePos _npc, (ATLToASL _mp) vectorAdd [0, 0, 1.5], _npc, _m, true, 1]) > 0) then { "behind cover" } else { "in the open" };
         if (VN_markedKind == "vehicle") then {
             private _mCrew = if (count crew _m == 0) then { "empty" } else { "crewed by " + str (count crew _m) };
             [format ["MARKED: the player marked a %1 (%2), %3, speed %4 km/h, damage %5 percent, %6 from you, grid %7, altitude difference %8 m, %9.",

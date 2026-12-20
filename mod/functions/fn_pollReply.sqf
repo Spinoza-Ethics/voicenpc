@@ -86,8 +86,12 @@ while {!_done && time < _deadline} do {
                     // A team order goes to everyone, so it has no single addressee.
                     private _target = if (_scope == "team") then { objNull } else { _addressee };
                     _problem = [_target, _action, _scope] call VN_fnc_command;
+                    // A failure is said once, by the first speaker, in place of the acknowledgement.
+                    if (_problem != "") then { _text = _problem; };
+                } else {
+                    // Later speakers of a failed order stay quiet.
+                    if (_problem != "") then { _text = ""; };
                 };
-                if (_problem != "") then { _text = _problem; };
                 if (_text != "") then { systemChat format ["%1: %2", _who, _text]; };
                 if (_last) then { _done = true; };
             };
