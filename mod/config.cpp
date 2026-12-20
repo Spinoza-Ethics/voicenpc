@@ -36,8 +36,10 @@ class CfgFunctions
             class syncConfig {};
             class command {};
             class mark {};
+            class clearMark {};
             class markPos {};
             class markAi {};
+            class markRef {};
             class markName {};
             class hasMark {};
             class chatLine {};

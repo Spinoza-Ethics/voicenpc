@@ -91,3 +91,11 @@ def test_rules_tell_the_npc_about_the_name_line_and_the_marked_unit():
     lowered = " ".join(BASE_RULES.lower().split())
     assert "name line" in lowered
     assert "marked" in lowered
+
+
+def test_rules_tell_the_npc_to_tag_the_target_it_marks():
+    lowered = " ".join(BASE_RULES.lower().split())
+    assert "[mark:x]" in lowered
+    assert "[ref x]" in lowered
+    assert "use only refs written in the block" in lowered
+    assert "say you don't know where it is" in lowered

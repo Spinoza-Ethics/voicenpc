@@ -146,3 +146,18 @@ def test_civilians_are_sent_only_when_asked_about():
 
 def test_a_report_without_a_you_line_is_still_empty_even_with_a_name():
     assert select_context("NAME: Miller\nMARKED: x", "hi") == ""
+
+
+# -- map marks: the mark words send the lines that carry a [ref X] tag ----------
+
+def test_mark_words_send_the_enemy_vehicle_and_civilian_lines_that_carry_refs():
+    report = REPORT + "\nCIVILIANS: Civilian, north, grid 036-111, stance up. [ref C1]"
+    for words in ("mark that", "put that on my map", "mark the truck"):
+        got = labels(select_context(report, words))
+        assert "ENEMY" in got and "CIVILIANS" in got, words
+    assert "VEHICLE" in labels(select_context(REPORT, "mark that"))
+
+
+def test_marked_line_is_always_sent_with_its_ref():
+    report = REPORT + "\nMARKED: the player marked Enemy, spotted by you. [ref M]"
+    assert "MARKED" in labels(select_context(report, "hi there"))

@@ -13,10 +13,11 @@
     is not marked. There is no fallback to enemies further away: the crosshair decides.
 
     Stored: VN_marked (objNull for ground), VN_markPos, VN_markedKind ("man",
-    "vehicle", "object" or "ground"), VN_markedLabel (plain name, VN_fnc_markName),
+    "vehicle", "object" or "ground"), VN_markedLabel (classification, VN_fnc_markName),
     VN_markShownAt, VN_markDrawColor. Men and vehicles are "revealed" to the squad so
-    they show up in squadmates' reports. The mark is drawn for 15 s (VN_fnc_drawMarks),
-    then disappears.
+    they show up in squadmates' reports. The mark is drawn for 8 s (VN_fnc_drawMarks).
+    8 s after the press a timer erases it (VN_fnc_clearMark): orders and replies that
+    come later no longer see the mark.
 
     Colour (VN_markDrawColor), by side against the player's side: blue for the player's
     side, purple for civilians, red for any other side. Objects and ground marks: orange.
@@ -62,6 +63,14 @@ VN_markedKind = _kind;
 VN_markedLabel = _label;
 VN_markShownAt = time;
 VN_markCountAt = -1000;
+
+// Erase the mark after 8 s. The timer only clears a mark whose stamp is still the
+// one it was started with, so an older timer cannot erase a newer press.
+[VN_markShownAt] spawn {
+    params ["_stamp"];
+    sleep 8;
+    if (VN_markShownAt == _stamp) then { call VN_fnc_clearMark; };
+};
 
 // Side colour, judged against the player's side (not BIS_fnc_sideIsFriendly: an
 // independent side is red, not friendly-orange).

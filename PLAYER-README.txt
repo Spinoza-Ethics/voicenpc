@@ -58,10 +58,13 @@ PLAY (every time)
    ("Miller, get down").
 
    Press T (the mark key) while looking at something to mark it: a
-   coloured dot appears over it for 15 seconds, and your squad is told
-   about it. Blue is your side, purple civilians, red any other side,
-   orange objects and ground. Looking at empty ground marks that spot.
-   Press T again to mark something else. "Go there" or "move to the
+   coloured dot appears over it for 8 seconds, then it is erased, and
+   your squad is told about it. Blue is your side, purple civilians,
+   red any other side, orange objects and ground. Looking at empty
+   ground marks that spot. Press T again to mark something else. Say
+   "mark that" to a squadmate and they will mark the target they mean
+   from what they can see; they say so if they do not know where it is.
+   "Go there" or "move to the
    mark" sends the squad to it. "Look at that" turns the addressed
    squadmate to the mark. Orders with no mark go to the point you were
    looking at. Then ask "who is that?" or "where is he?".

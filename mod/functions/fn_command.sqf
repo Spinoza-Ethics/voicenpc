@@ -24,7 +24,7 @@
 params ["_npc", "_action", ["_scope", ""]];
 
 // Marks are the player's own map work, not a squad order: they need no squad.
-private _isMarkAction = _action in ["mark_here", "mark_clear"];
+private _isMarkAction = _action == "mark_clear";
 
 private _grp = group player;
 private _men = (units _grp) select { alive _x && {!isPlayer _x} };
@@ -150,7 +150,6 @@ switch (_action) do {
     case "behaviour_aware": { _grp setBehaviour "AWARE"; };
     case "behaviour_stealth": { _grp setBehaviour "STEALTH"; };
     case "behaviour_combat": { _grp setBehaviour "COMBAT"; };
-    case "mark_here";
     case "mark_clear": { _problem = [_npc, _action] call VN_fnc_markAi; };
     case "formation_column": { _grp setFormation "COLUMN"; };
     case "formation_line": { _grp setFormation "LINE"; };

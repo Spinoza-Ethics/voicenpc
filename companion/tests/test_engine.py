@@ -471,3 +471,40 @@ def test_without_a_roster_whisper_gets_no_prompt_and_nothing_is_corrected():
     res = talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT)
     assert transcriber.prompts == [""]
     assert (res.status, res.action) == ("command", "hold_fire")
+
+
+# -- NPC-resolved map marks -------------------------------------------------------
+
+MARK_REPORT = "\n".join(
+    [
+        "YOU: Bravo 2, rifleman.",
+        "VEHICLE: Truck (Enemy), crew 2, north east, 300 m. [ref V1]",
+        "MARKED: the player marked Enemy, spotted by you. [ref M]",
+    ]
+)
+
+
+def test_a_reply_naming_a_ref_in_the_report_becomes_a_mark_result():
+    eng = make_engine(llm=FakeLLM(reply="Truck, north east, 300 m. [MARK:V1]"), transcriber=FakeTranscriber(text="mark that"))
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", MARK_REPORT)
+    res = wait_done(eng)
+    assert (res.status, res.text, res.action, res.unit_id) == ("reply", "Truck, north east, 300 m.", "mark_ref", "V1")
+
+
+def test_a_ref_the_report_does_not_offer_is_not_marked():
+    eng = make_engine(llm=FakeLLM(reply="Over there. [MARK:E7]"), transcriber=FakeTranscriber(text="mark that"))
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", MARK_REPORT)
+    res = wait_done(eng)
+    assert (res.status, res.text, res.action) == ("reply", "Over there.", "")
+    assert res.unit_id == "id1"
+
+
+def test_the_mark_tag_is_not_kept_in_history():
+    history = PerUnitHistory(5)
+    eng = make_engine(llm=FakeLLM(reply="Truck there. [MARK:V1]"), transcriber=FakeTranscriber(text="mark that"), history=history)
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", MARK_REPORT)
+    wait_done(eng)
+    assert "[MARK" not in repr(history.turns("id1"))

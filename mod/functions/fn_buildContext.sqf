@@ -14,12 +14,50 @@
     - Directions are compass points plus a clock position, where 12 o'clock is
       the player's facing. Distances come from the NPC.
     - The text is capped at 8000 characters.
+    - Targets are labelled by classification only (Enemy, Civilian, Friendly, a
+      vehicle kind, Object), never by name or displayName (VN_fnc_markName).
+
+    Reference tags (friendly NPCs only, so the NPC can name a target for a map mark):
+    a listed target the NPC knows about (knowsAbout >= 1) ends its line with " [ref X]".
+    Refs: E1.. enemy men and vehicles on ENEMY lines, V1.. vehicles, C1.. civilians,
+    and M for the T-key mark on the MARKED line. Each ref is stored in VN_markRefs
+    (ref -> [object, position] at build time). The companion reads these tags
+    (companion/mark_refs.py) and sends the chosen one back; VN_fnc_markRef uses the table.
+    VN_markRefs is rebuilt on every call, so the last report built owns the refs.
 */
 
 params ["_npc", "_relation"];
 
 private _lines = [];
 private _add = { params ["_t"]; _lines pushBack _t; };
+
+// --- Reference table for the reply's map marks -------------------------------
+VN_markRefs = createHashMap;
+private _refCount = createHashMap;
+// Returns the new ref for a listed target, or "" when refs are not given for this NPC.
+private _newRef = {
+    params ["_prefix", "_obj"];
+    if (_relation != "friendly") exitWith { "" };
+    _refCount set [_prefix, (_refCount getOrDefault [_prefix, 0]) + 1];
+    private _id = _prefix + str (_refCount get _prefix);
+    VN_markRefs set [_id, [_obj, getPosATL _obj, false]];
+    _id
+};
+private _refTag = { params ["_id"]; if (_id == "") then { "" } else { " [ref " + _id + "]" } };
+// "man", "vehicle" or "object" for a target, as VN_fnc_markName takes it.
+private _kindOf = {
+    params ["_o"];
+    if (_o isKindOf "CAManBase") exitWith { "man" };
+    if (_o isKindOf "AllVehicles") exitWith { "vehicle" };
+    "object"
+};
+// Side classification for a vehicle line: Civilian, Friendly (the player's side) or Enemy.
+private _sideClass = {
+    params ["_s"];
+    if (_s == civilian) exitWith { "Civilian" };
+    if (_s == side group player) exitWith { "Friendly" };
+    "Enemy"
+};
 
 private _pos = getPosATL _npc;
 private _grp = group _npc;
@@ -187,12 +225,14 @@ if (count _plParts == 0) then { _plParts = ["nothing"]; };
 // A ground mark is a point only: grid and bearing, no object details.
 if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind == "ground"}) then {
     private _gp = VN_markPos;
-    [format ["MARKED: the player marked a point on the ground, %1, grid %2, altitude difference %3 m.",
-        [_pos, _gp] call VN_fnc_dirText, mapGridPosition _gp, round ((_gp select 2) - (_pos select 2))]] call _add;
+    VN_markRefs set ["M", [objNull, _gp, true]];
+    [(format ["MARKED: the player marked a point on the ground, %1, grid %2, altitude difference %3 m.",
+        [_pos, _gp] call VN_fnc_dirText, mapGridPosition _gp, round ((_gp select 2) - (_pos select 2))]) + " [ref M]"] call _add;
 };
 if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind != "ground"}) then {
     private _m = VN_marked;
     private _mp = getPosATL _m;
+    VN_markRefs set ["M", [_m, _mp, false]];
     private _mGrid = mapGridPosition _mp;
     private _mAlt = round ((_mp select 2) - (_pos select 2));
     private _mDir = [_pos, _mp] call VN_fnc_dirText;
@@ -210,22 +250,22 @@ if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind != "groun
         private _mVeh = if (vehicle _m != _m) then {
             "in " + getText (configFile >> "CfgVehicles" >> typeOf (vehicle _m) >> "displayName")
         } else { "on foot" };
-        [format ["MARKED: the player marked %1 (%2), %3 by you, %4 from you, grid %5, altitude difference %6 m, %7, stance %8, %9, %10, health %11 percent.",
-            VN_markedLabel, str side _m, _mKnown,
+        [(format ["MARKED: the player marked %1, %2 by you, %3 from you, grid %4, altitude difference %5 m, %6, stance %7, %8, %9, health %10 percent.",
+            VN_markedLabel, _mKnown,
             _mDir,
             _mGrid, _mAlt, _mWeaponText, stance _m, _mVeh, _mCover,
-            round ((1 - damage _m) * 100)]] call _add;
+            round ((1 - damage _m) * 100)]) + " [ref M]"] call _add;
     } else {
         // Vehicles and objects: no eye position, so cover is checked to the top of the object's centre.
         private _mCover = if (count (lineIntersectsSurfaces [eyePos _npc, (ATLToASL _mp) vectorAdd [0, 0, 1.5], _npc, _m, true, 1]) > 0) then { "behind cover" } else { "in the open" };
         if (VN_markedKind == "vehicle") then {
             private _mCrew = if (count crew _m == 0) then { "empty" } else { "crewed by " + str (count crew _m) };
-            [format ["MARKED: the player marked a %1 (%2), %3, speed %4 km/h, damage %5 percent, %6 from you, grid %7, altitude difference %8 m, %9.",
-                VN_markedLabel, str side _m, _mCrew, round (speed _m), round (damage _m * 100),
-                _mDir, _mGrid, _mAlt, _mCover]] call _add;
+            [(format ["MARKED: the player marked a %1 (%2), %3, speed %4 km/h, damage %5 percent, %6 from you, grid %7, altitude difference %8 m, %9.",
+                VN_markedLabel, [side _m] call _sideClass, _mCrew, round (speed _m), round (damage _m * 100),
+                _mDir, _mGrid, _mAlt, _mCover]) + " [ref M]"] call _add;
         } else {
-            [format ["MARKED: the player marked a %1 (an object), %2 from you, grid %3, altitude difference %4 m, %5.",
-                VN_markedLabel, _mDir, _mGrid, _mAlt, _mCover]] call _add;
+            [(format ["MARKED: the player marked an object, %1 from you, grid %2, altitude difference %3 m, %4.",
+                _mDir, _mGrid, _mAlt, _mCover]) + " [ref M]"] call _add;
         };
     };
 };
@@ -246,18 +286,20 @@ private _enemyCount = 0;
         private _known = if (_kn >= 2) then { "identified" } else { if (_kn >= 1) then { "spotted" } else { "heard, unsure" } };
         private _tp = getPosATL _t;
         private _extra = "";
+        private _tag = "";
         if (_kn < 1) then {
-            // Only heard: a rough position, and no details the NPC could not see.
+            // Only heard: a rough position, and no details the NPC could not see. Not markable, so no ref.
             _tp = _tp vectorAdd [(random 60) - 30, (random 60) - 30, 0];
         } else {
             if (vehicle _t != _t) then { _extra = _extra + ", in a vehicle" };
             if (_kn >= 2 && {primaryWeapon _t != ""}) then { _extra = _extra + ", armed with " + ([primaryWeapon _t] call _nameOf) };
             if (count (lineIntersectsSurfaces [eyePos _npc, eyePos _t, _npc, _t, true, 1]) > 0) then { _extra = _extra + ", behind cover" };
+            _tag = ["E", _t] call _newRef;
         };
-        [format ["ENEMY: %1 (%2), %3, %4, grid %5, altitude difference %6 m%7.",
-            getText (configFile >> "CfgVehicles" >> typeOf _t >> "displayName"), str side _t, _known,
+        [(format ["ENEMY: %1, %2, %3, grid %4, altitude difference %5 m%6.",
+            [_t, [_t] call _kindOf] call VN_fnc_markName, _known,
             [_pos, _tp] call VN_fnc_dirText, mapGridPosition _tp,
-            round ((_tp select 2) - (_pos select 2)), _extra]] call _add;
+            round ((_tp select 2) - (_pos select 2)), _extra]) + ([_tag] call _refTag)] call _add;
         _enemyCount = _enemyCount + 1;
     };
 } forEach _pairs;
@@ -275,9 +317,9 @@ private _civCount = 0;
 {
     if (_civCount < 8) then {
         private _c = _x select 1;
-        [format ["CIVILIANS: %1, %2, grid %3, stance %4.",
-            getText (configFile >> "CfgVehicles" >> typeOf _c >> "displayName"),
-            [_pos, getPosATL _c] call VN_fnc_dirText, mapGridPosition _c, stance _c]] call _add;
+        [(format ["CIVILIANS: %1, %2, grid %3, stance %4.",
+            [_c, "man"] call VN_fnc_markName,
+            [_pos, getPosATL _c] call VN_fnc_dirText, mapGridPosition _c, stance _c]) + ([["C", _c] call _newRef] call _refTag)] call _add;
         _civCount = _civCount + 1;
     };
 } forEach _civPairs;
@@ -303,9 +345,11 @@ private _grpSide = side _grp;
 {
     private _open = ([_grpSide, side _x] call BIS_fnc_sideIsFriendly) || {side _x == civilian};
     if (_vehCount < 8 && {alive _x} && {_x != _veh} && {_open || {(_npc knowsAbout _x) > 0}}) then {
-        [format ["VEHICLE: %1 (%2), crew %3, %4.",
-            getText (configFile >> "CfgVehicles" >> typeOf _x >> "displayName"), str side _x, count (crew _x),
-            [_pos, getPosATL _x] call VN_fnc_dirText]] call _add;
+        private _tag = "";
+        if ((_npc knowsAbout _x) >= 1) then { _tag = ["V", _x] call _newRef; };
+        [(format ["VEHICLE: %1 (%2), crew %3, %4.",
+            [_x, "vehicle"] call VN_fnc_markName, [side _x] call _sideClass, count (crew _x),
+            [_pos, getPosATL _x] call VN_fnc_dirText]) + ([_tag] call _refTag)] call _add;
         _vehCount = _vehCount + 1;
     };
 } forEach (_npc nearEntities [["LandVehicle", "Air", "Ship"], 500]);

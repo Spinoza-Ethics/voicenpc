@@ -86,7 +86,6 @@ COMMANDS: tuple[Command, ...] = (
     Command("no_retreat", "Holding the line.", ("hold the line",)),
     Command("retreat_ok", "Falling back if needed.", ("fall back",)),
     Command("leave_vehicle", "Getting out.", ("get out", "dismount")),
-    Command("mark_here", "Marked.", ("mark that", "mark here", "mark the spot")),
     Command("mark_clear", "Marks cleared.", ("clear the marks", "clear marks")),
 )
 

@@ -25,13 +25,16 @@ TRIGGERS: dict[str, frozenset[str]] = {
     "HIGH GROUND": frozenset({"high", "hill", "ridge", "height", "elevated"}),
     "ORDERS": frozenset({"order", "orders", "move", "waypoint"}),
     "ENEMY": frozenset(
-        {"see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "around", "nearby"}
+        {"see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "around", "nearby",
+         "mark", "marker", "map"}
     ),
     "SQUAD": frozenset({"squad", "team", "group", "guys", "men", "alone", "friendly", "others"}),
     "WEAPONS": frozenset({"ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"}),
     "INVENTORY": frozenset({"inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades"}),
-    "CIVILIANS": frozenset({"civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "people"}),
-    "VEHICLE": frozenset({"vehicle", "truck", "tank", "chopper", "heli", "car", "ride"}),
+    "CIVILIANS": frozenset(
+        {"civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "people", "mark", "marker", "map"}
+    ),
+    "VEHICLE": frozenset({"vehicle", "truck", "tank", "chopper", "heli", "car", "ride", "mark", "marker", "map"}),
     "PLAYER": frozenset(
         {"hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding", "grid", "coordinates", "coords"}
     ),

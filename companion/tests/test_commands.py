@@ -210,9 +210,6 @@ def test_formation_and_speed_actions_are_group_level_and_others_are_not():
         ("fall back", "retreat_ok"),
         ("get out", "leave_vehicle"),
         ("dismount", "leave_vehicle"),
-        ("mark that", "mark_here"),
-        ("mark here", "mark_here"),
-        ("mark the spot", "mark_here"),
         ("clear the marks", "mark_clear"),
         ("clear marks", "mark_clear"),
     ],
@@ -221,6 +218,12 @@ def test_new_orders_map_to_their_action(said, action):
     command = resolve(said)
     assert command is not None
     assert command.action == action
+
+
+@pytest.mark.parametrize("said", ["mark that", "mark here", "mark the spot", "put that on my map", "mark that on the map"])
+def test_mark_requests_are_not_squad_orders_so_the_npc_answers_them(said):
+    # The NPC resolves the target from the conversation and its report (see mark_refs.py).
+    assert resolve(said) is None
 
 
 @pytest.mark.parametrize(
@@ -255,6 +258,6 @@ def test_new_group_level_orders_go_to_the_team():
     for action in ("behaviour_safe", "behaviour_combat", "patrol_marked", "secure_marked", "guard_here",
                    "no_retreat", "retreat_ok", "leave_vehicle"):
         assert is_group_level(action), action
-    for action in ("watch_marked", "suppress_marked", "fire_marked", "reload", "mark_here", "mark_clear"):
+    for action in ("watch_marked", "suppress_marked", "fire_marked", "reload", "mark_clear"):
         assert not is_group_level(action), action
 

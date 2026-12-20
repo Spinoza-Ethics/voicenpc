@@ -40,6 +40,7 @@ from config import TalkSettings
 from context_slices import role_from_context, select_context
 from history import PerUnitHistory
 from llm import GeminiClient, GeminiError
+from mark_refs import report_refs, split_reply
 from profiles import ProfileStore, fallback_profile
 from prompts import normalize_relation
 from roster import KIND_AMBIGUOUS, RosterEntry, parse_marked_unit, parse_roster, strip_roster
@@ -65,6 +66,9 @@ STATUS_COMMAND = "command"
 STATUS_ASK = "ask"
 STATUS_NOBODY = "nobody"
 STATUS_NEED_CONTEXT = "need_context"
+
+# Action of a reply that names a target for a map mark; unit_id then holds the ref.
+ACTION_MARK_REF = "mark_ref"
 
 SCOPE_UNIT = "unit"
 SCOPE_TEAM = "team"
@@ -412,11 +416,12 @@ class Engine:
             profile = self._profile_for(job, role)
             with self._lock:
                 past = self._history.turns(job.unit_id)
+            picked = select_context(job.context, transcript, TEAM_LABELS if team else frozenset())
             message = transcript + (f"\n{_chat_note(said)}" if said else "")
             reply = self._llm.generate(
                 message,
                 relation=job.relation,
-                context=select_context(job.context, transcript, TEAM_LABELS if team else frozenset()),
+                context=picked,
                 history=past,
                 profile=profile,
             )
@@ -425,10 +430,16 @@ class Engine:
             return Result(STATUS_ERROR, f"AI error: {exc}", job.name, job.relation, unit_id=job.unit_id, scope=scope)
         t_llm = self._clock() - t1
 
+        # A "[MARK:<ref>]" tag names a target for a map mark; only a ref the NPC was shown counts.
+        text, ref = split_reply(reply, report_refs(picked))
         with self._lock:
-            self._history.add(job.unit_id, transcript, reply)
-        log.info("%s (%s): %s  (speech %.1fs, AI %.1fs)", job.name or "AI", job.relation, reply, t_stt, t_llm)
-        return Result(STATUS_REPLY, reply, job.name, job.relation, unit_id=job.unit_id, scope=scope)
+            self._history.add(job.unit_id, transcript, text)
+        log.info("%s (%s): %s  (speech %.1fs, AI %.1fs)", job.name or "AI", job.relation, text, t_stt, t_llm)
+        if ref:
+            # The mod places the mark from its table of refs; unit_id carries the ref here.
+            return Result(STATUS_REPLY, text, job.name, job.relation, ACTION_MARK_REF, ref, scope)
+        return Result(STATUS_REPLY, text, job.name, job.relation, unit_id=job.unit_id, scope=scope)
+
 
 
 def _chat_note(said: tuple[tuple[str, str], ...]) -> str:

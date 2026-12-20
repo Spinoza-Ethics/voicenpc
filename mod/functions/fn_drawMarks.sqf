@@ -2,9 +2,8 @@
     VN_fnc_drawMarks
     Runs every frame from the Draw3D handler registered in VN_fnc_init. Draws the
     T-key mark over the marked thing in VN_markDrawColor (side colour, see VN_fnc_mark),
-    for 15 s after it was placed, then it is removed at once. The mark
-    itself stays in VN_marked / VN_markPos after it is hidden, so AI replies and orders
-    still use it.
+    for 8 s after it was placed. VN_fnc_clearMark erases the mark at 8 s, so this check
+    only guards the frames around that moment.
 
     Label for a man or vehicle: "<name>: <count>", where the count is the living
     squadmates (not the player) who see it (knowsAbout >= 1):
@@ -19,7 +18,7 @@
 if (VN_markedKind == "") exitWith {};
 if (VN_markedKind != "ground" && {isNull VN_marked}) exitWith { VN_markedKind = ""; };
 if (VN_markedKind in ["man", "vehicle"] && {!alive VN_marked}) exitWith { VN_markedKind = ""; VN_marked = objNull; };
-if (time - VN_markShownAt > 15) exitWith {};
+if (time - VN_markShownAt > 8) exitWith {};
 
 private _pos = if (VN_markedKind == "ground") then {
     VN_markPos vectorAdd [0, 0, 0.5]

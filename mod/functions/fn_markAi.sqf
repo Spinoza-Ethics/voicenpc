@@ -1,8 +1,10 @@
 /*
     VN_fnc_markAi
-    Params: [npc, action]. Runs the AI-made map marks from fn_command:
-      "mark_here"   place a numbered local marker on the marked thing, else the aim point
+    Params: [npc, action, at]. Runs the AI-made map marks:
       "mark_clear"  delete every AI marker
+      "mark_at"     place a numbered local marker at the position "at" (an NPC-resolved
+                    mark, see VN_fnc_markRef). The target was already checked there, so
+                    no sight test is made here.
 
     Marker names are "vn_mark_<n>" and labels are "Mark <n>". The number is never
     stored: it is read from the map. The next number is the highest one already
@@ -13,7 +15,7 @@
     acknowledgement. Never builds names or labels from transcript text.
 */
 
-params ["_npc", "_action"];
+params ["_npc", "_action", ["_at", []]];
 
 // The number after "vn_mark_", or 0 if the name is not an AI marker.
 private _markerNumber = {
@@ -33,20 +35,25 @@ if (_action == "mark_clear") exitWith {
 // Limit: refuse rather than delete a marker the player did not ask to remove.
 if (count _live >= 20) exitWith { "Marker limit reached. Say clear the marks." };
 
-// What to mark: the marked thing if there is one, else the point the player was aiming at.
-private _hasMark = call VN_fnc_hasMark;
-private _markObj = if (_hasMark && {VN_markedKind != "ground"}) then { VN_marked } else { objNull };
-private _pos = if (!_hasMark) then { VN_aimPos } else { if (isNull _markObj) then { VN_markPos } else { getPosATL _markObj } };
-if (_pos isEqualTo [0, 0, 0]) then { _pos = getPosATL player; };
-
-// An enemy object is marked only when a squadmate has seen it (knowsAbout >= 1).
-private _needsSight = !isNull _markObj && {[side group player, side _markObj] call BIS_fnc_sideIsEnemy};
-private _sighted = if (_needsSight) then {
-    (units group player) select { alive _x && {!isPlayer _x} && {(_x knowsAbout _markObj) >= 1} }
+private _pos = [];
+if (_action == "mark_at") then {
+    _pos = _at;
 } else {
-    []
+    // What to mark: the marked thing if there is one, else the point the player was aiming at.
+    private _hasMark = call VN_fnc_hasMark;
+    private _markObj = if (_hasMark && {VN_markedKind != "ground"}) then { VN_marked } else { objNull };
+    _pos = if (!_hasMark) then { VN_aimPos } else { if (isNull _markObj) then { VN_markPos } else { getPosATL _markObj } };
+    if (_pos isEqualTo [0, 0, 0]) then { _pos = getPosATL player; };
+
+    // An enemy object is marked only when a squadmate has seen it (knowsAbout >= 1).
+    private _needsSight = !isNull _markObj && {[side group player, side _markObj] call BIS_fnc_sideIsEnemy};
+    private _sighted = if (_needsSight) then {
+        (units group player) select { alive _x && {!isPlayer _x} && {(_x knowsAbout _markObj) >= 1} }
+    } else {
+        []
+    };
+    if (_needsSight && {count _sighted == 0}) exitWith { "I can't see it." };
 };
-if (_needsSight && {count _sighted == 0}) exitWith { "I can't see it." };
 
 private _top = 0;
 { _top = _top max ([_x] call _markerNumber); } forEach _live;

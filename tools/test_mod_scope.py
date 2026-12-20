@@ -75,13 +75,32 @@ def test_mark_colour_is_chosen_by_side_and_ai_marks_stay_blue():
     assert '"ColorBlue"' in _read("fn_markAi.sqf")
 
 
-def test_mark_is_drawn_for_fifteen_seconds_with_no_fade():
+def test_mark_is_drawn_for_eight_seconds_then_erased_with_no_fade():
     draw = _read("fn_drawMarks.sqf")
-    assert "time - VN_markShownAt > 15" in draw
+    assert "time - VN_markShownAt > 8" in draw
+    assert "time - VN_markShownAt > 15" not in draw
     assert "time - VN_markShownAt > 5" not in draw
-    assert "fade" not in draw.lower(), "the mark is cut off at 15 s, not faded"
+    assert "fade" not in draw.lower(), "the mark is cut off at 8 s, not faded"
     assert "1, 1, 0" in draw and "0.035" in draw
     assert "VN_markDrawColor" in draw and "VN_markColor" not in draw
+
+
+def test_mark_is_erased_by_a_timer_that_only_clears_its_own_press():
+    mark = _read("fn_mark.sqf")
+    assert "sleep 8" in mark
+    assert "VN_markShownAt == _stamp" in mark, "an older timer must not clear a newer mark"
+    assert "call VN_fnc_clearMark" in mark
+    clear = _read("fn_clearMark.sqf")
+    for line in (
+        "VN_marked = objNull;",
+        'VN_markedKind = "";',
+        'VN_markedLabel = "";',
+        "VN_markPos = [0, 0, 0];",
+        "VN_markCount = 0;",
+        "VN_markShownAt = -1000;",
+    ):
+        assert line in clear, f"fn_clearMark.sqf must reset: {line}"
+
 
 
 def test_mark_label_counts_the_units_who_see_it():
@@ -112,6 +131,62 @@ def test_marked_names_never_come_from_a_model_file():
     names = _read("fn_markName.sqf")
     assert "getModelInfo" not in names and "splitString" not in names
     assert '"Object"' in names
+
+
+def test_labels_are_classifications_never_names_or_displaynames():
+    names = _read("fn_markName.sqf")
+    for label in ('"Enemy"', '"Civilian"', '"Friendly"', '"Truck"', '"Car"', '"Tank"', '"Helicopter"', '"Plane"', '"Ship"'):
+        assert label in names, f"fn_markName.sqf must return {label}"
+    assert "f_biscus" not in names and "Bush" not in names, "the classname table was removed"
+    body = names[names.index("params"):]
+    assert "VN_fnc_unitName" not in body and "displayName" not in body
+    assert names.index('"Truck"') < names.index('"Car"'), "Truck is a Car in the config tree: test it first"
+
+
+def test_situation_report_uses_classifications_not_display_names():
+    context = _read("fn_buildContext.sqf")
+    assert "typeOf _t >> \"displayName\"" not in context
+    assert "typeOf _x >> \"displayName\"" not in context
+    assert "str side _t" not in context and "str side _m" not in context
+    assert "VN_fnc_markName" in context and "_sideClass" in context
+
+
+def test_report_tags_targets_with_refs_and_stores_them_for_the_reply():
+    context = _read("fn_buildContext.sqf")
+    assert "VN_markRefs = createHashMap" in context
+    assert '[ref " + _id + "]' in context or '" [ref " + _id + "]"' in context
+    assert '["E", _t] call _newRef' in context and '["C", _c] call _newRef' in context
+    assert '["V", _x] call _newRef' in context
+    assert 'VN_markRefs set ["M"' in context
+    # Heard-only enemies are not markable, so they never get a ref.
+    assert "_kn < 1" in context and "_tag = \"\"" in context
+    # Refs are for friendly NPCs only.
+    assert '_relation != "friendly"' in context
+
+
+def test_mark_ref_places_a_mark_on_the_stored_target_and_refuses_the_gone_and_unknown():
+    ref = _read("fn_markRef.sqf")
+    assert "VN_markRefs" in ref and "I can't find that one." in ref
+    assert "That one is gone." in ref
+    assert "isKindOf \"AllVehicles\"" in ref and "alive _obj" in ref
+    assert "[objNull, \"mark_at\", _pos] call VN_fnc_markAi" in ref
+
+
+def test_poll_reply_places_a_mark_for_a_mark_ref_reply():
+    poll = _read("fn_pollReply.sqf")
+    assert re.search(r'if \(_action == "mark_ref"\) then \{\s*private _markProblem = \[_unitId\] call VN_fnc_markRef;', poll)
+
+
+def test_mark_ai_places_at_a_given_position_and_keeps_the_cap():
+    mark_ai = _read("fn_markAi.sqf")
+    assert '"mark_at"' in mark_ai and "_at" in mark_ai
+    assert ">= 20" in mark_ai and "Marker limit reached. Say clear the marks." in mark_ai
+
+
+def test_mark_here_is_gone_from_the_mod_and_the_companion_table():
+    assert '"mark_here"' not in _read("fn_command.sqf")
+    assert '"mark_here"' not in _read("fn_markAi.sqf")
+
 
 
 def test_place_orders_fall_back_to_the_crosshair_but_shoot_that_needs_a_mark():

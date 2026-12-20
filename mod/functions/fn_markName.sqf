@@ -1,32 +1,28 @@
 /*
     VN_fnc_markName
-    Params: [target, kind]. Returns the plain name shown on the T-key mark and in
-    the report: only the simple name, never a model file name or a displayName
-    with adjectives ("abandoned ...").
-      man      the unit's name (VN_fnc_unitName)
-      vehicle  the vehicle's config displayName
-      object   a classname table first, then the terrain type, else "Object"
+    Params: [target, kind]. Returns the classification shown on the T-key mark and
+    in the situation report. No names, model file names or displayNames.
+      man      "Enemy", "Civilian" or "Friendly", by side against the player
+      vehicle  the general kind from isKindOf: Truck, Car, Tank, Helicopter, Plane,
+               Ship, or "Vehicle" for anything else
+      object   "Object"
+    The side test for a man is the same one that colours the mark (VN_fnc_mark).
 */
 
 params ["_obj", "_kind"];
 
-if (_kind == "man") exitWith { [_obj] call VN_fnc_unitName };
-if (_kind == "vehicle") exitWith { getText (configFile >> "CfgVehicles" >> typeOf _obj >> "displayName") };
+if (_kind == "man") exitWith {
+    private _side = side group _obj;
+    if (_side == civilian) exitWith { "Civilian" };
+    if (_side == side group player) exitWith { "Friendly" };
+    "Enemy"
+};
 
-// Known vegetation and props, by classname. Add a line here when an object shows up badly named.
-private _named = createHashMapFromArray [
-    ["f_biscus", "Bush"],
-    ["f_biscus_l", "Bush"]
-];
-private _cls = typeOf _obj;
-private _known = _named getOrDefault [_cls, ""];
-if (_known != "") exitWith { _known };
+if (_kind == "vehicle") exitWith {
+    // Truck before Car: a truck is a car in the config tree.
+    private _kinds = ["Truck", "Car", "Tank", "Helicopter", "Plane", "Ship"];
+    private _found = _kinds select { _obj isKindOf _x };
+    if (count _found > 0) then { _found select 0 } else { "Vehicle" }
+};
 
-// Otherwise the terrain type of the object.
-private _byType = [["Tree", "Tree"], ["Bush", "Bush"], ["Rock", "Rock"], ["House", "Building"], ["Building", "Building"], ["Wall", "Wall"]];
-private _label = "Object";
-{
-    _x params ["_base", "_text"];
-    if (_label == "Object" && {_obj isKindOf _base}) then { _label = _text; };
-} forEach _byType;
-_label
+"Object"

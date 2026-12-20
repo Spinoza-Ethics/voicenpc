@@ -28,8 +28,9 @@ Purpose: let a fresh agent find the right file, make a change safely, and valida
 | Conversation memory | `companion/history.py` |
 | Push-to-talk key handling and poll loop | `mod/functions/fn_init.sqf`, `fn_pttStart.sqf`, `fn_pttStop.sqf`, `fn_pollReply.sqf` |
 | Situation report text for the NPC | `mod/functions/fn_buildContext.sqf` |
-| Marking (T key), draw, approach point | `fn_mark.sqf` (target order: crosshair, snap within `VN_snapRadius`, ground), `fn_drawMarks.sqf` (orange, half size, 5 s fade), `fn_markPos.sqf` (approach point), `fn_hasMark.sqf` (is there a usable mark), `fn_markName.sqf` (plain names, classname table) |
-| Voice-made map marks ("mark that", "clear the marks") | `fn_markAi.sqf` (numbered local markers, cap 20) |
+| Marking (T key), draw, approach point | `fn_mark.sqf` (target order: crosshair, snap within `VN_snapRadius`, ground; starts the 8 s timer), `fn_clearMark.sqf` (erases the mark), `fn_drawMarks.sqf` (side colour, 8 s), `fn_markPos.sqf` (approach point), `fn_hasMark.sqf` (is there a usable mark), `fn_markName.sqf` (classification labels: Enemy, Truck, Object...) |
+| Voice-made map marks ("clear the marks", "mark that") | `fn_markAi.sqf` (numbered local markers, cap 20, `mark_clear` and `mark_at`); "mark that" is answered by the NPC and placed by `fn_markRef.sqf` from the ref table |
+| NPC-named targets for a mark (`[ref X]` / `[MARK:X]`) | `mod/functions/fn_buildContext.sqf` (writes `VN_markRefs`), `fn_markRef.sqf`; companion `companion/mark_refs.py` |
 | Chat line tags and wrapping | `fn_chatLine.sqf` (all squad and system chat goes through it) |
 | Mark colour, friendly-death callout | `fn_init.sqf` (`VN_markColor`, `EntityKilled`) |
 | Function registry (required for every SQF function) | `mod/config.cpp` (`CfgFunctions`) |
