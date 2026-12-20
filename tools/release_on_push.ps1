@@ -2,14 +2,19 @@
 #
 # Before push (hook run, no -Publish):
 #   1. Reads VERSION from the commit being pushed.
-#   2. Requires dist\voicenpc-v<version>.zip to already exist (made by build.ps1).
+#   2. Publishes only if build.ps1 recorded a Yes answer for that version
+#      (build\publish-release.txt, see tools\release_marker.py). Otherwise the
+#      push goes ahead without a release.
+#   3. Requires dist\voicenpc-v<version>.zip to already exist (made by build.ps1).
 #      If it is missing, the push is cancelled with a message.
-#   3. If release v<version> already exists, does nothing more.
-#   4. Starts a hidden background copy with -Publish, then returns so the push runs.
+#   4. If release v<version> already exists, does nothing more.
+#   5. Starts a hidden background copy with -Publish, then returns so the push runs.
 #
 # Publish run (background):
 #   Waits until origin/main points at the pushed commit, then creates the GitHub
 #   Release v<version> on that commit with the zip attached, marked Latest.
+#   On success, clears the release request. On failure, the request stays so a
+#   later push of the same version can publish it.
 #   Output goes to build\release-on-push.log.
 
 param(
@@ -21,6 +26,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $repo = "Spinoza-Ethics/voicenpc"
+$releaseTool = Join-Path $root "tools\release_marker.py"
 
 if ($Publish) {
     $log = Join-Path $root "build\release-on-push.log"
@@ -47,6 +53,9 @@ if ($Publish) {
             --latest
         if ($LASTEXITCODE -ne 0) { throw "gh release create failed." }
         Write-Host "Published release v$Version."
+
+        python $releaseTool check $Version
+        if ($LASTEXITCODE -eq 0) { python $releaseTool clear }
     } catch {
         Write-Host "RELEASE FAILED: $_" -ForegroundColor Red
         exit 1
@@ -58,6 +67,12 @@ if ($Publish) {
 
 $version = (git -C $root show "${Sha}:VERSION").Trim()
 if (-not $version) { Write-Host "Could not read VERSION from $Sha. Push cancelled." -ForegroundColor Red; exit 1 }
+
+python $releaseTool check $version
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "No release requested for v$version; pushing without a release." -ForegroundColor Yellow
+    exit 0
+}
 
 $zip = Join-Path $root "dist\voicenpc-v$version.zip"
 if (-not (Test-Path -LiteralPath $zip)) {
