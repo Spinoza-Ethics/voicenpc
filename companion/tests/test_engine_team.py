@@ -1,0 +1,161 @@
+"""Engine behaviour for unit-addressed and team-addressed talks."""
+
+import random
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from engine import Engine  # noqa: E402
+from history import PerUnitHistory  # noqa: E402
+
+from test_engine import FakeLLM, FakeRecorder, FakeTranscriber  # noqa: E402
+
+ROSTER_LINE = "ROSTER: n1=John Miller=1;n2=Sam Carter=2;n3=Ana Lopez=3"
+REPORT = "\n".join(["NAME: John Miller", "YOU: your name is John Miller. Rifleman.", "SQUAD: Sam Carter, rifleman.", ROSTER_LINE])
+
+
+def make(text, seed=0, llm=None):
+    llm = llm or FakeLLM()
+    eng = Engine(
+        recorder=FakeRecorder(),
+        transcriber=FakeTranscriber(text=text),
+        llm=llm,
+        history=PerUnitHistory(5),
+        rng=random.Random(seed),
+    )
+    return eng, llm
+
+
+def drive(eng, timeout=3.0):
+    """Poll until the talk's final result, answering every need_context like the mod would."""
+    out = []
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        r = eng.poll()
+        if r.status == "pending":
+            time.sleep(0.005)
+            continue
+        if r.status == "idle":
+            break
+        if r.status == "need_context":
+            eng.provide_context(r.unit_id, r.unit, "friendly", f"YOU: {r.unit}.\nSQUAD: two others with you.")
+            out.append(r)
+            continue
+        out.append(r)
+        if not r.more:
+            break
+    else:
+        raise AssertionError("talk did not finish")
+    return out
+
+
+def say(text, seed=0, llm=None, unit="n1", name="John Miller", context=REPORT):
+    eng, llm = make(text, seed, llm)
+    eng.start(unit, name)
+    eng.stop(unit, name, "friendly", context)
+    return drive(eng), eng, llm
+
+
+def test_a_numbered_unit_order_goes_to_that_unit_only():
+    results, _, llm = say("unit 2 hold position")
+    assert len(results) == 1
+    r = results[0]
+    assert (r.status, r.action, r.unit_id, r.scope, r.more) == ("command", "hold_position", "n2", "unit", False)
+    assert llm.calls == []
+
+
+def test_a_named_order_is_scoped_to_that_unit():
+    results, _, _ = say("Miller hold position")
+    assert [(r.unit_id, r.scope) for r in results] == [("n1", "unit")]
+
+
+def test_team_order_gets_zero_to_two_acknowledgements_and_always_ends():
+    counts = set()
+    for seed in range(40):
+        results, eng, llm = say("team follow me", seed=seed)
+        assert all(r.status == "command" and r.scope == "team" and r.action == "follow_me" for r in results)
+        assert all(r.more for r in results[:-1]) and not results[-1].more
+        assert len(results) <= 2
+        assert eng.poll().status == "idle"
+        assert llm.calls == []
+        counts.add(sum(1 for r in results if r.text))
+    assert counts == {0, 1, 2}
+
+
+def test_team_order_with_no_acknowledgement_still_sends_a_command_with_no_text():
+    for seed in range(200):
+        results, _, _ = say("team hold fire", seed=seed)
+        if len(results) == 1 and results[0].text == "":
+            assert (results[0].status, results[0].scope, results[0].action) == ("command", "team", "hold_fire")
+            assert results[0].more is False
+            return
+    raise AssertionError("no seed gave the silent team order")
+
+
+def test_team_chat_is_answered_by_one_or_two_different_squadmates():
+    seen = set()
+    for seed in range(30):
+        results, eng, llm = say("team how are you holding up", seed=seed)
+        replies = [r for r in results if r.status != "need_context"]
+        assert 1 <= len(replies) <= 2
+        assert all(r.status == "reply" and r.scope == "" for r in replies)
+        names = [r.unit for r in replies]
+        assert len(set(names)) == len(names)
+        assert all(r.unit_id in {"n1", "n2", "n3"} for r in replies)
+        assert [r.more for r in replies] == ([True, False] if len(replies) == 2 else [False])
+        assert eng.poll().status == "idle"
+        seen.add(len(replies))
+    assert seen == {1, 2}
+
+
+def test_second_speaker_is_told_what_the_first_said_and_not_to_repeat_it():
+    for seed in range(60):
+        results, _, llm = say("team how are you holding up", seed=seed)
+        replies = [r for r in results if r.status == "reply"]
+        if len(replies) == 2:
+            second_prompt = llm.calls[-1]["text"]
+            assert "TEAM CHAT SO FAR" in second_prompt
+            assert replies[0].text in second_prompt
+            assert "do not repeat" in second_prompt.lower()
+            assert llm.calls[0]["text"] == "team how are you holding up"
+            return
+    raise AssertionError("no seed gave two speakers")
+
+
+def test_team_talk_uses_the_squad_slice_of_the_situation():
+    llm = FakeLLM()
+    say("team how are you holding up", seed=0, llm=llm)
+    assert "SQUAD:" in llm.calls[0]["context"]
+
+
+def test_team_talk_with_a_squadmate_needing_context_asks_the_mod_for_it():
+    for seed in range(60):
+        eng, llm = make("team status report", seed)
+        eng.start("n1", "John Miller")
+        eng.stop("n1", "John Miller", "friendly", REPORT)
+        seen = drive(eng)
+        if any(r.status == "need_context" for r in seen):
+            assert all(r.unit_id != "n1" for r in seen if r.status == "need_context")
+            assert seen[-1].status == "reply" and not seen[-1].more
+            return
+    raise AssertionError("no seed asked a squadmate for context")
+
+
+def test_squad_with_no_roster_falls_back_to_the_unit_in_range():
+    llm = FakeLLM()
+    results, _, _ = say("team how are you", seed=0, llm=llm, context="YOU: Bravo 2, rifleman.")
+    assert [r.unit_id for r in results] == ["n1"]
+    assert len(llm.calls) == 1
+
+
+def test_team_talk_with_nobody_at_all_says_no_one_to_talk_to():
+    results, _, llm = say("team how are you", context="YOU: Bravo 2, rifleman.", unit="", name="")
+    assert [r.status for r in results] == ["nobody"]
+    assert llm.calls == []
+
+
+def test_unaddressed_orders_keep_the_legacy_result_with_no_scope():
+    results, _, _ = say("crouch", unit="n1")
+    assert [(r.status, r.scope, r.more) for r in results] == [("command", "", False)]

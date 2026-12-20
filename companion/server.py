@@ -46,9 +46,12 @@ def sanitize(text: str) -> str:
 
 def format_result(result: Result) -> str:
     # Built by hand, not json.dumps: JSON escapes such as \u2014 would reach SQF unchanged.
+    # "more" is "1" while another result of the same talk follows; SQF reads it as a string.
+    more = "1" if result.more else "0"
     return (
         f'["{sanitize(result.status)}","{sanitize(result.text)}","{sanitize(result.relation)}",'
-        f'"{sanitize(result.unit)}","{sanitize(result.action)}","{sanitize(result.unit_id)}"]'
+        f'"{sanitize(result.unit)}","{sanitize(result.action)}","{sanitize(result.unit_id)}",'
+        f'"{sanitize(result.scope)}","{more}"]'
     )
 
 

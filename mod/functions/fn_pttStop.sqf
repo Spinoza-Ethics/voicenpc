@@ -6,7 +6,9 @@
 
     The report is for the unit in talk range (none when the talk is
     unresolved). A ROSTER line lists the player's AI squadmates as
-    "<netId>=<name>;...", so the companion can tell whom the player named.
+    "<netId>=<name>=<number>;...", so the companion can tell whom the player
+    named, numbered ("unit 2") or addressed as the team. The number is the
+    squadmate's place in units group player, counted from 1.
 */
 
 if (!VN_recording) exitWith {};
@@ -30,13 +32,14 @@ VN_aimPos = screenToWorld [0.5, 0.5];
     };
 
     private _roster = [];
+    private _squad = units group player;
     {
         if (alive _x && {!isPlayer _x}) then {
             // ";" and "=" are the roster's own separators.
             private _clean = (([_x] call VN_fnc_unitName) splitString ";=") joinString " ";
-            _roster pushBack format ["%1=%2", netId _x, _clean];
+            _roster pushBack format ["%1=%2=%3", netId _x, _clean, (_squad find _x) + 1];
         };
-    } forEach (units group player);
+    } forEach _squad;
     if (count _roster > 0) then {
         if (_context != "") then { _context = _context + (toString [10]); };
         _context = _context + "ROSTER: " + (_roster joinString ";");

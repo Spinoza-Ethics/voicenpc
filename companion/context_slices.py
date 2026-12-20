@@ -15,7 +15,7 @@ ROLE_SOLDIER = "soldier"
 ROLE_CIVILIAN = "civilian"
 
 CORE_LABEL = "YOU"
-# Always sent: who the NPC is, the unit the player marked and what the player is carrying.
+# Always sent: who the NPC is, the thing the player marked and what the player is carrying.
 ALWAYS_LABELS = frozenset({CORE_LABEL, "NAME", "MARKED", "PLAYER INVENTORY"})
 FULL_PHRASES = ("full report", "sitrep", "everything")
 
@@ -50,9 +50,10 @@ def _lines(report: str) -> list[str]:
     return [line for line in report.splitlines() if line.strip()]
 
 
-def select_context(report: str, player_text: str) -> str:
+def select_context(report: str, player_text: str, always: frozenset[str] = frozenset()) -> str:
     """Return the report lines that answer what the player said.
 
+    `always` adds labels to the picked lines whatever the words (team talk adds SQUAD).
     Returns "" when the report has no YOU line (the caller sends "unknown").
     """
     lines = _lines(report)
@@ -65,7 +66,7 @@ def select_context(report: str, player_text: str) -> str:
         return "\n".join(lines)
 
     words = set(_WORD.findall(text))
-    wanted = {label for label, triggers in TRIGGERS.items() if words & triggers}
+    wanted = {label for label, triggers in TRIGGERS.items() if words & triggers} | set(always)
     picked = [line for line in lines if _label(line) in ALWAYS_LABELS or _label(line) in wanted]
     return "\n".join(picked)
 

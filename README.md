@@ -86,6 +86,14 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds, in chat as "<real name>: text" (never the squad callsign).
 - [ ] Say a squadmate's name ("Miller, what do you see?") while standing 150 m from them and not looking at them. Miller answers. Two squadmates with the same name make the NPC ask "Which Miller?".
 - [ ] Say "hold fire", "open fire", "crouch", "stand up", "get down", "follow me", "regroup", "column", "wedge", "move here", "hold position". Each one runs at once and the companion log shows no Gemini request.
+- [ ] "Team, follow me": everyone follows, with 0 to 2 acknowledgements.
+- [ ] "Unit 2, hold position" and "Miller, hold position": only that unit stops, and it always acknowledges. Unit numbers match the command bar (verify in game).
+- [ ] "Miller, follow me" moves only Miller.
+- [ ] "Unit 2, wedge formation": refused with "Formations are for the whole team."
+- [ ] "Team, how are you holding up?": one or two different squadmates reply; the second does not repeat the first.
+- [ ] Unaddressed "crouch" and "follow me": same as before.
+- [ ] Press T on an empty car, a crewed car, a building and a crate: each is marked, labelled and drawn. "Move to the mark" walks the squad next to it. Press T again to clear.
+- [ ] After marking a vehicle, ask a squadmate about it: the MARKED line is used.
 - [ ] Press T (the mark key) on an enemy: a red circle with its type appears over it. Ask a squadmate "who is that?" and "where is it?": they answer with type, grid, bearing and distance. Press T on the same unit to clear the mark.
 - [ ] Stand near a civilian and an enemy vehicle and ask "what do you see?" and "any civilians around?": the replies describe them, with weapon and crew where known.
 - [ ] Ask "what's the best attack?": the answer is one concrete action with cover and a bearing.
@@ -112,16 +120,18 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 | `"vocal_bridge" callExtension "start\|<id>\|<unit>"` | `POST /start` | `ok` or `error\|<message>` |
 | `"vocal_bridge" callExtension "stop\|<id>\|<unit>\|<relation>\|<situation>"` | `POST /stop` | `ok` or `error\|<message>` |
 | `"vocal_bridge" callExtension "context\|<id>\|<unit>\|<relation>\|<situation>"` | `POST /context` | `ok` or `error\|<message>` |
-| `"vocal_bridge" callExtension "poll"` | `POST /poll` | `["<status>","<text>","<relation>","<unit>","<action>","<unit id>"]` |
+| `"vocal_bridge" callExtension "poll"` | `POST /poll` | `["<status>","<text>","<relation>","<unit>","<action>","<unit id>","<scope>","<more>"]` |
 
-`<relation>` is `friendly`, `enemy` or `civilian`. `<situation>` is the plain-text report built by `mod\functions\fn_buildContext.sqf`. Only the first four `|` separate fields, so the report may contain pipes. The report sent with `stop` ends with a `ROSTER: <netId>=<name>;...` line listing the player's AI squad; the companion strips it before the model sees the report. `<id>` is empty when nobody was in talk range (the player is addressing a squadmate by name).
+`<relation>` is `friendly`, `enemy` or `civilian`. `<situation>` is the plain-text report built by `mod\functions\fn_buildContext.sqf`. Only the first four `|` separate fields, so the report may contain pipes. The report sent with `stop` ends with a `ROSTER: <netId>=<name>=<number>;...` line listing the player's AI squad, where `<number>` is the squadmate's place in the group (1, 2, 3...); the companion strips it before the model sees the report. `<id>` is empty when nobody was in talk range (the player is addressing a squadmate by name).
 
 Statuses: `pending`, `idle`, `reply`, `empty`, `error`, plus:
 
-- `command`: a spoken squad order. `<action>` is the order id (`companion\commands.py`), run by `mod\functions\fn_command.sqf`. No AI call is made.
+- `command`: a spoken squad order. `<action>` is the order id (`companion\commands.py`), run by `mod\functions\fn_command.sqf`. No AI call is made. `<scope>` is `team` (every squadmate obeys), `unit` (only `<unit id>` obeys) or empty (the older group or looked-at behaviour).
 - `ask`: two squadmates share the spoken name; the text is "Which Miller?".
 - `nobody`: nobody was in range and no squadmate was named.
 - `need_context`: the player named a squadmate other than the one the mod picked. `<unit id>` is that unit's net id. The mod builds that unit's report, sends it with `context`, and keeps polling.
+
+One talk can produce several results. `<more>` is `1` when another result of the same talk follows (a team talk has one or two speakers), and the mod keeps polling until `<more>` is `0`.
 
 The companion port is `port` in `config.json` (default 8765). The DLL uses the `VN_PORT` environment variable, default 8765.
 
@@ -130,6 +140,8 @@ The companion port is `port` in `config.json` (default 8765). The DLL uses the `
 - Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are in `companion\prompts.py`. Edit them in your editor and restart the companion.
 - Talk key, mark key and talk range: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) and `talk_range_m` in `config.json`. The companion asks for a new talk key at each start. The mod picks up changes within about 10 s.
 - Spoken squad orders are a phrase table in `companion\commands.py`. Add a phrase there, and a matching `case` in `mod\functions\fn_command.sqf`; `python -m pytest tools` checks every order has a case. Orders only match short speech (6 words or fewer) that is not a question.
+- Who is addressed (`companion\address.py`, odds in `companion\team.py`). A squadmate's name, a unit number ("unit 2", "number two", "soldier 3") or the team ("team", "squad", "everyone", "everybody", "guys", "all of you") at the start or end of the sentence. Name beats unit number, which beats team. A named or numbered order goes to that unit only; a team order gets 0 to 2 acknowledgements (60% one, 20% two, 20% none); team conversation gets one or two answers (65% one, 35% two), never none. Unaddressed speech behaves as before.
+- Marking (T) takes a person, vehicle (empty or crewed), building or static object. Vehicles and objects are described in the MARKED line by kind (`mod\functions\fn_mark.sqf`, `fn_buildContext.sqf`).
 - The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion always sends the NPC's own identity (NAME and YOU lines), the unit the player marked (MARKED) and the player's kit (PLAYER INVENTORY), and sends the other lines only when the player's words ask about them (`companion\context_slices.py`; for example CIVILIANS for "civilians", "locals", "people"). The whole report is sent only when the player says "full report" or "sitrep".
 
 ## Things to know
@@ -137,4 +149,4 @@ The companion port is `port` in `config.json` (default 8765). The DLL uses the `
 - Every `mod\functions\fn_<name>.sqf` must be listed in `mod\config.cpp` under `CfgFunctions`. If one is missing, the game fails silently: the key does nothing and no error is logged. `python -m pytest tools` checks this.
 - The DLL is not signed, so BattlEye blocks it. Players must turn BattlEye off.
 - Arma logs are in `%LOCALAPPDATA%\Arma 3\*.rpt`. Search for `voicenpc`.
-- The mod, DLL and companion must be released together: the bridge protocol changed in 0.2, and again with squad orders and name addressing (new `/context` route, 6-item `/poll` array, 5-item `/config` array).
+- The mod, DLL and companion must be released together: the bridge protocol changed in 0.2, again with squad orders and name addressing (new `/context` route, 6-item `/poll` array, 5-item `/config` array), and again with unit numbers and team talk (`ROSTER` entries carry a number, and the `/poll` array has 8 items: `scope` and `more` added).

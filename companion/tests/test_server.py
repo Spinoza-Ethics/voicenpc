@@ -100,19 +100,28 @@ def test_microphone_failure_is_reported_plainly(server):
     assert reply.startswith("error|") and "microphone" in reply.lower()
 
 
-def test_poll_returns_parseable_six_item_array(server):
+def test_poll_returns_parseable_eight_item_array(server):
     base, eng = server
     eng.next_poll = Result("reply", 'He said "copy", over.\nNow.', unit="Miller", relation="enemy", unit_id="n1")
-    status, text, relation, unit, action, unit_id = json.loads(call(base, "/poll"))
-    assert (status, relation, unit, action, unit_id) == ("reply", "enemy", "Miller", "", "n1")
+    status, text, relation, unit, action, unit_id, scope, more = json.loads(call(base, "/poll"))
+    assert (status, relation, unit, action, unit_id, scope, more) == ("reply", "enemy", "Miller", "", "n1", "", "0")
     assert '"' not in text and "\n" not in text
     assert "copy" in text
 
 
 def test_poll_carries_the_order_for_the_mod(server):
     base, eng = server
-    eng.next_poll = Result("command", "Holding fire.", "Miller", "friendly", "hold_fire", "n1")
-    assert json.loads(call(base, "/poll")) == ["command", "Holding fire.", "friendly", "Miller", "hold_fire", "n1"]
+    eng.next_poll = Result("command", "Holding fire.", "Miller", "friendly", "hold_fire", "n1", scope="unit")
+    assert json.loads(call(base, "/poll")) == [
+        "command", "Holding fire.", "friendly", "Miller", "hold_fire", "n1", "unit", "0"
+    ]
+
+
+def test_poll_carries_the_scope_and_whether_more_results_follow(server):
+    base, eng = server
+    eng.next_poll = Result("command", "Copy.", "Miller", "friendly", "follow_me", "n1", scope="team", more=True)
+    assert json.loads(call(base, "/poll"))[6:] == ["team", "1"]
+
 
 
 def test_context_route_forwards_the_named_units_report(server):
@@ -162,12 +171,12 @@ def test_sanitize_keeps_replies_ascii_and_free_of_backslashes():
 
 def test_format_result_is_compact_json_with_relation():
     assert format_result(Result("empty", "Didn't catch that.", relation="friendly")) == (
-        '["empty","Didn\'t catch that.","friendly","","",""]'
+        '["empty","Didn\'t catch that.","friendly","","","","","0"]'
     )
 
 
 def test_format_result_has_no_json_escapes_for_non_ascii(server):
-    assert format_result(Result("reply", "a\u2014b")) == '["reply","a?b","friendly","","",""]'
+    assert format_result(Result("reply", "a\u2014b")) == '["reply","a?b","friendly","","","","","0"]'
 
 
 def test_malformed_content_length_still_gets_a_reply(server):

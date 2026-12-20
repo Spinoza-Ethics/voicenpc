@@ -2,16 +2,20 @@
     VN_fnc_pollReply
     Params: [npc, relation]. The npc is objNull when the player pressed the key
     with nobody in range and is addressing a squadmate by name. Polls the
-    companion every 0.5 s until it returns a final result, then shows it in
+    companion every 0.5 s until a final result arrives, then shows each result in
     system chat as "<name>: <text>", using the speaker's real name for every
     relation (side chat would show the squad callsign instead). Gives up after 45 s.
 
+    One talk can produce several results (a team talk has one or two speakers).
+    Every result but the last has more = "1"; keep polling while it is set.
+
     Companion poll results are simple arrays:
-      ["<status>","<text>","<relation>","<unit name>","<action>","<unit net id>"]
+      ["<status>","<text>","<relation>","<unit name>","<action>","<unit net id>","<scope>","<more>"]
     Statuses:
       pending       keep waiting
       reply, empty, error, ask   show the text as the unit
-      command       run the squad order <action>, then show the acknowledgement
+      command       run the squad order <action> once, for the scope ("team", "unit" or ""),
+                    then show each acknowledgement; empty text shows nothing
       nobody        nobody was addressed
       need_context  the player named a squadmate: build that unit's report, post it back, keep waiting
       idle          nothing to wait for; stop
@@ -23,6 +27,8 @@ VN_polling = true;
 
 private _deadline = time + 45;
 private _done = false;
+private _ran = false;      // the squad order has run; only the first command result runs it
+private _problem = "";     // why the order could not be carried out, if it could not
 
 while {!_done && time < _deadline} do {
     sleep 0.5;
@@ -35,8 +41,10 @@ while {!_done && time < _deadline} do {
         private _parsed = parseSimpleArray _raw;
         _parsed params [
             ["_status", ""], ["_text", ""], ["_unused", ""],
-            ["_unitName", ""], ["_action", ""], ["_unitId", ""]
+            ["_unitName", ""], ["_action", ""], ["_unitId", ""],
+            ["_scope", ""], ["_more", "0"]
         ];
+        private _last = _more != "1";
 
         // The unit addressed: the one the companion names, else the one we talked to.
         // objNull when the player addressed nobody in particular.
@@ -73,10 +81,15 @@ while {!_done && time < _deadline} do {
                 };
             };
             case "command": {
-                // Stance orders go to the addressee alone; with no addressee, to the whole squad.
-                private _problem = [_addressee, _action] call VN_fnc_command;
-                systemChat format ["%1: %2", _who, if (_problem != "") then { _problem } else { _text }];
-                _done = true;
+                if (!_ran) then {
+                    _ran = true;
+                    // A team order goes to everyone, so it has no single addressee.
+                    private _target = if (_scope == "team") then { objNull } else { _addressee };
+                    _problem = [_target, _action, _scope] call VN_fnc_command;
+                };
+                if (_problem != "") then { _text = _problem; };
+                if (_text != "") then { systemChat format ["%1: %2", _who, _text]; };
+                if (_last) then { _done = true; };
             };
             case "nobody": {
                 systemChat format ["voicenpc: %1", _text];
@@ -87,7 +100,7 @@ while {!_done && time < _deadline} do {
             case "empty";
             case "error": {
                 systemChat format ["%1: %2", _who, _text];
-                _done = true;
+                if (_last) then { _done = true; };
             };
             default {
                 // "idle": the companion has no job for us; stop polling.

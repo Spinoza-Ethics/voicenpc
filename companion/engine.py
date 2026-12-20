@@ -3,47 +3,57 @@
 Flow:
   start(unit_id, name)                       -> begin recording
   stop(unit_id, name, relation, context)     -> stop recording, transcribe + Gemini in a worker thread
-  poll()                                     -> "pending" while work runs, then the reply once
+  poll()                                     -> "pending" while work runs, then the results
 
-Before any AI call the transcript is checked, in this order:
-  1. Did the player name a squadmate (ROSTER line in the context)? That squadmate
-     is the addressee, at any distance. Two with the same name: status "ask".
+Before any AI call the transcript is routed (see address.py):
+  1. A squadmate was named, or a unit number, or the team was addressed.
+     - Named or numbered: that squadmate is the addressee, at any distance.
+       Two with the same name: status "ask".
+     - Team: a short order goes to the team (one to two squadmates acknowledge,
+       or nobody). Anything else is team conversation: one or two squadmates answer.
   2. Is it a short spoken order ("hold fire", "follow me")? Status "command",
      handled by the mod, no AI call.
   3. Is anyone addressed at all? If not, status "nobody".
-  4. A named squadmate other than the one the mod picked has no situation
-     report yet: status "need_context", and the talk waits for provide_context().
+  4. An addressee other than the one the mod picked has no situation report yet:
+     status "need_context", and the talk waits for provide_context().
 
-Results are delivered exactly once. Every failure becomes a user-visible
-result (status "empty" or "error") rather than an exception, so the SQF side
-can always show something in chat.
+A talk can deliver several results: every result but the last has more=True, and
+the talk counts as finished once its last result is queued. Every failure becomes
+a user-visible result (status "empty" or "error") rather than an exception, so
+the SQF side can always show something in chat.
 """
 
 from __future__ import annotations
 
 import logging
+import random
 import threading
 import time
 from collections import deque
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
+from address import KIND_TEAM, KIND_UNIT, resolve_address
 from audio import MicrophoneError
-from commands import resolve as resolve_command
+from commands import Command, resolve as resolve_command
 from config import TalkSettings
 from context_slices import role_from_context, select_context
 from history import PerUnitHistory
 from llm import GeminiClient, GeminiError
 from profiles import ProfileStore, fallback_profile
 from prompts import normalize_relation
-from roster import KIND_AMBIGUOUS, KIND_ONE, RosterEntry, match_name, parse_roster, strip_roster
+from roster import KIND_AMBIGUOUS, RosterEntry, parse_roster, strip_roster
 from stt import Transcriber
+from team import MODE_CHAT, MODE_ORDER, pick_speakers
 
 log = logging.getLogger("companion.engine")
 
 EMPTY_REPLY = "Didn't catch that."
 GENERIC_ERROR = "AI unavailable right now."
 NOBODY_REPLY = "No one to talk to."
+# Labels always sent in a team talk, whatever the words: every squadmate's situation
+# includes the squad.
+TEAM_LABELS = frozenset({"SQUAD"})
 
 STATUS_IDLE = "idle"
 STATUS_PENDING = "pending"
@@ -54,6 +64,9 @@ STATUS_COMMAND = "command"
 STATUS_ASK = "ask"
 STATUS_NOBODY = "nobody"
 STATUS_NEED_CONTEXT = "need_context"
+
+SCOPE_UNIT = "unit"
+SCOPE_TEAM = "team"
 
 
 class EngineError(RuntimeError):
@@ -68,6 +81,8 @@ class Result:
     relation: str = "friendly"
     action: str = ""
     unit_id: str = ""
+    scope: str = ""  # "" legacy (group or looked-at unit), "unit" or "team"
+    more: bool = False  # another result of the same talk follows
 
 
 @dataclass(frozen=True)
@@ -79,11 +94,19 @@ class _Job:
 
 
 @dataclass(frozen=True)
-class _Awaiting:
-    """A talk to a named squadmate, waiting for the mod to send that unit's report."""
+class _Talk:
+    """A question put to one or more squadmates, answered in order.
+
+    `known` holds the situation report of each squadmate that already has one.
+    `speakers` are still to answer; the first one is the one being waited for
+    when the talk is awaiting context.
+    """
 
     transcript: str
-    entry: RosterEntry
+    speakers: tuple[RosterEntry, ...]
+    known: dict[str, _Job]
+    team: bool = False
+    said: tuple[tuple[str, str], ...] = ()  # (name, reply) of the speakers so far
 
 
 class Engine:
@@ -96,6 +119,7 @@ class Engine:
         clock: Callable[[], float] = time.monotonic,
         talk: TalkSettings | None = None,
         profiles: ProfileStore | None = None,
+        rng: random.Random | None = None,
     ) -> None:
         self._recorder = recorder
         self._transcriber = transcriber
@@ -104,12 +128,13 @@ class Engine:
         self._profiles = profiles or ProfileStore()
         self._clock = clock
         self._talk = talk or TalkSettings()
+        self._rng = rng or random.Random()
         self._lock = threading.Lock()
         self._recording = False
         self._unit_id = ""
         self._unit_name = ""
         self._jobs = 0
-        self._awaiting: _Awaiting | None = None
+        self._awaiting: _Talk | None = None
         self._results: deque[Result] = deque()
 
     # -- commands from SQF -------------------------------------------------
@@ -153,9 +178,7 @@ class Engine:
             samples = self._recorder.stop()
         except Exception as exc:  # noqa: BLE001 - the mic can fail mid-recording
             log.error("recording failed to stop: %s", exc)
-            with self._lock:
-                self._results.append(Result(STATUS_ERROR, "Recording failed. Try again.", job.name, job.relation, unit_id=job.unit_id))
-                self._jobs -= 1
+            self._emit(Result(STATUS_ERROR, "Recording failed. Try again.", job.name, job.relation, unit_id=job.unit_id), final=True)
             return
         worker = threading.Thread(target=self._process, args=(samples, job), daemon=True)
         worker.start()
@@ -163,19 +186,21 @@ class Engine:
     def provide_context(
         self, unit_id: str = "", name: str = "", relation: str = "friendly", context: str = ""
     ) -> None:
-        """The situation report of the squadmate the player named. Finishes the waiting talk."""
+        """The situation report of the squadmate the talk is waiting for. Resumes the talk."""
         with self._lock:
             waiting = self._awaiting
-            if waiting is None or waiting.entry.unit_id != unit_id:
+            if waiting is None or waiting.speakers[0].unit_id != unit_id:
                 raise EngineError("no talk is waiting for that unit's context")
             self._awaiting = None
+        head = waiting.speakers[0]
         job = _Job(
             unit_id=unit_id,
-            name=name or waiting.entry.name,
+            name=name or head.name,
             relation=normalize_relation(relation),
             context=strip_roster(context),
         )
-        threading.Thread(target=self._finish_named, args=(waiting, job), daemon=True).start()
+        talk = replace(waiting, known={**waiting.known, unit_id: job})
+        threading.Thread(target=self._guarded_talk, args=(talk, job), daemon=True).start()
 
     def poll(self) -> Result:
         with self._lock:
@@ -192,34 +217,26 @@ class Engine:
 
     # -- worker ------------------------------------------------------------
 
+    def _emit(self, result: Result, final: bool) -> None:
+        """Queue one result of a talk. The talk's count is released with its final result."""
+        with self._lock:
+            self._results.append(replace(result, more=not final))
+            if final:
+                self._jobs -= 1
+
     def _process(self, samples: Any, job: _Job) -> None:
-        result: Result
         try:
-            result = self._run_pipeline(samples, job)
+            self._pipeline(samples, job)
         except Exception:  # noqa: BLE001 - never let the worker die silently
             log.exception("unexpected failure in reply pipeline")
-            result = Result(STATUS_ERROR, GENERIC_ERROR, job.name, job.relation, unit_id=job.unit_id)
-        self._deliver(result)
+            self._emit(Result(STATUS_ERROR, GENERIC_ERROR, job.name, job.relation, unit_id=job.unit_id), final=True)
 
-    def _finish_named(self, waiting: _Awaiting, job: _Job) -> None:
+    def _guarded_talk(self, talk: _Talk, job: _Job) -> None:
         try:
-            result = self._answer(waiting.transcript, job, 0.0)
+            self._run_talk(talk)
         except Exception:  # noqa: BLE001
             log.exception("unexpected failure in reply pipeline")
-            result = Result(STATUS_ERROR, GENERIC_ERROR, job.name, job.relation, unit_id=job.unit_id)
-        self._deliver(result)
-
-    def _deliver(self, result: Result) -> None:
-        with self._lock:
-            if result.status == STATUS_NEED_CONTEXT:
-                # The talk stays open. If stop() dropped it meanwhile (and released its
-                # count), the mod must not be asked for a report nobody is waiting for.
-                waiting = self._awaiting
-                if waiting is not None and waiting.entry.unit_id == result.unit_id:
-                    self._results.append(result)
-                return
-            self._results.append(result)
-            self._jobs -= 1
+            self._emit(Result(STATUS_ERROR, GENERIC_ERROR, job.name, job.relation, unit_id=job.unit_id), final=True)
 
     def _profile_for(self, job: _Job, role: str) -> str:
         """The NPC's made-up life: made once per unit and reused for the session.
@@ -244,67 +261,144 @@ class Engine:
             self._profiles.put(job.unit_id, profile)
         return profile
 
-    def _run_pipeline(self, samples: Any, job: _Job) -> Result:
+    def _pipeline(self, samples: Any, job: _Job) -> None:
         t0 = self._clock()
         try:
             transcript = self._transcriber.transcribe(samples).strip()
         except Exception as exc:  # noqa: BLE001
             log.error("transcription failed: %s", exc)
-            return Result(STATUS_ERROR, "Transcription failed.", job.name, job.relation, unit_id=job.unit_id)
+            self._emit(Result(STATUS_ERROR, "Transcription failed.", job.name, job.relation, unit_id=job.unit_id), final=True)
+            return
         t_stt = self._clock() - t0
 
         if not transcript:
             log.info("Didn't hear any words. Hold the key while you speak.")
-            return Result(STATUS_EMPTY, EMPTY_REPLY, job.name, job.relation, unit_id=job.unit_id)
+            self._emit(Result(STATUS_EMPTY, EMPTY_REPLY, job.name, job.relation, unit_id=job.unit_id), final=True)
+            return
         log.info("You said: %s", transcript)
-        return self._route(transcript, job, t_stt)
+        self._route(transcript, job, t_stt)
 
-    def _route(self, transcript: str, job: _Job, t_stt: float) -> Result:
+    def _route(self, transcript: str, job: _Job, t_stt: float) -> None:
         """Work out who was addressed and whether it was an order, then answer."""
         roster = parse_roster(job.context)
         job = replace(job, context=strip_roster(job.context))
-        match = match_name(transcript, roster)
+        address = resolve_address(transcript, roster)
 
-        if match.kind == KIND_AMBIGUOUS:
-            asked = RosterEntry(job.unit_id, job.name) if job.unit_id else match.entries[0]
-            return Result(
-                STATUS_ASK, f"Which {match.phrase.title()}?", asked.name, job.relation, unit_id=asked.unit_id
+        if address.kind == KIND_AMBIGUOUS:
+            asked = RosterEntry(job.unit_id, job.name) if job.unit_id else address.entries[0]
+            self._emit(
+                Result(STATUS_ASK, f"Which {address.phrase.title()}?", asked.name, job.relation, unit_id=asked.unit_id),
+                final=True,
             )
+            return
 
-        if match.kind == KIND_ONE:
-            entry = match.entries[0]
-            command = resolve_command(match.remove_from(transcript))
+        if address.kind == KIND_UNIT:
+            entry = address.entries[0]
+            command = resolve_command(address.remove_from(transcript))
             if command:
                 log.info("Order for %s: %s", entry.name, command.action)
-                return Result(STATUS_COMMAND, command.ack, entry.name, "friendly", command.action, entry.unit_id)
-            if entry.unit_id != job.unit_id:
-                with self._lock:
-                    if self._awaiting is not None:
-                        self._jobs -= 1  # a talk we are replacing was still open
-                    self._awaiting = _Awaiting(transcript, entry)
-                return Result(STATUS_NEED_CONTEXT, "", entry.name, "friendly", unit_id=entry.unit_id)
-            return self._answer(transcript, job, t_stt)
+                self._emit(
+                    Result(STATUS_COMMAND, command.ack, entry.name, "friendly", command.action, entry.unit_id, SCOPE_UNIT),
+                    final=True,
+                )
+                return
+            self._talk_to(transcript, (entry,), job, t_stt)
+            return
+
+        if address.kind == KIND_TEAM:
+            command = resolve_command(address.remove_from(transcript))
+            if command:
+                self._team_order(command, roster, job)
+                return
+            squad = self._squad(roster, job)
+            if not squad:
+                self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True)
+                return
+            speakers = tuple(pick_speakers(squad, MODE_CHAT, self._rng))
+            self._talk_to(transcript, speakers, job, t_stt, team=True)
+            return
 
         if job.relation == "friendly":
             command = resolve_command(transcript)
             if command:
                 log.info("Order for %s: %s", job.name or "the squad", command.action)
-                return Result(STATUS_COMMAND, command.ack, job.name, job.relation, command.action, job.unit_id)
+                self._emit(
+                    Result(STATUS_COMMAND, command.ack, job.name, job.relation, command.action, job.unit_id),
+                    final=True,
+                )
+                return
         if not job.unit_id:
-            return Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation)
-        return self._answer(transcript, job, t_stt)
+            self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True)
+            return
+        self._talk_to(transcript, (RosterEntry(job.unit_id, job.name),), job, t_stt)
 
-    def _answer(self, transcript: str, job: _Job, t_stt: float) -> Result:
+    def _squad(self, roster: list[RosterEntry], job: _Job) -> list[RosterEntry]:
+        """Everyone who can speak for the team. An older mod sends no roster: the unit in talk range stands in."""
+        if roster:
+            return roster
+        if job.unit_id:
+            return [RosterEntry(job.unit_id, job.name)]
+        return []
+
+    def _team_order(self, command: Command, roster: list[RosterEntry], job: _Job) -> None:
+        """An order to the whole team. Every squadmate obeys; zero to two of them acknowledge."""
+        log.info("Order for the team: %s", command.action)
+        speakers = pick_speakers(self._squad(roster, job), MODE_ORDER, self._rng)
+        if not speakers:
+            self._emit(Result(STATUS_COMMAND, "", "", "friendly", command.action, "", SCOPE_TEAM), final=True)
+            return
+        for index, speaker in enumerate(speakers):
+            self._emit(
+                Result(
+                    STATUS_COMMAND, command.ack, speaker.name, "friendly", command.action, speaker.unit_id, SCOPE_TEAM
+                ),
+                final=index == len(speakers) - 1,
+            )
+
+    def _talk_to(
+        self, transcript: str, speakers: tuple[RosterEntry, ...], job: _Job, t_stt: float, team: bool = False
+    ) -> None:
+        known = {job.unit_id: job} if job.unit_id else {}
+        talk = _Talk(transcript=transcript, speakers=speakers, known=known, team=team)
+        self._run_talk(talk, t_stt)
+
+    def _run_talk(self, talk: _Talk, t_stt: float = 0.0) -> None:
+        """Answer each speaker in turn. Stops early (awaiting context) when a speaker has no report yet."""
+        said = list(talk.said)
+        while talk.speakers:
+            head = talk.speakers[0]
+            known = talk.known.get(head.unit_id)
+            if known is None:
+                self._ask_context(replace(talk, said=tuple(said)), head)
+                return
+            rest = talk.speakers[1:]
+            result = self._answer(talk.transcript, known, t_stt, team=talk.team, said=tuple(said))
+            self._emit(result, final=not rest)
+            said.append((known.name, result.text))
+            talk = replace(talk, speakers=rest)
+
+    def _ask_context(self, talk: _Talk, head: RosterEntry) -> None:
+        """Park the talk and ask the mod for the report of its next speaker."""
+        with self._lock:
+            if self._awaiting is not None:
+                self._jobs -= 1  # a talk we are replacing was still open
+            self._awaiting = talk
+            self._results.append(Result(STATUS_NEED_CONTEXT, "", head.name, "friendly", unit_id=head.unit_id))
+
+    def _answer(
+        self, transcript: str, job: _Job, t_stt: float, team: bool = False, said: tuple[tuple[str, str], ...] = ()
+    ) -> Result:
         t1 = self._clock()
         try:
             role = role_from_context(job.context)
             profile = self._profile_for(job, role)
             with self._lock:
                 past = self._history.turns(job.unit_id)
+            message = transcript + (f"\n{_chat_note(said)}" if said else "")
             reply = self._llm.generate(
-                transcript,
+                message,
                 relation=job.relation,
-                context=select_context(job.context, transcript),
+                context=select_context(job.context, transcript, TEAM_LABELS if team else frozenset()),
                 history=past,
                 profile=profile,
             )
@@ -317,3 +411,9 @@ class Engine:
             self._history.add(job.unit_id, transcript, reply)
         log.info("%s (%s): %s  (speech %.1fs, AI %.1fs)", job.name or "AI", job.relation, reply, t_stt, t_llm)
         return Result(STATUS_REPLY, reply, job.name, job.relation, unit_id=job.unit_id)
+
+
+def _chat_note(said: tuple[tuple[str, str], ...]) -> str:
+    """What the squadmates already said in this team talk, for the next one to build on."""
+    lines = " / ".join(f'{name}: "{reply}"' for name, reply in said)
+    return f"(TEAM CHAT SO FAR: {lines}. Add something new; do not repeat it.)"

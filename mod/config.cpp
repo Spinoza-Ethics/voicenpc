@@ -36,6 +36,7 @@ class CfgFunctions
             class syncConfig {};
             class command {};
             class mark {};
+            class markPos {};
             class drawMarks {};
         };
     };

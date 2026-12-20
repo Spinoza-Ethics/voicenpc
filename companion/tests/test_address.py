@@ -1,0 +1,79 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from address import KIND_NONE, KIND_TEAM, KIND_UNIT, resolve_address  # noqa: E402
+from roster import KIND_AMBIGUOUS, RosterEntry, parse_roster  # noqa: E402
+
+ROSTER = [
+    RosterEntry("n1", "John Miller", 1),
+    RosterEntry("n2", "Sam Carter", 2),
+    RosterEntry("n3", "Ana Lopez", 3),
+]
+
+
+def test_unit_number_as_digit_or_word_addresses_that_unit():
+    assert resolve_address("unit 2 hold position", ROSTER).entries == [ROSTER[1]]
+    assert resolve_address("number two hold position", ROSTER).entries == [ROSTER[1]]
+    assert resolve_address("soldier 3 crouch", ROSTER).entries == [ROSTER[2]]
+    assert resolve_address("man one crouch", ROSTER).entries == [ROSTER[0]]
+
+
+def test_unit_address_kind_and_phrase():
+    a = resolve_address("unit 2 hold position", ROSTER)
+    assert (a.kind, a.phrase) == (KIND_UNIT, "unit 2")
+    assert a.remove_from("unit 2 hold position") == "hold position"
+
+
+def test_a_number_without_a_keyword_or_a_known_unit_is_not_an_address():
+    assert resolve_address("move two meters", ROSTER).kind == KIND_NONE
+    assert resolve_address("man two hundred meters away", ROSTER).kind == KIND_NONE
+    assert resolve_address("unit 7 follow me", ROSTER).kind == KIND_NONE
+
+
+def test_unit_numbers_need_the_roster_to_carry_numbers():
+    old = [RosterEntry("n1", "John Miller")]
+    assert resolve_address("unit 1 crouch", old).kind == KIND_NONE
+
+
+def test_team_words_at_the_start_or_end_address_the_team():
+    for text in ("team follow me", "follow me team", "hey team, crouch", "everyone get down", "hold fire guys"):
+        assert resolve_address(text, ROSTER).kind == KIND_TEAM, text
+
+
+def test_all_of_you_is_a_team_address_and_removed_as_one_phrase():
+    a = resolve_address("all of you hold fire", ROSTER)
+    assert a.kind == KIND_TEAM
+    assert a.remove_from("all of you hold fire") == "hold fire"
+
+
+def test_team_word_inside_a_sentence_does_not_address_the_team():
+    assert resolve_address("my team's gear is ready", ROSTER).kind == KIND_NONE
+    assert resolve_address("tell everyone to crouch", ROSTER).kind == KIND_NONE
+
+
+def test_team_remove_from_strips_the_team_word():
+    assert resolve_address("Team, follow me", ROSTER).remove_from("Team, follow me") == "follow me"
+
+
+def test_name_beats_unit_number_beats_team():
+    assert resolve_address("Miller team follow me", ROSTER).kind == KIND_UNIT
+    assert resolve_address("Miller team follow me", ROSTER).entries == [ROSTER[0]]
+    assert resolve_address("unit 2 team hold", ROSTER).entries == [ROSTER[1]]
+
+
+def test_a_shared_name_is_ambiguous():
+    roster = [RosterEntry("n1", "John Miller", 1), RosterEntry("n2", "Pete Miller", 2)]
+    a = resolve_address("Miller report", roster)
+    assert a.kind == KIND_AMBIGUOUS
+    assert [e.unit_id for e in a.entries] == ["n1", "n2"]
+
+
+def test_roster_line_carries_the_unit_number_and_old_format_still_parses():
+    report = "ROSTER: n1=John Miller=1;n2=Sam Carter=2;n3=Ana Lopez"
+    assert parse_roster(report) == [
+        RosterEntry("n1", "John Miller", 1),
+        RosterEntry("n2", "Sam Carter", 2),
+        RosterEntry("n3", "Ana Lopez", None),
+    ]

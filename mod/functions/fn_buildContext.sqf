@@ -169,29 +169,45 @@ if (count _plParts == 0) then { _plParts = ["nothing"]; };
 
 ["PLAYER INVENTORY: weapons " + (_plWeapons joinString ", ") + ". Carrying " + ((_plParts select [0, 25]) joinString ", ") + "."] call _add;
 
-// --- The unit the player marked with the mark key (friendlies only) ----------
-if (_relation == "friendly" && {!isNil "VN_marked"} && {!isNull VN_marked} && {alive VN_marked}) then {
+// --- The thing the player marked with the mark key (friendlies only) ----------
+if (_relation == "friendly" && {!isNil "VN_marked"} && {!isNull VN_marked} && {VN_markedKind == "object" || {alive VN_marked}}) then {
     private _m = VN_marked;
     private _mp = getPosATL _m;
-    private _mk = _npc knowsAbout _m;
-    private _mKnown = if (_mk >= 2) then { "identified" } else { if (_mk >= 1) then { "spotted" } else { "not yet seen by you" } };
-    private _mWeapon = primaryWeapon _m;
-    private _mWeaponText = if (_mk < 1) then { "weapon unknown" } else {
-        if (_mWeapon == "") then { "no primary weapon" } else {
-            format ["primary weapon %1, %2 magazines, %3 rounds in the current magazine",
-                [_mWeapon] call _nameOf, count (magazines _m), _m ammo currentWeapon _m]
-        }
+    private _mGrid = mapGridPosition _mp;
+    private _mAlt = round ((_mp select 2) - (_pos select 2));
+    private _mDir = [_pos, _mp] call VN_fnc_dirText;
+    private _mCover = if (count (lineIntersectsSurfaces [eyePos _npc, (ATLToASL _mp) vectorAdd [0, 0, 1.5], _npc, _m, true, 1]) > 0) then { "behind cover" } else { "in the open" };
+    if (VN_markedKind == "man") then {
+        private _mk = _npc knowsAbout _m;
+        private _mKnown = if (_mk >= 2) then { "identified" } else { if (_mk >= 1) then { "spotted" } else { "not yet seen by you" } };
+        private _mWeapon = primaryWeapon _m;
+        private _mWeaponText = if (_mk < 1) then { "weapon unknown" } else {
+            if (_mWeapon == "") then { "no primary weapon" } else {
+                format ["primary weapon %1, %2 magazines, %3 rounds in the current magazine",
+                    [_mWeapon] call _nameOf, count (magazines _m), _m ammo currentWeapon _m]
+            }
+        };
+        private _mVeh = if (vehicle _m != _m) then {
+            "in " + getText (configFile >> "CfgVehicles" >> typeOf (vehicle _m) >> "displayName")
+        } else { "on foot" };
+        [format ["MARKED: the player marked %1 (%2), %3 by you, %4 from you, grid %5, altitude difference %6 m, %7, stance %8, %9, %10, health %11 percent.",
+            VN_markedLabel, str side _m, _mKnown,
+            _mDir,
+            _mGrid, _mAlt, _mWeaponText, stance _m, _mVeh, _mCover,
+            round ((1 - damage _m) * 100)]] call _add;
+    } else {
+        if (VN_markedKind == "vehicle") then {
+            private _mCrew = if (count crew _m == 0) then { "empty" } else { "crewed by " + str (count crew _m) };
+            [format ["MARKED: the player marked a %1 (%2), %3, speed %4 km/h, damage %5 percent, %6 from you, grid %7, altitude difference %8 m, %9.",
+                VN_markedLabel, str side _m, _mCrew, round (speed _m), round (damage _m * 100),
+                _mDir, _mGrid, _mAlt, _mCover]] call _add;
+        } else {
+            [format ["MARKED: the player marked a %1 (an object), %2 from you, grid %3, altitude difference %4 m, %5.",
+                VN_markedLabel, _mDir, _mGrid, _mAlt, _mCover]] call _add;
+        };
     };
-    private _mVeh = if (vehicle _m != _m) then {
-        "in " + getText (configFile >> "CfgVehicles" >> typeOf (vehicle _m) >> "displayName")
-    } else { "on foot" };
-    private _mCover = if (count (lineIntersectsSurfaces [eyePos _npc, eyePos _m, _npc, _m, true, 1]) > 0) then { "behind cover" } else { "in the open" };
-    [format ["MARKED: the player marked %1 (%2), %3 by you, %4 from you, grid %5, altitude difference %6 m, %7, stance %8, %9, %10, health %11 percent.",
-        getText (configFile >> "CfgVehicles" >> typeOf _m >> "displayName"), str side _m, _mKnown,
-        [_pos, _mp] call VN_fnc_dirText,
-        mapGridPosition _mp, round ((_mp select 2) - (_pos select 2)), _mWeaponText, stance _m, _mVeh, _mCover,
-        round ((1 - damage _m) * 100)]] call _add;
 };
+
 
 // --- Enemies this NPC knows about (nearest first) ---------------------------
 private _pairs = [];

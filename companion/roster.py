@@ -30,6 +30,7 @@ KIND_AMBIGUOUS = "ambiguous"
 class RosterEntry:
     unit_id: str
     name: str
+    number: int | None = None  # 1-based place in the squad, as the command bar numbers it
 
 
 @dataclass(frozen=True)
@@ -40,11 +41,16 @@ class NameMatch:
 
     def remove_from(self, text: str) -> str:
         """The text without the matched name (lower case, accents removed), so the rest can be read as an order."""
-        text = _fold(text)
-        if not self.phrase:
-            return text
-        pattern = r"(?<![^\W\d_'])" + r"\W+".join(re.escape(p) for p in self.phrase.split()) + r"(?![^\W\d_'])"
-        return " ".join(re.sub(pattern, " ", text).split())
+        return strip_phrase(text, self.phrase)
+
+
+def strip_phrase(text: str, phrase: str) -> str:
+    """Lower case, accents removed, with every whole-word occurrence of phrase taken out."""
+    text = fold(text)
+    if not phrase:
+        return text
+    pattern = r"(?<![^\W\d_'])" + r"\W+".join(re.escape(p) for p in phrase.split()) + r"(?![^\W\d_'])"
+    return " ".join(re.sub(pattern, " ", text).split()).strip(" ,.;:!?")
 
 
 def _is_roster_line(line: str) -> bool:
@@ -58,10 +64,16 @@ def parse_roster(report: str) -> list[RosterEntry]:
             continue
         body = line.partition(":")[2]
         for item in body.split(";"):
-            unit_id, sep, name = item.partition("=")
+            unit_id, sep, rest = item.partition("=")
+            # Current format "netId=name=number"; the older "netId=name" is still accepted.
+            name, sep2, number = rest.rpartition("=")
+            if sep2 and number.strip().isdigit():
+                entry_number: int | None = int(number)
+            else:
+                name, entry_number = rest, None
             unit_id, name = unit_id.strip(), name.strip()
             if sep and unit_id and name:
-                entries.append(RosterEntry(unit_id, name))
+                entries.append(RosterEntry(unit_id, name, entry_number))
     return entries
 
 
@@ -69,7 +81,7 @@ def strip_roster(report: str) -> str:
     return "\n".join(line for line in report.splitlines() if not _is_roster_line(line))
 
 
-def _fold(text: str) -> str:
+def fold(text: str) -> str:
     """Lower case without accents, so "Jose" and "Jos\u00e9" match (speech to text drops accents)."""
     decomposed = unicodedata.normalize("NFKD", text.lower())
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
@@ -85,7 +97,7 @@ def _find(words: list[str], phrase: tuple[str, ...]) -> int:
 
 def _phrases(entry: RosterEntry, level: int) -> tuple[str, ...]:
     """The phrase this squadmate answers to at a level: 0 full name, 1 last name, 2 first name."""
-    parts = _WORD.findall(_fold(entry.name))
+    parts = _WORD.findall(fold(entry.name))
     if not parts:
         return ()
     if level == 0:
@@ -97,7 +109,7 @@ def _phrases(entry: RosterEntry, level: int) -> tuple[str, ...]:
 
 
 def match_name(transcript: str, roster: list[RosterEntry]) -> NameMatch:
-    words = _WORD.findall(_fold(transcript))
+    words = _WORD.findall(fold(transcript))
     for level in range(3):
         found: dict[str, tuple[int, list[RosterEntry]]] = {}
         for entry in roster:

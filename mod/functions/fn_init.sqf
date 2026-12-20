@@ -12,6 +12,7 @@ VN_keyDown = false;
 VN_markKeyDown = false;
 VN_target = objNull;
 VN_marked = objNull;
+VN_markedKind = "";
 VN_markedLabel = "";
 VN_aimPos = [0, 0, 0];
 
