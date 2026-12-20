@@ -130,10 +130,18 @@ def test_shoot_that_reveals_the_mark_fires_red_and_reissues_until_stopped():
     handler = _read("fn_command.sqf")
     fire = handler[handler.index('case "fire_marked"'):handler.index('case "patrol_marked"')]
     assert "reveal [_markObj, 4]" in fire and '["RED"] call _combat' in fire
-    assert "doTarget _tgt; _x doFire _tgt" in fire or "doTarget _tgt; _x doFire _tgt;" in fire
+    assert "{ _x doTarget _tgt; _x doFire _tgt; } forEach _inSight;" in fire
     assert "sleep 1" in fire and "VN_fireStamp == _stamp" in fire, "the loop stops when a new order replaces it"
     assert "VN_fireStamp = -1;" in handler, "any new order cancels a running shoot loop"
     assert "checkVisibility" in fire, "the loop stops when the target is out of sight"
+    assert '"That one is down."' in fire, "a dead marked target is refused, not acknowledged"
+
+
+def test_a_new_order_cancels_the_head_watch_and_clear_the_marks_clears_the_t_mark():
+    handler = _read("fn_command.sqf")
+    assert "{ _x doWatch objNull; } forEach _addressed;" in handler
+    mark_clear = handler[handler.index('case "mark_clear"'):handler.index('case "formation_column"')]
+    assert "call VN_fnc_clearMark;" in mark_clear and "VN_fnc_markAi" in mark_clear
 
 
 def test_marked_names_never_come_from_a_model_file():

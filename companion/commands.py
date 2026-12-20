@@ -19,6 +19,8 @@ MAX_WORDS_FOR_ONE_WORD_PHRASE = 2
 # Words said around an order to the team ("tell everyone to crouch", "the squad, stop").
 # They are dropped before matching, so "tell to crouch" reads as "crouch".
 TEAM_LEAD_INS = frozenset({"tell", "to", "the", "please"})
+# Colours a squad order can name ("everyone red" = assign red to the squad).
+TEAM_COLOURS = frozenset({"white", "red", "green", "blue", "yellow"})
 # Polite or wordy lead-ins ("can you get down", "please hold fire"). Longest first.
 # They are removed before matching, so they do not count towards MAX_WORDS.
 LEAD_INS: tuple[tuple[str, ...], ...] = (
@@ -180,7 +182,10 @@ def resolve_team_order(text: str) -> Command | None:
     """resolve() for an order to the whole team, after its address words are removed.
 
     The lead-in words are dropped first, so "tell everyone to crouch" (address removed:
-    "tell to crouch") is the same order as "crouch".
+    "tell to crouch") is the same order as "crouch". A bare colour is a team colour
+    order: "everyone red" is "assign red" for the whole squad.
     """
     words = [word for word in _WORD.findall(text.lower()) if word not in TEAM_LEAD_INS]
+    if len(words) == 1 and words[0] in TEAM_COLOURS:
+        return resolve(f"assign {words[0]}")
     return resolve(" ".join(words))

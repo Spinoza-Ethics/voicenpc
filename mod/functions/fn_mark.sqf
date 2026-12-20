@@ -11,9 +11,9 @@
          a man, vehicle, building or terrain object.
       3. Else a ground mark at the hit point.
 
-    Never marked: the player, other players, the player's own vehicle. A dead vehicle
-    or man is still marked (its mark is kept until replaced or cleared).
-    There is no fallback to enemies further away: the crosshair decides.
+    Never marked: the player, other players, the player's own vehicle, and a dead
+    vehicle (a dead man can be marked). A man or vehicle that dies after it is marked
+    keeps its mark. There is no fallback to enemies further away: the crosshair decides.
 
     Stored: VN_marked (objNull for ground), VN_markPos, VN_markedKind ("man",
     "vehicle", "object" or "ground"), VN_markedLabel (classification, VN_fnc_markName),

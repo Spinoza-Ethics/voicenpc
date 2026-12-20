@@ -1,12 +1,13 @@
 /*
     VN_fnc_clearMark
     No params. Resets the T-key mark state. Called by VN_fnc_mark before it stores a
-    new mark, so a new press always starts from a clean state. A mark is never erased
-    by a timer: it stays until the next T press replaces it.
+    new mark, and by "clear the marks" (VN_fnc_command, case mark_clear). A mark is
+    never erased by a timer.
 
     Does not touch VN_markRefs (the snapshot of the last situation report): a reply
     that arrives after the reset can still mark the object it named.
-    Voice-made map markers (VN_fnc_markAi) are separate and are not removed.
+    Voice-made map markers (VN_fnc_markAi) are separate; "clear the marks" removes
+    those too, through VN_fnc_markAi.
 */
 
 VN_marked = objNull;

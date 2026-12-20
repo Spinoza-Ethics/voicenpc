@@ -88,6 +88,9 @@ private _setWaypoint = {
     _wp setWaypointType _type;
 };
 
+// A new order cancels the head-watch of the units it applies to (doWatch objNull); look and watch set it again.
+{ _x doWatch objNull; } forEach _addressed;
+
 switch (_action) do {
     case "hold_fire": { ["GREEN"] call _combat; };
     case "open_fire": { ["RED"] call _combat; };
@@ -137,30 +140,36 @@ switch (_action) do {
             if (isNull _markObj) then {
                 { _x doSuppressiveFire _pointPos; } forEach _addressed;
             } else {
-                // Shooting is a fire order: the shooters are told to fire at will, and the mark is revealed to them first.
-                { _x reveal [_markObj, 4]; } forEach _addressed;
-                private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
-                if (count _seen == 0) then {
-                    _problem = "I can't see it.";
+                // A dead man or vehicle cannot be shot at: say so instead of acknowledging a shot that never happens.
+                private _dead = (_markObj isKindOf "CAManBase" || {_markObj isKindOf "AllVehicles"}) && {!alive _markObj};
+                if (_dead) then {
+                    _problem = "That one is down.";
                 } else {
-                    ["RED"] call _combat;
-                    private _stamp = diag_tickTime;
-                    VN_fireStamp = _stamp;
-                    // Re-issued every second until the target is dead, out of sight, or a new order replaces this loop.
-                    [_seen, _markObj, _stamp] spawn {
-                        params ["_shooters", "_tgt", "_stamp"];
-                        private _end = time + 60;
-                        private _alive = {
-                            params ["_t"];
-                            !isNull _t && {!(_t isKindOf "AllVehicles" || {_t isKindOf "CAManBase"}) || {alive _t}}
-                        };
-                        while {VN_fireStamp == _stamp && {[_tgt] call _alive} && {time < _end}} do {
-                            private _inSight = _shooters select {
-                                alive _x && {([_x, "VIEW"] checkVisibility [eyePos _x, eyePos _tgt]) >= 0.5}
+                    // Shooting is a fire order: the shooters are told to fire at will, and the mark is revealed to them first.
+                    { _x reveal [_markObj, 4]; } forEach _addressed;
+                    private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
+                    if (count _seen == 0) then {
+                        _problem = "I can't see it.";
+                    } else {
+                        ["RED"] call _combat;
+                        private _stamp = diag_tickTime;
+                        VN_fireStamp = _stamp;
+                        // Re-issued every second until the target is dead, out of sight, or a new order replaces this loop.
+                        [_seen, _markObj, _stamp] spawn {
+                            params ["_shooters", "_tgt", "_stamp"];
+                            private _end = time + 60;
+                            private _alive = {
+                                params ["_t"];
+                                !isNull _t && {!(_t isKindOf "AllVehicles" || {_t isKindOf "CAManBase"}) || {alive _t}}
                             };
-                            if (count _inSight == 0) exitWith {};
-                            { _x doTarget _tgt; _x doFire _tgt; } forEach _inSight;
-                            sleep 1;
+                            while {VN_fireStamp == _stamp && {[_tgt] call _alive} && {time < _end}} do {
+                                private _inSight = _shooters select {
+                                    alive _x && {([_x, "VIEW"] checkVisibility [eyePos _x, eyePos _tgt]) >= 0.5}
+                                };
+                                if (count _inSight == 0) exitWith {};
+                                { _x doTarget _tgt; _x doFire _tgt; } forEach _inSight;
+                                sleep 1;
+                            };
                         };
                     };
                 };
@@ -180,7 +189,11 @@ switch (_action) do {
     case "behaviour_aware": { _grp setBehaviour "AWARE"; };
     case "behaviour_stealth": { _grp setBehaviour "STEALTH"; };
     case "behaviour_combat": { _grp setBehaviour "COMBAT"; };
-    case "mark_clear": { _problem = [_npc, _action] call VN_fnc_markAi; };
+    case "mark_clear": {
+        // Clears the voice-made map markers and the T-key mark.
+        call VN_fnc_clearMark;
+        _problem = [_npc, _action] call VN_fnc_markAi;
+    };
     case "formation_column": { _grp setFormation "COLUMN"; };
     case "formation_line": { _grp setFormation "LINE"; };
     case "formation_wedge": { _grp setFormation "WEDGE"; };

@@ -1,7 +1,9 @@
 /*
     VN_fnc_markName
-    Params: [target, kind]. Returns the classification shown on the T-key mark and
-    in the situation report. No names, model file names or displayNames.
+    Params: [target, kind].     Returns the classification shown on the T-key mark and in the situation report.
+    Men get a side classification; vehicles get their config display name, else a kind
+    word; buildings and other things get a kind word. No model file names.
+
       man      "Enemy", "Civilian" or "Friendly", by side against the player
     vehicle  the config displayName when there is one (e.g. "Offroad"), else the
              general kind from isKindOf: Truck, Car, Tank, Helicopter, Plane,

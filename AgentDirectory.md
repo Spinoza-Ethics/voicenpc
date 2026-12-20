@@ -72,7 +72,7 @@ Any change to 1 to 3 needs: the companion test, the mod parser, the `tools/test_
 - Tone and rules: `prompts.py`. Tests in `test_prompts.py` assert some exact phrases ("240 characters", "never recite"); update them with the wording.
 
 **E. Change addressing or team behaviour**
-- Address word rules: `address.py`. Precedence name > unit > team is fixed by `test_address.py`.
+- Address word rules: `address.py`. Precedence lead list > name > unit keyword > bare number > team is fixed by `test_address.py`.
 - Odds: only `team.py`. Tests use a seeded RNG; statistical tests tolerate ±0.02.
 - Routing: `engine.py._route`. Tests: `test_engine_team.py` (uses a `drive()` helper that answers `need_context`).
 
@@ -111,6 +111,7 @@ Any change to 1 to 3 needs: the companion test, the mod parser, the `tools/test_
 9. In-game unverified SQF from the feature plan: behaviour and ROE names (`setBehaviour`, `setUnitCombatMode`), `action ["Reload", unit]`, `moveOut` for dismount, the `CYCLE`/`SAD`/`GUARD` waypoints (which replace the group's waypoints, the player's group included), and `setMarkerTypeLocal` with `"hd_dot"`. Checklist rows exist in `README.md`.
 10. T-mark feature, unverified in game: the crosshair point comes from `screenToWorld [0.5, 0.5]`, the same call as the existing aim point (`VN_aimPos`), not `terrainIntersectASL` as the plan said. If a ground mark appears in the air, switch `fn_mark.sqf` to `terrainIntersectASL`. Also unverified: `nearestObjects` and `nearestTerrainObjects` return types for the snap, the crosshair-ray snap ordering (`_offRay` in `fn_mark.sqf`), `isKindOf` on terrain base classes ("Tree", "Bush", "Rock", "Wall", "House"), `drawIcon3D` at the original size 1 and 0.035 label text, `doSuppressiveFire` with a position, and `knowsAbout` > 0 for squadmates. Mark labels: `isKindOf` order for Truck, Car, Tank, Helicopter, Plane, Ship (boats) in `fn_markName.sqf`, that a vehicle's config displayName reads sensibly, and that an empty vehicle's `side` gives a sensible classification.
 12. Plan features unverified in game (see README checklist): `assignTeam` locality in multiplayer and the `unassignTeam` syntax; `doWatch` holding through combat; `doTarget`/`doFire` loop on a non-visible target; the "clear the marks" root cause (`diag_log` lines `VN mark_clear` and `VN command` in `fn_markAi.sqf` and `fn_command.sqf` are temporary instrumentation to read in the RPT file).
+13. Known gaps left by the plan implementation: the snap candidates are still gathered within `VN_snapRadius` of the ground hit point, and only re-ordered by distance from the crosshair ray (an object on the ray far from the hit point is not a candidate). `fn_pttStop.sqf` sends `MARKED_UNIT` only for a living marked man, so a dead marked squadmate is not named to the companion. The bare number rule addresses unit N for any following word (the plan's wording), so "three guys are coming" is talk to unit 3. Team colour phrases use "colour" instead of "team" (the plan's own rule: "team" is an address word).
 11. Whisper initial prompt: not used on the hot path any more (it was removed to restore speed; `WhisperTranscriber.transcribe` still accepts an optional prompt). Name correction (`transcript_fix.correct`) runs after transcription. Model default is `base.en` again (`config.DEFAULT_WHISPER_MODEL`).
 
 ## 8. Validation before handing back

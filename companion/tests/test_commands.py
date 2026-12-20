@@ -290,3 +290,11 @@ def test_a_colour_as_an_address_is_not_a_colour_order():
 def test_team_colour_orders_are_per_unit_not_group_level():
     assert not is_group_level("team_red")
     assert not is_group_level("team_clear")
+
+
+def test_a_bare_colour_said_to_the_whole_team_is_a_colour_order():
+    from commands import resolve_team_order
+
+    assert resolve_team_order("red").action == "team_red"
+    assert resolve_team_order("to red").action == "team_red"
+    assert resolve_team_order("crouch").action == "crouch"
