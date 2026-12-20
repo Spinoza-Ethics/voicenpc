@@ -23,7 +23,7 @@ while {true} do {
             VN_markKeys = [_markDik];
             systemChat format ["voicenpc: mark key is now %1.", _markName];
         };
-        VN_markName = _markName;
+        if (_markName isEqualType "") then { VN_markName = _markName; };
     };
     sleep 10;
 };

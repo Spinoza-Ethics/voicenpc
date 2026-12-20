@@ -211,9 +211,15 @@ class Engine:
 
     def _deliver(self, result: Result) -> None:
         with self._lock:
+            if result.status == STATUS_NEED_CONTEXT:
+                # The talk stays open. If stop() dropped it meanwhile (and released its
+                # count), the mod must not be asked for a report nobody is waiting for.
+                waiting = self._awaiting
+                if waiting is not None and waiting.entry.unit_id == result.unit_id:
+                    self._results.append(result)
+                return
             self._results.append(result)
-            if result.status != STATUS_NEED_CONTEXT:  # that talk is still open
-                self._jobs -= 1
+            self._jobs -= 1
 
     def _profile_for(self, job: _Job, role: str) -> str:
         """The NPC's made-up life: made once per unit and reused for the session.
@@ -273,6 +279,8 @@ class Engine:
                 return Result(STATUS_COMMAND, command.ack, entry.name, "friendly", command.action, entry.unit_id)
             if entry.unit_id != job.unit_id:
                 with self._lock:
+                    if self._awaiting is not None:
+                        self._jobs -= 1  # a talk we are replacing was still open
                     self._awaiting = _Awaiting(transcript, entry)
                 return Result(STATUS_NEED_CONTEXT, "", entry.name, "friendly", unit_id=entry.unit_id)
             return self._answer(transcript, job, t_stt)

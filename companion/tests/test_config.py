@@ -148,3 +148,13 @@ def test_mark_key_comes_from_the_file():
 def test_bad_mark_key_is_rejected(key):
     with pytest.raises(ConfigError, match="mark_key"):
         parse_config(dict(GOOD, mark_key=key))
+
+
+def test_mark_key_may_not_be_the_talk_key():
+    with pytest.raises(ConfigError, match="mark_key"):
+        parse_config(dict(GOOD, ptt_key=33, mark_key=33))
+
+
+def test_default_mark_key_moves_aside_when_the_talk_key_is_already_t():
+    settings = parse_config(dict(GOOD, ptt_key=20, ptt_key_name="T")).talk_settings()
+    assert (settings.key, settings.mark_key, settings.mark_key_name) == (20, 21, "Y")

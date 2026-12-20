@@ -169,8 +169,8 @@ if (count _plParts == 0) then { _plParts = ["nothing"]; };
 
 ["PLAYER INVENTORY: weapons " + (_plWeapons joinString ", ") + ". Carrying " + ((_plParts select [0, 25]) joinString ", ") + "."] call _add;
 
-// --- The unit the player marked with the mark key ---------------------------
-if (!isNil "VN_marked" && {!isNull VN_marked} && {alive VN_marked}) then {
+// --- The unit the player marked with the mark key (friendlies only) ----------
+if (_relation == "friendly" && {!isNil "VN_marked"} && {!isNull VN_marked} && {alive VN_marked}) then {
     private _m = VN_marked;
     private _mp = getPosATL _m;
     private _mk = _npc knowsAbout _m;

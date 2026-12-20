@@ -137,4 +137,4 @@ The companion port is `port` in `config.json` (default 8765). The DLL uses the `
 - Every `mod\functions\fn_<name>.sqf` must be listed in `mod\config.cpp` under `CfgFunctions`. If one is missing, the game fails silently: the key does nothing and no error is logged. `python -m pytest tools` checks this.
 - The DLL is not signed, so BattlEye blocks it. Players must turn BattlEye off.
 - Arma logs are in `%LOCALAPPDATA%\Arma 3\*.rpt`. Search for `voicenpc`.
-- The mod, DLL and companion must be released together: the bridge protocol changed in 0.2.
+- The mod, DLL and companion must be released together: the bridge protocol changed in 0.2, and again with squad orders and name addressing (new `/context` route, 6-item `/poll` array, 5-item `/config` array).

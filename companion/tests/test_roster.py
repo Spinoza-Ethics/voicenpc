@@ -62,3 +62,11 @@ def test_full_name_resolves_what_the_last_name_leaves_ambiguous():
 def test_the_matched_phrase_is_returned_so_it_can_be_removed_from_the_order():
     m = match_name("Miller hold fire", ROSTER)
     assert m.remove_from("Miller hold fire") == "hold fire"
+
+
+def test_accents_do_not_stop_a_name_matching():
+    roster = [RosterEntry("n1", "Jos\u00e9 Garc\u00eda")]
+    assert match_name("Jose what do you see", roster).entries == roster
+    assert match_name("Garcia report", roster).entries == roster
+    roster = [RosterEntry("n1", "Jose Garcia")]
+    assert match_name("Garc\u00eda report", roster).entries == roster

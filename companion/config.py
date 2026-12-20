@@ -18,6 +18,8 @@ DEFAULT_TALK_KEY_NAME = "Right Shift"
 DEFAULT_TALK_RANGE_M = 20
 DEFAULT_MARK_KEY = 20  # DirectInput code for T
 DEFAULT_MARK_KEY_NAME = "T"
+FALLBACK_MARK_KEY = 21  # DirectInput code for Y, used when the talk key is already T
+FALLBACK_MARK_KEY_NAME = "Y"
 VALID_PTT_MODES = ("hold",)
 PLACEHOLDER_KEY = "PASTE-YOUR-GEMINI-KEY-HERE"
 
@@ -137,6 +139,11 @@ def parse_config(data: Any) -> Config:
     mark_key_name = data.get("mark_key_name", DEFAULT_MARK_KEY_NAME)
     if not isinstance(mark_key_name, str) or not mark_key_name.strip():
         raise ConfigError("mark_key_name must be a non-empty string")
+    if mark_key == ptt_key:
+        if "mark_key" in data:
+            raise ConfigError("mark_key must differ from ptt_key (the mark key and the talk key are the same)")
+        # Upgrading with the talk key set to T: move the default mark key out of the way.
+        mark_key, mark_key_name = FALLBACK_MARK_KEY, FALLBACK_MARK_KEY_NAME
 
     whisper_model = data.get("whisper_model", "base.en")
     if not isinstance(whisper_model, str) or not whisper_model.strip():

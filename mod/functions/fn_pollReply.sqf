@@ -34,19 +34,23 @@ while {!_done && time < _deadline} do {
     } else {
         private _parsed = parseSimpleArray _raw;
         _parsed params [
-            ["_status", ""], ["_text", ""], ["_rel", _relation],
+            ["_status", ""], ["_text", ""], ["_unused", ""],
             ["_unitName", ""], ["_action", ""], ["_unitId", ""]
         ];
 
-        // Who speaks: the unit the companion names, else the unit we talked to,
-        // else the first living squadmate (an order given with nobody in range).
-        private _speaker = if (_unitId != "") then { objectFromNetId _unitId } else { objNull };
-        if (isNull _speaker) then { _speaker = _npc; };
+        // The unit addressed: the one the companion names, else the one we talked to.
+        // objNull when the player addressed nobody in particular.
+        private _addressee = if (_unitId != "") then { objectFromNetId _unitId } else { objNull };
+        if (isNull _addressee) then { _addressee = _npc; };
+
+        // Who speaks: the addressee, else the first living squadmate (an order given
+        // with nobody in range).
+        private _speaker = _addressee;
         if (isNull _speaker) then {
             private _mates = (units group player) select { alive _x && {!isPlayer _x} };
             if (count _mates > 0) then { _speaker = _mates select 0; };
         };
-        private _who = if (_unitName != "") then { _unitName } else { if (isNull _speaker) then { "voicenpc" } else { name _speaker } };
+        private _who = if (_unitName != "") then { _unitName } else { if (isNull _speaker) then { "voicenpc" } else { [_speaker] call VN_fnc_unitName } };
 
         switch (_status) do {
             case "pending": {};
@@ -69,12 +73,8 @@ while {!_done && time < _deadline} do {
                 };
             };
             case "command": {
-                private _problem = "";
-                if (isNull _speaker) then {
-                    _problem = "No squad to order.";
-                } else {
-                    _problem = [_speaker, _action] call VN_fnc_command;
-                };
+                // Stance orders go to the addressee alone; with no addressee, to the whole squad.
+                private _problem = [_addressee, _action] call VN_fnc_command;
                 systemChat format ["%1: %2", _who, if (_problem != "") then { _problem } else { _text }];
                 _done = true;
             };

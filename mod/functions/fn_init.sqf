@@ -12,6 +12,8 @@ VN_keyDown = false;
 VN_markKeyDown = false;
 VN_target = objNull;
 VN_marked = objNull;
+VN_markedLabel = "";
+VN_aimPos = [0, 0, 0];
 
 // Defaults until the companion answers. VN_fnc_syncConfig overwrites them.
 VN_talkRange = 20;

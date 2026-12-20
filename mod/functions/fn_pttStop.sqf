@@ -12,6 +12,9 @@
 if (!VN_recording) exitWith {};
 VN_recording = false;
 
+// Remember where the player is aiming now; "move here" goes there.
+VN_aimPos = screenToWorld [0.5, 0.5];
+
 [VN_target] spawn {
     params ["_npc"];
 

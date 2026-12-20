@@ -13,12 +13,13 @@ then first name. If two squadmates answer to the same word the match is
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 ROSTER_LABEL = "ROSTER"
 MIN_PART_LENGTH = 3  # shorter first or last names ("Al", "Li") match too much ordinary speech
 
-_WORD = re.compile(r"[a-z']+")
+_WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*")
 
 KIND_NONE = "none"
 KIND_ONE = "one"
@@ -38,11 +39,12 @@ class NameMatch:
     phrase: str = ""
 
     def remove_from(self, text: str) -> str:
-        """The text without the matched name, so the rest can be read as an order."""
+        """The text without the matched name (lower case, accents removed), so the rest can be read as an order."""
+        text = _fold(text)
         if not self.phrase:
             return text
-        pattern = r"(?<![A-Za-z'])" + r"\W+".join(re.escape(p) for p in self.phrase.split()) + r"(?![A-Za-z'])"
-        return " ".join(re.sub(pattern, " ", text, flags=re.IGNORECASE).split())
+        pattern = r"(?<![^\W\d_'])" + r"\W+".join(re.escape(p) for p in self.phrase.split()) + r"(?![^\W\d_'])"
+        return " ".join(re.sub(pattern, " ", text).split())
 
 
 def _is_roster_line(line: str) -> bool:
@@ -67,6 +69,12 @@ def strip_roster(report: str) -> str:
     return "\n".join(line for line in report.splitlines() if not _is_roster_line(line))
 
 
+def _fold(text: str) -> str:
+    """Lower case without accents, so "Jose" and "Jos\u00e9" match (speech to text drops accents)."""
+    decomposed = unicodedata.normalize("NFKD", text.lower())
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
 def _find(words: list[str], phrase: tuple[str, ...]) -> int:
     size = len(phrase)
     for i in range(len(words) - size + 1):
@@ -77,7 +85,7 @@ def _find(words: list[str], phrase: tuple[str, ...]) -> int:
 
 def _phrases(entry: RosterEntry, level: int) -> tuple[str, ...]:
     """The phrase this squadmate answers to at a level: 0 full name, 1 last name, 2 first name."""
-    parts = _WORD.findall(entry.name.lower())
+    parts = _WORD.findall(_fold(entry.name))
     if not parts:
         return ()
     if level == 0:
@@ -89,7 +97,7 @@ def _phrases(entry: RosterEntry, level: int) -> tuple[str, ...]:
 
 
 def match_name(transcript: str, roster: list[RosterEntry]) -> NameMatch:
-    words = _WORD.findall(transcript.lower())
+    words = _WORD.findall(_fold(transcript))
     for level in range(3):
         found: dict[str, tuple[int, list[RosterEntry]]] = {}
         for entry in roster:

@@ -47,6 +47,7 @@ if (!isNil "VN_marked" && {_target == VN_marked}) exitWith {
 };
 
 VN_marked = _target;
+VN_markedLabel = getText (configFile >> "CfgVehicles" >> typeOf _target >> "displayName");
 
 private _listeners = (units group player) select { alive _x && {!isPlayer _x} };
 {
@@ -57,6 +58,4 @@ private _listeners = (units group player) select { alive _x && {!isPlayer _x} };
 } forEach (player nearEntities ["CAManBase", 300]);
 { _x reveal [_target, 4]; } forEach _listeners;
 
-systemChat format ["voicenpc: marked %1 (%2), grid %3.",
-    getText (configFile >> "CfgVehicles" >> typeOf _target >> "displayName"),
-    str side _target, mapGridPosition _target];
+systemChat format ["voicenpc: marked %1 (%2), grid %3.", VN_markedLabel, str side _target, mapGridPosition _target];

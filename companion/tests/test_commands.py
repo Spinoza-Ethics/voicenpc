@@ -73,3 +73,21 @@ def test_every_action_is_unique_and_has_phrases_and_an_ack():
     assert len(actions) == len(set(actions))
     for command in COMMANDS:
         assert command.phrases and command.ack
+
+
+def test_questions_with_contractions_are_never_commands():
+    for said in ["where's the line", "what's the fire", "what's the best line of attack", "who's on the wedge"]:
+        assert resolve(said) is None, said
+
+
+def test_a_single_common_word_is_only_an_order_when_it_is_nearly_alone():
+    assert resolve("fire") is not None
+    assert resolve("fire now") is not None
+    assert resolve("stop the truck") is None
+    assert resolve("can you see the wedge") is None
+    assert resolve("is that a line of trees") is None
+
+
+def test_multi_word_phrases_still_work_inside_a_short_sentence():
+    assert resolve("everyone hold fire now") is not None
+    assert resolve("all of you follow me please").action == "follow_me"

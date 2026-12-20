@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass
 
 MAX_WORDS = 6
+MAX_WORDS_FOR_ONE_WORD_PHRASE = 2
 
 _WORD = re.compile(r"[a-z']+")
 _QUESTION_WORDS = frozenset({"who", "what", "where", "when", "why", "how", "which", "is", "are", "did", "does"})
@@ -60,11 +61,18 @@ def _contains(words: list[str], phrase: tuple[str, ...]) -> bool:
 
 
 def resolve(transcript: str) -> Command | None:
-    """The command the player spoke, or None if it is ordinary speech."""
+    """The command the player spoke, or None if it is ordinary speech.
+
+    A one-word phrase ("fire", "line", "stop") is an order only when it is nearly
+    the whole utterance, so "stop the truck" or "is that a line of trees" are
+    left to the AI.
+    """
     words = _WORD.findall(transcript.lower())
-    if not words or len(words) > MAX_WORDS or words[0] in _QUESTION_WORDS:
+    if not words or len(words) > MAX_WORDS or words[0].removesuffix("'s") in _QUESTION_WORDS:
         return None
     for phrase, command in _TABLE:
+        if len(phrase) == 1 and len(words) > MAX_WORDS_FOR_ONE_WORD_PHRASE:
+            continue
         if _contains(words, phrase):
             return command
     return None
