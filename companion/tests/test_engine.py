@@ -456,14 +456,8 @@ def test_a_misheard_squadmate_name_is_corrected_before_routing():
     assert (res.status, res.action, res.unit, res.unit_id) == ("command", "hold_fire", "Miller", "n1")
 
 
-def test_whisper_is_given_the_squad_names_as_its_prompt():
-    transcriber = FakeTranscriber(text="hold fire")
-    eng = make_engine(transcriber=transcriber)
-    talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT + "\nROSTER: n1=Miller;n2=Sam Carter")
-    assert "Miller" in transcriber.prompts[0] and "Carter" in transcriber.prompts[0]
-
-
 def test_without_a_roster_whisper_gets_no_prompt_and_nothing_is_corrected():
+
     transcriber = FakeTranscriber(text="Millar hold fire")
     eng = make_engine(transcriber=transcriber)
     res = talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT)

@@ -45,7 +45,7 @@ from prompts import normalize_relation
 from roster import KIND_AMBIGUOUS, RosterEntry, parse_roster, strip_roster
 from stt import Transcriber
 from team import MODE_CHAT, MODE_ORDER, pick_speakers
-from transcript_fix import correct, whisper_prompt
+from transcript_fix import correct
 
 log = logging.getLogger("companion.engine")
 
@@ -266,7 +266,7 @@ class Engine:
         t0 = self._clock()
         names = [entry.name for entry in parse_roster(job.context)]
         try:
-            transcript = self._transcriber.transcribe(samples, whisper_prompt(names)).strip()
+            transcript = self._transcriber.transcribe(samples).strip()
         except Exception as exc:  # noqa: BLE001
             log.error("transcription failed: %s", exc)
             self._emit(Result(STATUS_ERROR, "Transcription failed.", job.name, job.relation, unit_id=job.unit_id), final=True)

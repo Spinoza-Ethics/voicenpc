@@ -27,7 +27,7 @@ INSTALL (ONCE)
        c. Copy the key, right-click in the companion window to paste
           it, then press Enter.
    - It checks the key and saves it. You only do this once.
-   - The first start also downloads a speech model (about 470 MB).
+   - The first start also downloads a speech model (about 150 MB).
 
 ====================================================================
 PLAY (every time)

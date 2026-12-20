@@ -8,5 +8,5 @@
   "talk_range_m": 20,
   "mark_key": 20,
   "mark_key_name": "T",
-  "whisper_model": "small.en"
+  "whisper_model": "base.en"
 }

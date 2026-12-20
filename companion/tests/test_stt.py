@@ -60,5 +60,6 @@ def test_no_prompt_means_no_prompt_argument():
     assert seen == {}
 
 
-def test_default_model_is_small_english():
-    assert WhisperTranscriber().__dict__["_model_name"] == "small.en"
+def test_default_model_is_base_english():
+    assert WhisperTranscriber().__dict__["_model_name"] == "base.en"
+

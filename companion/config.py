@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_PORT = 8765
-DEFAULT_WHISPER_MODEL = "small.en"  # better than base.en on squad names; medium.en is too slow on CPU
+DEFAULT_WHISPER_MODEL = "base.en"  # fast on CPU; small.en was slower to answer every order
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_TALK_KEY = 54  # DirectInput code for Right Shift
 DEFAULT_TALK_KEY_NAME = "Right Shift"
