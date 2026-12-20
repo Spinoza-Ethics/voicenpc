@@ -1,4 +1,4 @@
-from roster import RosterEntry, match_name, parse_roster, strip_roster
+from roster import RosterEntry, match_name, parse_marked_unit, parse_roster, strip_roster
 
 REPORT = "\n".join(
     [
@@ -25,6 +25,18 @@ def test_missing_or_garbled_roster_is_empty():
 
 def test_roster_line_is_removed_and_other_lines_are_kept():
     assert strip_roster(REPORT) == "YOU: Bravo 2, rifleman.\nTIME: 14:05."
+
+
+def test_marked_unit_is_read_from_the_report_when_present():
+    assert parse_marked_unit(REPORT + "\nMARKED_UNIT: n2") == "n2"
+
+
+def test_marked_unit_is_empty_when_the_report_has_none():
+    assert parse_marked_unit(REPORT) == ""
+
+
+def test_marked_unit_line_is_removed_before_the_model_sees_the_report():
+    assert strip_roster(REPORT + "\nMARKED_UNIT: n2") == "YOU: Bravo 2, rifleman.\nTIME: 14:05."
 
 
 def test_last_name_addresses_a_squadmate():

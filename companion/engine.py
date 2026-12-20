@@ -42,7 +42,7 @@ from history import PerUnitHistory
 from llm import GeminiClient, GeminiError
 from profiles import ProfileStore, fallback_profile
 from prompts import normalize_relation
-from roster import KIND_AMBIGUOUS, RosterEntry, parse_roster, strip_roster
+from roster import KIND_AMBIGUOUS, RosterEntry, parse_marked_unit, parse_roster, strip_roster
 from stt import Transcriber
 from team import MODE_CHAT, MODE_ORDER, pick_speakers
 from transcript_fix import correct
@@ -287,8 +287,9 @@ class Engine:
     def _route(self, transcript: str, job: _Job, t_stt: float) -> None:
         """Work out who was addressed and whether it was an order, then answer."""
         roster = parse_roster(job.context)
+        marked = parse_marked_unit(job.context)
         job = replace(job, context=strip_roster(job.context))
-        address = resolve_address(transcript, roster)
+        address = resolve_address(transcript, roster, marked)
 
         if address.kind == KIND_AMBIGUOUS:
             # The question is from the NPC system, not from whoever the player looks at:

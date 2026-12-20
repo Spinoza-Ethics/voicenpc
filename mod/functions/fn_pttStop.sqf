@@ -8,7 +8,8 @@
     unresolved). A ROSTER line lists the player's AI squadmates as
     "<netId>=<name>=<number>;...", so the companion can tell whom the player
     named, numbered ("unit 2") or addressed as the team. The number is the
-    squadmate's place in units group player, counted from 1.
+    squadmate's place in units group player, counted from 1. A MARKED_UNIT line
+    names the T-marked squadmate (a man in the squad), so a shared name goes to him.
 */
 
 if (!VN_recording) exitWith {};
@@ -43,6 +44,13 @@ VN_aimPos = screenToWorld [0.5, 0.5];
     if (count _roster > 0) then {
         if (_context != "") then { _context = _context + (toString [10]); };
         _context = _context + "ROSTER: " + (_roster joinString ";");
+    };
+
+    // A T-marked squadmate: the companion resolves a shared name to him. Only a living man in our squad.
+    if (call VN_fnc_hasMark && {VN_markedKind == "man"} && {alive VN_marked}
+        && {!isPlayer VN_marked} && {group VN_marked == group player}) then {
+        if (_context != "") then { _context = _context + (toString [10]); };
+        _context = _context + "MARKED_UNIT: " + netId VN_marked;
     };
 
     // Joined with +, not format: the report is long and format truncates long text.

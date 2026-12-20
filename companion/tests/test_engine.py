@@ -390,6 +390,14 @@ def test_an_order_with_a_name_goes_to_that_squadmate_without_context():
     assert llm.calls == []
 
 
+def test_an_ambiguous_name_with_the_marked_unit_among_the_matches_goes_to_that_unit():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Miller report"))
+    res = talk(eng, said_by_unit="n2", name="Sam Carter", context=ROSTER_REPORT + "\nMARKED_UNIT: n3")
+    assert (res.status, res.unit_id) == ("need_context", "n3")
+    assert llm.calls == []
+
+
 def test_two_squadmates_with_the_same_name_make_the_npc_ask_which():
     llm = FakeLLM()
     eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Miller report"))

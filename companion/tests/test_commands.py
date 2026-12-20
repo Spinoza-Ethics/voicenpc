@@ -243,6 +243,13 @@ def test_existing_orders_still_win_over_the_new_phrases(said, action):
     assert resolve(said).action == action
 
 
+def test_look_at_that_is_a_marked_look_order_and_plain_look_is_not():
+    assert resolve("look at that").action == "look_marked"
+    assert resolve("look there").action == "look_marked"
+    assert resolve("look over there").action == "look_marked"
+    assert resolve("look") is None
+
+
 def test_new_group_level_orders_go_to_the_team():
     for action in ("behaviour_safe", "behaviour_combat", "patrol_marked", "secure_marked", "guard_here",
                    "no_retreat", "retreat_ok", "leave_vehicle"):

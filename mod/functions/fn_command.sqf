@@ -91,6 +91,16 @@ switch (_action) do {
     case "move_marked": {
         { _x doMove _placePos; } forEach _movers;
     };
+    case "look_marked": {
+        // A marked man, vehicle or object is looked at as a thing; a ground mark as a point.
+        if (!_hasMark) then {
+            _problem = "Nothing is marked.";
+        } else {
+            private _lookTo = if (VN_markedKind == "ground") then { VN_markPos } else { VN_marked };
+            // Spawned: the units turn and report over a few seconds, the order returns now.
+            [_addressed, _lookTo] spawn VN_fnc_lookMarked;
+        };
+    };
     case "watch_marked": {
         // Watch the marked object, else the point (the mark, or the crosshair).
         private _watchTo = if (isNull _markObj) then { _pointPos } else { _markObj };

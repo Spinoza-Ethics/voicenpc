@@ -14,8 +14,12 @@
 
     Stored: VN_marked (objNull for ground), VN_markPos, VN_markedKind ("man",
     "vehicle", "object" or "ground"), VN_markedLabel (plain name, VN_fnc_markName),
-    VN_markShownAt. Men and vehicles are "revealed" to the squad so they show up in
-    squadmates' reports. The mark is drawn for 5 s (VN_fnc_drawMarks).
+    VN_markShownAt, VN_markDrawColor. Men and vehicles are "revealed" to the squad so
+    they show up in squadmates' reports. The mark is drawn for 15 s (VN_fnc_drawMarks),
+    then disappears.
+
+    Colour (VN_markDrawColor), by side against the player's side: blue for the player's
+    side, purple for civilians, red for any other side. Objects and ground marks: orange.
 */
 
 private _markable = {
@@ -58,6 +62,18 @@ VN_markedKind = _kind;
 VN_markedLabel = _label;
 VN_markShownAt = time;
 VN_markCountAt = -1000;
+
+// Side colour, judged against the player's side (not BIS_fnc_sideIsFriendly: an
+// independent side is red, not friendly-orange).
+VN_markDrawColor = if (_kind == "ground" || {_kind == "object"}) then {
+    [1, 0.5, 0, 1]
+} else {
+    if (side group _target == civilian) then {
+        [0.6, 0.2, 0.9, 1]
+    } else {
+        if (side group _target == side group player) then { [0, 0.4, 1, 1] } else { [1, 0, 0, 1] }
+    }
+};
 
 if (_kind == "man" || {_kind == "vehicle"}) then {
     private _listeners = (units group player) select { alive _x && {!isPlayer _x} };

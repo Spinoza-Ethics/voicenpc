@@ -89,6 +89,28 @@ def test_a_shared_name_is_ambiguous():
     assert [e.unit_id for e in a.entries] == ["n1", "n2"]
 
 
+def test_ambiguous_name_resolves_to_the_marked_unit_when_he_is_one_of_them():
+    roster = [RosterEntry("n1", "John Miller", 1), RosterEntry("n2", "Pete Miller", 2)]
+    a = resolve_address("Miller report", roster, marked_unit="n2")
+    assert a.kind == KIND_UNIT
+    assert a.entries == [roster[1]]
+
+
+def test_ambiguous_name_still_asks_when_the_marked_unit_is_not_one_of_them():
+    roster = [RosterEntry("n1", "John Miller", 1), RosterEntry("n2", "Pete Miller", 2)]
+    assert resolve_address("Miller report", roster, marked_unit="n9").kind == KIND_AMBIGUOUS
+    assert resolve_address("Miller report", roster, marked_unit="").kind == KIND_AMBIGUOUS
+
+
+def test_a_unique_name_is_never_overridden_by_the_marked_unit():
+    a = resolve_address("Carter report", ROSTER, marked_unit="n1")
+    assert a.entries == [ROSTER[1]]
+
+
+def test_marked_unit_with_an_unrelated_name_falls_through_to_team_rules():
+    assert resolve_address("team follow me", ROSTER, marked_unit="n1").kind == KIND_TEAM
+
+
 def test_roster_line_carries_the_unit_number_and_old_format_still_parses():
     report = "ROSTER: n1=John Miller=1;n2=Sam Carter=2;n3=Ana Lopez"
     assert parse_roster(report) == [

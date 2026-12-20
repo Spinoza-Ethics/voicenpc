@@ -17,14 +17,15 @@ VN_marked = objNull;
 VN_markedKind = "";
 VN_markedLabel = "";
 VN_markPos = [0, 0, 0];
-VN_markShownAt = -1000;    // the mark is drawn for 5 s after it is placed
+VN_markShownAt = -1000;    // the mark is drawn for 15 s after it is placed (VN_fnc_drawMarks)
 VN_markCount = 0;          // squadmates who know about the mark (refreshed every 0.5 s)
 VN_markCountAt = -1000;
 VN_snapRadius = 10;        // a T press snaps to an object this close to the crosshair
 VN_aimPos = [0, 0, 0];
 
-// Colour of the T-key mark: orange. AI map marks (fn_markAi) keep ColorBlue and are a separate thing.
-VN_markColor = [1, 0.5, 0, 1];
+// Colour of the T-key mark, set by VN_fnc_mark from the side of what was marked.
+// Orange until the first mark. AI map marks (fn_markAi) keep ColorBlue and are a separate thing.
+VN_markDrawColor = [1, 0.5, 0, 1];
 
 // Defaults until the companion answers. VN_fnc_syncConfig overwrites them.
 VN_talkRange = 20;
@@ -38,7 +39,7 @@ if (isNil "VN_markKeys") then { VN_markKeys = [20]; };
 
 [] spawn VN_fnc_syncConfig;
 
-// Draws the blue mark over VN_marked. Registered once.
+// Draws the T-key mark over VN_marked. Registered once.
 addMissionEventHandler ["Draw3D", { call VN_fnc_drawMarks; }];
 
 // Announces a friendly squadmate's death in chat. Enemy deaths are not announced:

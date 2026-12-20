@@ -75,6 +75,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("behaviour_aware", "Staying alert.", ("stay alert",)),
     Command("behaviour_stealth", "Going stealth.", ("go stealth", "sneak")),
     Command("behaviour_combat", "Combat ready.", ("combat ready",)),
+    Command("look_marked", "Looking.", ("look at that", "look there", "look over there")),
     Command("watch_marked", "Watching.", ("watch that", "cover that")),
     Command("suppress_marked", "Suppressing.", ("suppress that",)),
     Command("fire_marked", "Engaging.", ("shoot that", "engage that")),

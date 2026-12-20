@@ -7,7 +7,9 @@ The mod sends the player's squad as one line inside the situation report:
 The companion strips that line before the model sees the report. A name is
 matched as whole words, case-insensitive: full name first, then last name,
 then first name. If two squadmates answer to the same word the match is
-"ambiguous" and the NPC asks which one was meant.
+"ambiguous" and the NPC asks which one was meant, unless the player has
+T-marked one of them: the mod then also sends "MARKED_UNIT: <netId>", and the
+marked squadmate wins the shared name (see address.resolve_address).
 """
 
 from __future__ import annotations
@@ -17,6 +19,8 @@ import unicodedata
 from dataclasses import dataclass, field
 
 ROSTER_LABEL = "ROSTER"
+# The squadmate the player T-marked: "MARKED_UNIT: <netId>". Only sent for a marked man.
+MARKED_LABEL = "MARKED_UNIT"
 MIN_PART_LENGTH = 3  # shorter first or last names ("Al", "Li") match too much ordinary speech
 
 _WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*")
@@ -77,8 +81,22 @@ def parse_roster(report: str) -> list[RosterEntry]:
     return entries
 
 
+def _is_marked_line(line: str) -> bool:
+    return line.partition(":")[0].strip() == MARKED_LABEL
+
+
+def parse_marked_unit(report: str) -> str:
+    """The netId of the squadmate the player has T-marked, or "" when no man is marked."""
+    for line in report.splitlines():
+        if _is_marked_line(line):
+            return line.partition(":")[2].strip()
+    return ""
+
+
 def strip_roster(report: str) -> str:
-    return "\n".join(line for line in report.splitlines() if not _is_roster_line(line))
+    return "\n".join(
+        line for line in report.splitlines() if not (_is_roster_line(line) or _is_marked_line(line))
+    )
 
 
 def fold(text: str) -> str:

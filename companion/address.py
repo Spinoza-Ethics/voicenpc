@@ -80,10 +80,17 @@ def _team_phrase(transcript: str) -> str:
     return ""
 
 
-def resolve_address(transcript: str, roster: list[RosterEntry]) -> Address:
-    """Who the transcript is addressed to. Name first, then unit number, then team."""
+def resolve_address(transcript: str, roster: list[RosterEntry], marked_unit: str = "") -> Address:
+    """Who the transcript is addressed to. Name first, then unit number, then team.
+
+    A shared name goes to the T-marked squadmate when he is one of the matches;
+    otherwise it is ambiguous and the NPC asks which one.
+    """
     name = match_name(transcript, roster)
     if name.kind == KIND_AMBIGUOUS:
+        marked = [entry for entry in name.entries if marked_unit and entry.unit_id == marked_unit]
+        if marked:
+            return Address(KIND_UNIT, marked[:1], name.phrase)
         return Address(KIND_AMBIGUOUS, list(name.entries), name.phrase)
     if name.kind == KIND_ONE:
         return Address(KIND_UNIT, list(name.entries), name.phrase)

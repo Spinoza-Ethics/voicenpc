@@ -42,6 +42,7 @@ class CfgFunctions
             class hasMark {};
             class chatLine {};
             class drawMarks {};
+            class lookMarked {};
         };
     };
 };
