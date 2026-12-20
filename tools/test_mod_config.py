@@ -31,3 +31,42 @@ def test_init_starts_the_config_sync_loop():
     init = (MOD / "functions" / "fn_init.sqf").read_text()
     assert re.search(r"spawn\s+VN_fnc_syncConfig", init), "fn_init must start VN_fnc_syncConfig"
 
+
+def _companion_module(name):
+    import importlib
+    import sys
+
+    companion = str(MOD.parent / "companion")
+    if companion not in sys.path:
+        sys.path.insert(0, companion)
+    return importlib.import_module(name)
+
+
+def test_every_spoken_order_has_a_case_in_the_command_handler():
+    commands = _companion_module("commands")
+    handler = (MOD / "functions" / "fn_command.sqf").read_text()
+    cases = set(re.findall(r'case\s+"(\w+)"', handler))
+    missing = sorted({c.action for c in commands.COMMANDS} - cases)
+    assert not missing, f"fn_command.sqf has no case for: {missing}"
+
+
+def test_poll_reply_handles_every_status_the_engine_can_send():
+    engine = _companion_module("engine")
+    poll = (MOD / "functions" / "fn_pollReply.sqf").read_text()
+    handled = set(re.findall(r'case\s+"(\w+)"', poll))
+    sent = {
+        engine.STATUS_PENDING, engine.STATUS_REPLY, engine.STATUS_EMPTY, engine.STATUS_ERROR,
+        engine.STATUS_COMMAND, engine.STATUS_ASK, engine.STATUS_NOBODY, engine.STATUS_NEED_CONTEXT,
+    }
+    assert not sent - handled, f"fn_pollReply.sqf ignores statuses: {sorted(sent - handled)}"
+
+
+def test_init_registers_the_mark_key_and_the_draw_handler():
+    init = (MOD / "functions" / "fn_init.sqf").read_text()
+    assert "VN_fnc_mark" in init and "VN_markKeys" in init
+    assert re.search(r'addMissionEventHandler\s*\[\s*"Draw3D"', init)
+
+
+def test_the_dll_forwards_the_context_command():
+    dll = (MOD.parent / "dll" / "vocal_bridge.cpp").read_text()
+    assert 'cmd == "context"' in dll

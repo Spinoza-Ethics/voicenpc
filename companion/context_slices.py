@@ -1,7 +1,8 @@
 """Pick the part of the SITUATION report that matches what the player said.
 
 The report is a list of lines, each starting with a label such as "TIME:" or
-"ENEMY:". Only the YOU line is always sent. Other lines are sent when the
+"ENEMY:". Only a few lines are always sent (YOU, NAME, MARKED and PLAYER
+INVENTORY). Other lines are sent when the
 player's words match that label's trigger list, or in full when the player
 asks for a full report.
 """
@@ -14,8 +15,8 @@ ROLE_SOLDIER = "soldier"
 ROLE_CIVILIAN = "civilian"
 
 CORE_LABEL = "YOU"
-# Always sent: who the NPC is and what the player is carrying.
-ALWAYS_LABELS = frozenset({CORE_LABEL, "PLAYER INVENTORY"})
+# Always sent: who the NPC is, the unit the player marked and what the player is carrying.
+ALWAYS_LABELS = frozenset({CORE_LABEL, "NAME", "MARKED", "PLAYER INVENTORY"})
 FULL_PHRASES = ("full report", "sitrep", "everything")
 
 TRIGGERS: dict[str, frozenset[str]] = {
@@ -29,6 +30,7 @@ TRIGGERS: dict[str, frozenset[str]] = {
     "SQUAD": frozenset({"squad", "team", "group", "guys", "men", "alone", "friendly", "others"}),
     "WEAPONS": frozenset({"ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"}),
     "INVENTORY": frozenset({"inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades"}),
+    "CIVILIANS": frozenset({"civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "people"}),
     "VEHICLE": frozenset({"vehicle", "truck", "tank", "chopper", "heli", "car", "ride"}),
     "PLAYER": frozenset(
         {"hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding", "grid", "coordinates", "coords"}

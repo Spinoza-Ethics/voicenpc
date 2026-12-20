@@ -120,3 +120,29 @@ def test_grid_question_pulls_in_position_line():
 def test_asking_for_the_players_own_grid_pulls_in_the_player_line():
     assert "PLAYER" in labels(select_context(REPORT, "what's my grid?"))
     assert "PLAYER" in labels(select_context(REPORT, "give me my coordinates"))
+
+
+# -- name, marked unit, civilians ------------------------------------------------
+
+REPORT_WITH_SCENE = "\n".join(
+    [
+        "NAME: Miller",
+        REPORT,
+        "MARKED: Rifleman (EAST), 210 m north east, grid 036-110.",
+        "CIVILIANS: Farmer, 40 m south, standing.",
+    ]
+)
+
+
+def test_name_and_marked_unit_are_always_sent():
+    assert labels(select_context(REPORT_WITH_SCENE, "hi there")) == ["NAME", "YOU", "MARKED"]
+
+
+def test_civilians_are_sent_only_when_asked_about():
+    assert "CIVILIANS" not in labels(select_context(REPORT_WITH_SCENE, "do you see anything"))
+    for question in ["any civilians around", "who are the locals", "is that a villager", "any civvies", "are there people nearby"]:
+        assert "CIVILIANS" in labels(select_context(REPORT_WITH_SCENE, question)), question
+
+
+def test_a_report_without_a_you_line_is_still_empty_even_with_a_name():
+    assert select_context("NAME: Miller\nMARKED: x", "hi") == ""

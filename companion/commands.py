@@ -1,0 +1,70 @@
+"""Squad orders spoken to an NPC, matched locally so no AI call is needed.
+
+A transcript is a command only when it is short (at most MAX_WORDS words), is
+not a question, and contains one of the phrases below as whole words. The
+longest matching phrase wins, so "hold fire" is never read as "fire".
+
+The table is data: to add an order, add a Command here and a case for its
+action id in mod/functions/fn_command.sqf.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+MAX_WORDS = 6
+
+_WORD = re.compile(r"[a-z']+")
+_QUESTION_WORDS = frozenset({"who", "what", "where", "when", "why", "how", "which", "is", "are", "did", "does"})
+
+
+@dataclass(frozen=True)
+class Command:
+    action: str
+    ack: str
+    phrases: tuple[str, ...]
+
+
+COMMANDS: tuple[Command, ...] = (
+    Command("hold_fire", "Holding fire.", ("hold fire", "hold your fire", "cease fire", "stop firing", "weapons hold")),
+    Command("open_fire", "Opening fire.", ("fire", "open fire", "fire at will", "weapons free")),
+    Command("crouch", "Crouching.", ("crouch", "get low", "kneel")),
+    Command("stand", "Standing.", ("stand", "stand up", "on your feet", "get up")),
+    Command("prone", "Going prone.", ("prone", "go prone", "get down", "lie down", "hit the dirt")),
+    Command("follow_me", "Following.", ("follow me", "follow", "come with me", "on me")),
+    Command("regroup", "Regrouping.", ("regroup", "form up", "fall in", "rally on me")),
+    Command("move_here", "Moving.", ("move here", "go here", "move there", "go there")),
+    Command("move_marked", "Moving to the mark.", ("move to the mark", "go to the mark", "move to target", "go to marked")),
+    Command("formation_column", "Column.", ("column", "form column", "column formation")),
+    Command("formation_line", "Line.", ("line", "form line", "line formation", "line abreast")),
+    Command("formation_wedge", "Wedge.", ("wedge", "form wedge", "wedge formation")),
+    Command("formation_vee", "Vee.", ("vee", "form vee", "vee formation")),
+    Command("formation_echelon_left", "Echelon left.", ("echelon left",)),
+    Command("formation_echelon_right", "Echelon right.", ("echelon right",)),
+    Command("hold_position", "Holding position.", ("hold position", "hold here", "stay here", "stay put", "stop", "halt")),
+)
+
+# (phrase words, command), longest phrase first.
+_TABLE: tuple[tuple[tuple[str, ...], Command], ...] = tuple(
+    sorted(
+        ((tuple(phrase.split()), command) for command in COMMANDS for phrase in command.phrases),
+        key=lambda item: -len(item[0]),
+    )
+)
+
+
+def _contains(words: list[str], phrase: tuple[str, ...]) -> bool:
+    size = len(phrase)
+    return any(tuple(words[i : i + size]) == phrase for i in range(len(words) - size + 1))
+
+
+def resolve(transcript: str) -> Command | None:
+    """The command the player spoke, or None if it is ordinary speech."""
+    words = _WORD.findall(transcript.lower())
+    if not words or len(words) > MAX_WORDS or words[0] in _QUESTION_WORDS:
+        return None
+    for phrase, command in _TABLE:
+        if _contains(words, phrase):
+            return command
+    return None

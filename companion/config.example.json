@@ -6,5 +6,7 @@
   "ptt_key": 54,
   "ptt_key_name": "Right Shift",
   "talk_range_m": 20,
+  "mark_key": 20,
+  "mark_key_name": "T",
   "whisper_model": "base.en"
 }

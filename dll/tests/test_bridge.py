@@ -85,13 +85,20 @@ def test_round_trip_through_echo_companion(companion):
     _, fn = load()
     assert call(fn, "start|id1|Bravo 2") == "ok"
     assert call(fn, "stop|id1|Bravo 2|enemy|Time 14:05") == "ok"
-    assert call(fn, "poll") == '["reply","echo from Bravo 2 (enemy) ctx 10 chars","enemy"]'
-    assert call(fn, "poll") == '["idle","","friendly"]'
+    assert call(fn, "poll") == '["reply","echo from Bravo 2 (enemy) ctx 10 chars","enemy","Bravo 2","",""]'
+    assert call(fn, "poll") == '["idle","","friendly","","",""]'
 
 
-def test_config_returns_talk_key_and_range(companion):
+def test_config_returns_talk_key_range_and_mark_key(companion):
     _, fn = load()
-    assert call(fn, "config") == '[54,"Right Shift",20]'
+    assert call(fn, "config") == '[54,"Right Shift",20,20,"T"]'
+
+
+def test_context_is_forwarded_to_the_companion(companion):
+    # The echo companion has no talk waiting, so it answers with its own error;
+    # an "unknown command" here would mean the DLL did not forward the route.
+    _, fn = load()
+    assert call(fn, "context|n2|Sam Carter|friendly|YOU: x") == "error|no talk is waiting for that unit's context"
 
 
 def test_large_situation_report_passes_through_intact(companion):
@@ -99,7 +106,7 @@ def test_large_situation_report_passes_through_intact(companion):
     context = "x" * 8000
     assert call(fn, f"start|id1|Bravo|") == "ok"
     assert call(fn, f"stop|id1|Bravo|friendly|{context}", size=16384) == "ok"
-    assert call(fn, "poll", size=16384) == '["reply","echo from Bravo (friendly) ctx 8000 chars","friendly"]'
+    assert call(fn, "poll", size=16384) == '["reply","echo from Bravo (friendly) ctx 8000 chars","friendly","Bravo","",""]'
 
 
 

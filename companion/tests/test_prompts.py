@@ -77,3 +77,17 @@ def test_rules_cover_the_player_inventory_and_grid():
 
 def test_no_profile_means_no_profile_section():
     assert system_instruction("enemy") == f"{BASE_RULES}\n\n{PERSONAS['enemy']}"
+
+
+def test_rules_ask_for_one_concrete_action_for_the_best_attack():
+    lowered = " ".join(BASE_RULES.lower().split())
+    assert "best attack" in lowered
+    assert "one recommended action" in lowered
+    assert "high ground" in lowered
+    assert "bearing" in lowered
+
+
+def test_rules_tell_the_npc_about_the_name_line_and_the_marked_unit():
+    lowered = " ".join(BASE_RULES.lower().split())
+    assert "name line" in lowered
+    assert "marked" in lowered

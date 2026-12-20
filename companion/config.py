@@ -16,6 +16,8 @@ DEFAULT_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_TALK_KEY = 54  # DirectInput code for Right Shift
 DEFAULT_TALK_KEY_NAME = "Right Shift"
 DEFAULT_TALK_RANGE_M = 20
+DEFAULT_MARK_KEY = 20  # DirectInput code for T
+DEFAULT_MARK_KEY_NAME = "T"
 VALID_PTT_MODES = ("hold",)
 PLACEHOLDER_KEY = "PASTE-YOUR-GEMINI-KEY-HERE"
 
@@ -26,11 +28,13 @@ class ConfigError(ValueError):
 
 @dataclass(frozen=True)
 class TalkSettings:
-    """What the game needs to know about push-to-talk: key and distance."""
+    """What the game needs to know about push-to-talk and marking: keys and distance."""
 
     key: int = DEFAULT_TALK_KEY
     key_name: str = DEFAULT_TALK_KEY_NAME
     range_m: int = DEFAULT_TALK_RANGE_M
+    mark_key: int = DEFAULT_MARK_KEY
+    mark_key_name: str = DEFAULT_MARK_KEY_NAME
 
 
 @dataclass(frozen=True)
@@ -45,10 +49,18 @@ class Config:
     ptt_key: int = DEFAULT_TALK_KEY
     ptt_key_name: str = DEFAULT_TALK_KEY_NAME
     talk_range_m: int = DEFAULT_TALK_RANGE_M
+    mark_key: int = DEFAULT_MARK_KEY
+    mark_key_name: str = DEFAULT_MARK_KEY_NAME
     extra: dict[str, Any] = field(default_factory=dict, compare=False)
 
     def talk_settings(self) -> TalkSettings:
-        return TalkSettings(key=self.ptt_key, key_name=self.ptt_key_name, range_m=self.talk_range_m)
+        return TalkSettings(
+            key=self.ptt_key,
+            key_name=self.ptt_key_name,
+            range_m=self.talk_range_m,
+            mark_key=self.mark_key,
+            mark_key_name=self.mark_key_name,
+        )
 
     def redacted(self) -> dict[str, Any]:
         """Config as a dict safe to print: the API key is masked."""
@@ -118,6 +130,14 @@ def parse_config(data: Any) -> Config:
     if not _is_int(talk_range_m) or not 2 <= talk_range_m <= 200:
         raise ConfigError("talk_range_m must be an integer between 2 and 200 metres")
 
+    mark_key = data.get("mark_key", DEFAULT_MARK_KEY)
+    if not _is_int(mark_key) or not 1 <= mark_key <= 255:
+        raise ConfigError("mark_key must be an integer between 1 and 255 (a DirectInput key code)")
+
+    mark_key_name = data.get("mark_key_name", DEFAULT_MARK_KEY_NAME)
+    if not isinstance(mark_key_name, str) or not mark_key_name.strip():
+        raise ConfigError("mark_key_name must be a non-empty string")
+
     whisper_model = data.get("whisper_model", "base.en")
     if not isinstance(whisper_model, str) or not whisper_model.strip():
         raise ConfigError("whisper_model must be a non-empty string")
@@ -131,6 +151,8 @@ def parse_config(data: Any) -> Config:
         ptt_key=ptt_key,
         ptt_key_name=ptt_key_name.strip(),
         talk_range_m=talk_range_m,
+        mark_key=mark_key,
+        mark_key_name=mark_key_name.strip(),
     )
 
 

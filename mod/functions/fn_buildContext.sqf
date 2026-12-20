@@ -2,8 +2,9 @@
     VN_fnc_buildContext
     Params: [npc, relation]. Returns a plain-text SITUATION report from the NPC's
     point of view: time and weather, its own state and position, its weapons and
-    kit, the enemies it has spotted or heard, its squad, nearby vehicles, and the
-    player. It is sent with every question so the reply can use real facts.
+    kit, the enemies it has spotted or heard, the unit the player marked, civilians it
+    has seen, its squad, nearby vehicles, and the player. It is sent with every
+    question so the reply can use real facts.
 
     Rules that keep it honest:
     - Enemies are listed only if the NPC knows about them (knowsAbout).
@@ -35,6 +36,7 @@ private _itemName = {
 };
 
 // --- Key for the reader ---------------------------------------------------
+["NAME: " + name _npc] call _add;
 ["Directions are compass points plus a clock position, 12 o'clock = the player's facing. Distances are from the NPC."] call _add;
 
 // --- Time and weather ------------------------------------------------------
@@ -167,6 +169,30 @@ if (count _plParts == 0) then { _plParts = ["nothing"]; };
 
 ["PLAYER INVENTORY: weapons " + (_plWeapons joinString ", ") + ". Carrying " + ((_plParts select [0, 25]) joinString ", ") + "."] call _add;
 
+// --- The unit the player marked with the mark key ---------------------------
+if (!isNil "VN_marked" && {!isNull VN_marked} && {alive VN_marked}) then {
+    private _m = VN_marked;
+    private _mp = getPosATL _m;
+    private _mk = _npc knowsAbout _m;
+    private _mKnown = if (_mk >= 2) then { "identified" } else { if (_mk >= 1) then { "spotted" } else { "not yet seen by you" } };
+    private _mWeapon = primaryWeapon _m;
+    private _mWeaponText = if (_mk < 1) then { "weapon unknown" } else {
+        if (_mWeapon == "") then { "no primary weapon" } else {
+            format ["primary weapon %1, %2 magazines, %3 rounds in the current magazine",
+                [_mWeapon] call _nameOf, count (magazines _m), _m ammo currentWeapon _m]
+        }
+    };
+    private _mVeh = if (vehicle _m != _m) then {
+        "in " + getText (configFile >> "CfgVehicles" >> typeOf (vehicle _m) >> "displayName")
+    } else { "on foot" };
+    private _mCover = if (count (lineIntersectsSurfaces [eyePos _npc, eyePos _m, _npc, _m, true, 1]) > 0) then { "behind cover" } else { "in the open" };
+    [format ["MARKED: the player marked %1 (%2), %3 by you, %4 from you, grid %5, altitude difference %6 m, %7, stance %8, %9, %10, health %11 percent.",
+        getText (configFile >> "CfgVehicles" >> typeOf _m >> "displayName"), str side _m, _mKnown,
+        [_pos, _mp] call VN_fnc_dirText,
+        mapGridPosition _mp, round ((_mp select 2) - (_pos select 2)), _mWeaponText, stance _m, _mVeh, _mCover,
+        round ((1 - damage _m) * 100)]] call _add;
+};
+
 // --- Enemies this NPC knows about (nearest first) ---------------------------
 private _pairs = [];
 {
@@ -187,6 +213,7 @@ private _enemyCount = 0;
             _tp = _tp vectorAdd [(random 60) - 30, (random 60) - 30, 0];
         } else {
             if (vehicle _t != _t) then { _extra = _extra + ", in a vehicle" };
+            if (_kn >= 2 && {primaryWeapon _t != ""}) then { _extra = _extra + ", armed with " + ([primaryWeapon _t] call _nameOf) };
             if (count (lineIntersectsSurfaces [eyePos _npc, eyePos _t, _npc, _t, true, 1]) > 0) then { _extra = _extra + ", behind cover" };
         };
         [format ["ENEMY: %1 (%2), %3, %4, grid %5, altitude difference %6 m%7.",
@@ -197,6 +224,26 @@ private _enemyCount = 0;
     };
 } forEach _pairs;
 if (_enemyCount == 0) then { ["ENEMY: none known to you."] call _add; };
+
+// --- Civilians this NPC has seen (nearest first) ------------------------------
+private _civPairs = [];
+{
+    if (alive _x && {_x != _npc} && {side group _x == civilian} && {(_npc knowsAbout _x) > 0}) then {
+        _civPairs pushBack [_npc distance _x, _x];
+    };
+} forEach (_npc nearEntities ["CAManBase", 300]);
+_civPairs = [_civPairs, [], { _x select 0 }, "ASCEND"] call BIS_fnc_sortBy;
+private _civCount = 0;
+{
+    if (_civCount < 8) then {
+        private _c = _x select 1;
+        [format ["CIVILIANS: %1, %2, grid %3, stance %4.",
+            getText (configFile >> "CfgVehicles" >> typeOf _c >> "displayName"),
+            [_pos, getPosATL _c] call VN_fnc_dirText, mapGridPosition _c, stance _c]] call _add;
+        _civCount = _civCount + 1;
+    };
+} forEach _civPairs;
+if (_civCount == 0) then { ["CIVILIANS: none seen."] call _add; };
 
 // --- Squad members -----------------------------------------------------------
 private _mateCount = 0;
@@ -213,8 +260,8 @@ if (_mateCount == 0) then { ["SQUAD: you are alone."] call _add; };
 private _vehCount = 0;
 {
     if (_vehCount < 8 && {alive _x} && {_x != _veh}) then {
-        [format ["VEHICLE: %1 (%2), %3.",
-            getText (configFile >> "CfgVehicles" >> typeOf _x >> "displayName"), str side _x,
+        [format ["VEHICLE: %1 (%2), crew %3, %4.",
+            getText (configFile >> "CfgVehicles" >> typeOf _x >> "displayName"), str side _x, count (crew _x),
             [_pos, getPosATL _x] call VN_fnc_dirText]] call _add;
         _vehCount = _vehCount + 1;
     };

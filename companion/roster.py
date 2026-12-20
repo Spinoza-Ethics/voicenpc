@@ -1,0 +1,107 @@
+"""Which squadmate did the player address by name?
+
+The mod sends the player's squad as one line inside the situation report:
+
+    ROSTER: <netId>=<name>;<netId>=<name>;...
+
+The companion strips that line before the model sees the report. A name is
+matched as whole words, case-insensitive: full name first, then last name,
+then first name. If two squadmates answer to the same word the match is
+"ambiguous" and the NPC asks which one was meant.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+ROSTER_LABEL = "ROSTER"
+MIN_PART_LENGTH = 3  # shorter first or last names ("Al", "Li") match too much ordinary speech
+
+_WORD = re.compile(r"[a-z']+")
+
+KIND_NONE = "none"
+KIND_ONE = "one"
+KIND_AMBIGUOUS = "ambiguous"
+
+
+@dataclass(frozen=True)
+class RosterEntry:
+    unit_id: str
+    name: str
+
+
+@dataclass(frozen=True)
+class NameMatch:
+    kind: str = KIND_NONE
+    entries: list[RosterEntry] = field(default_factory=list)
+    phrase: str = ""
+
+    def remove_from(self, text: str) -> str:
+        """The text without the matched name, so the rest can be read as an order."""
+        if not self.phrase:
+            return text
+        pattern = r"(?<![A-Za-z'])" + r"\W+".join(re.escape(p) for p in self.phrase.split()) + r"(?![A-Za-z'])"
+        return " ".join(re.sub(pattern, " ", text, flags=re.IGNORECASE).split())
+
+
+def _is_roster_line(line: str) -> bool:
+    return line.partition(":")[0].strip() == ROSTER_LABEL
+
+
+def parse_roster(report: str) -> list[RosterEntry]:
+    entries: list[RosterEntry] = []
+    for line in report.splitlines():
+        if not _is_roster_line(line):
+            continue
+        body = line.partition(":")[2]
+        for item in body.split(";"):
+            unit_id, sep, name = item.partition("=")
+            unit_id, name = unit_id.strip(), name.strip()
+            if sep and unit_id and name:
+                entries.append(RosterEntry(unit_id, name))
+    return entries
+
+
+def strip_roster(report: str) -> str:
+    return "\n".join(line for line in report.splitlines() if not _is_roster_line(line))
+
+
+def _find(words: list[str], phrase: tuple[str, ...]) -> int:
+    size = len(phrase)
+    for i in range(len(words) - size + 1):
+        if tuple(words[i : i + size]) == phrase:
+            return i
+    return -1
+
+
+def _phrases(entry: RosterEntry, level: int) -> tuple[str, ...]:
+    """The phrase this squadmate answers to at a level: 0 full name, 1 last name, 2 first name."""
+    parts = _WORD.findall(entry.name.lower())
+    if not parts:
+        return ()
+    if level == 0:
+        return (" ".join(parts),)
+    part = parts[-1] if level == 1 else parts[0]
+    if len(part) < MIN_PART_LENGTH and len(parts) > 1:
+        return ()
+    return (part,)
+
+
+def match_name(transcript: str, roster: list[RosterEntry]) -> NameMatch:
+    words = _WORD.findall(transcript.lower())
+    for level in range(3):
+        found: dict[str, tuple[int, list[RosterEntry]]] = {}
+        for entry in roster:
+            for phrase in _phrases(entry, level):
+                at = _find(words, tuple(phrase.split()))
+                if at < 0:
+                    continue
+                _, entries = found.setdefault(phrase, (at, []))
+                entries.append(entry)
+        if not found:
+            continue
+        phrase, (_, entries) = min(found.items(), key=lambda item: item[1][0])
+        unique = list({e.unit_id: e for e in entries}.values())
+        return NameMatch(KIND_ONE if len(unique) == 1 else KIND_AMBIGUOUS, unique, phrase)
+    return NameMatch()

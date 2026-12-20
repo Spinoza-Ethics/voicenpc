@@ -1,0 +1,75 @@
+import pytest
+
+from commands import COMMANDS, resolve
+
+
+@pytest.mark.parametrize(
+    "said, action",
+    [
+        ("hold fire", "hold_fire"),
+        ("cease fire", "hold_fire"),
+        ("fire", "open_fire"),
+        ("open fire", "open_fire"),
+        ("fire at will", "open_fire"),
+        ("crouch", "crouch"),
+        ("stand up", "stand"),
+        ("on your feet", "stand"),
+        ("get down", "prone"),
+        ("prone", "prone"),
+        ("follow me", "follow_me"),
+        ("regroup", "regroup"),
+        ("move here", "move_here"),
+        ("move to the mark", "move_marked"),
+        ("column", "formation_column"),
+        ("line", "formation_line"),
+        ("wedge", "formation_wedge"),
+        ("vee", "formation_vee"),
+        ("echelon left", "formation_echelon_left"),
+        ("echelon right", "formation_echelon_right"),
+        ("hold position", "hold_position"),
+        ("stop", "hold_position"),
+    ],
+)
+def test_phrase_maps_to_its_action(said, action):
+    command = resolve(said)
+    assert command is not None
+    assert command.action == action
+    assert command.ack
+
+
+def test_longest_phrase_wins_so_hold_fire_is_not_fire():
+    assert resolve("hold fire").action == "hold_fire"
+    assert resolve("cease fire").action == "hold_fire"
+    assert resolve("fire at will").action == "open_fire"
+    assert resolve("fire").action == "open_fire"
+
+
+def test_case_and_punctuation_do_not_matter():
+    assert resolve("  Hold FIRE!  ").action == "hold_fire"
+    assert resolve("Follow me, please.").action == "follow_me"
+
+
+def test_phrase_must_match_whole_words():
+    assert resolve("fireplace") is None
+    assert resolve("lineup") is None
+
+
+def test_unknown_speech_is_not_a_command():
+    assert resolve("what do you see") is None
+    assert resolve("") is None
+
+
+def test_long_speech_is_never_a_command():
+    assert resolve("I think we should maybe hold fire until the others get here") is None
+
+
+def test_questions_are_never_commands():
+    assert resolve("where did the fire come from") is None
+    assert resolve("what is the wedge") is None
+
+
+def test_every_action_is_unique_and_has_phrases_and_an_ack():
+    actions = [c.action for c in COMMANDS]
+    assert len(actions) == len(set(actions))
+    for command in COMMANDS:
+        assert command.phrases and command.ack

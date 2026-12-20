@@ -46,6 +46,8 @@ TEMPLATE = {
     "ptt_key": 54,
     "ptt_key_name": "Right Shift",
     "talk_range_m": 20,
+    "mark_key": 20,
+    "mark_key_name": "T",
     "whisper_model": "base.en",
 }
 
@@ -110,6 +112,9 @@ class EchoEngine:
         text = f"echo from {name or self._name} ({relation}) ctx {len(context)} chars"
         self._pending.append(Result("reply", text, name or self._name, relation))
 
+    def provide_context(self, unit_id: str = "", name: str = "", relation: str = "friendly", context: str = "") -> None:
+        raise EngineError("no talk is waiting for that unit's context")
+
     def poll(self) -> Result:
         return self._pending.pop(0) if self._pending else Result("idle")
 
@@ -138,6 +143,9 @@ class DeferredEngine:
 
     def stop(self, unit_id: str = "", name: str = "", relation: str = "friendly", context: str = "") -> None:
         self._ready().stop(unit_id=unit_id, name=name, relation=relation, context=context)
+
+    def provide_context(self, unit_id: str = "", name: str = "", relation: str = "friendly", context: str = "") -> None:
+        self._ready().provide_context(unit_id=unit_id, name=name, relation=relation, context=context)
 
     def poll(self) -> Result:
         return self.target.poll() if self.target is not None else Result("idle")

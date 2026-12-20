@@ -108,6 +108,22 @@ def test_echo_engine_round_trip():
     assert eng.poll().status == "idle"
 
 
+def test_deferred_engine_forwards_named_unit_context_once_ready():
+    class Target:
+        def __init__(self):
+            self.got = None
+
+        def provide_context(self, unit_id="", name="", relation="", context=""):
+            self.got = (unit_id, name, relation, context)
+
+    deferred = main.DeferredEngine()
+    with pytest.raises(main.EngineError):
+        deferred.provide_context("n2", "Sam", "friendly", "YOU: x")
+    deferred.target = Target()
+    deferred.provide_context("n2", "Sam", "friendly", "YOU: x")
+    assert deferred.target.got == ("n2", "Sam", "friendly", "YOU: x")
+
+
 class FakeTime:
     """Fake clock: sleep() advances time instead of waiting."""
 

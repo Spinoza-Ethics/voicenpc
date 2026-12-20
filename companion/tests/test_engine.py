@@ -1,4 +1,4 @@
-﻿import time
+import time
 
 import numpy as np
 import pytest
@@ -297,3 +297,135 @@ def test_first_profile_wins_when_two_talks_race_to_make_one():
     assert llm.calls[0]["profile"] == "Made first."
     assert store.get("id1") == "Made first."
 
+
+
+# -- squad orders, name addressing ---------------------------------------------
+
+ROSTER_REPORT = REPORT + "\nROSTER: n1=John Miller;n2=Sam Carter;n3=Pete Miller"
+MILLER_REPORT = "\n".join(
+    [
+        "NAME: John Miller",
+        "YOU: your name is John Miller. Rifleman.",
+        "WEAPONS: holding MX (28 rounds in the magazine, 4 spare magazines with 120 rounds).",
+    ]
+)
+
+
+def talk(eng, said_by_unit="id1", name="Bravo 2", relation="friendly", context=ROSTER_REPORT):
+    eng.start(said_by_unit, name)
+    eng.stop(said_by_unit, name, relation, context)
+    return wait_done(eng)
+
+
+def test_a_spoken_order_is_answered_locally_without_calling_the_ai():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="hold fire"))
+    res = talk(eng)
+    assert (res.status, res.action, res.text, res.unit, res.unit_id) == (
+        "command", "hold_fire", "Holding fire.", "Bravo 2", "id1"
+    )
+    assert llm.calls == [] and llm.profile_calls == []
+
+
+def test_orders_are_only_taken_from_friendlies():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="hold fire"))
+    res = talk(eng, relation="enemy")
+    assert res.status == "reply"
+    assert len(llm.calls) == 1
+
+
+def test_the_roster_line_never_reaches_the_ai():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="you hear that full report"))
+    talk(eng)
+    assert "ROSTER" not in llm.calls[0]["context"]
+    assert "Sam Carter" not in llm.calls[0]["context"]
+
+
+def test_saying_the_name_of_the_unit_already_addressed_just_answers():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Carter what time is it"))
+    res = talk(eng, said_by_unit="n2", name="Sam Carter")
+    assert res.status == "reply"
+    assert llm.calls[0]["context"].startswith("YOU:")
+
+
+def test_naming_another_squadmate_asks_the_mod_for_that_units_context():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Carter what do you see"))
+    res = talk(eng, said_by_unit="n1", name="John Miller")
+    assert (res.status, res.unit, res.unit_id) == ("need_context", "Sam Carter", "n2")
+    assert llm.calls == []
+    assert eng.poll().status == "pending"
+
+
+def test_the_named_units_context_completes_the_talk_as_that_unit():
+    llm = FakeLLM()
+    history = PerUnitHistory(5)
+    eng = make_engine(llm=llm, history=history, transcriber=FakeTranscriber(text="Carter what do you see"))
+    talk(eng, said_by_unit="n1", name="John Miller")
+    eng.provide_context("n2", "Sam Carter", "friendly", "YOU: Carter.\nENEMY: none known to you.")
+    res = wait_done(eng)
+    assert (res.status, res.unit, res.unit_id) == ("reply", "Sam Carter", "n2")
+    assert llm.calls[0]["context"] == "YOU: Carter.\nENEMY: none known to you."
+    assert llm.profile_calls[0][0] == "Sam Carter"
+    assert len(history.turns("n2")) == 1 and history.turns("n1") == []
+    assert eng.poll().status == "idle"
+
+
+def test_naming_a_squadmate_while_no_one_is_in_range_still_works():
+    eng = make_engine(transcriber=FakeTranscriber(text="Sam where are you"))
+    res = talk(eng, said_by_unit="", name="")
+    assert (res.status, res.unit_id) == ("need_context", "n2")
+
+
+def test_an_order_with_a_name_goes_to_that_squadmate_without_context():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Miller hold fire"))
+    res = talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT + "\nROSTER: n1=Miller;n2=Sam Carter")
+    assert (res.status, res.action, res.unit, res.unit_id) == ("command", "hold_fire", "Miller", "n1")
+    assert llm.calls == []
+
+
+def test_two_squadmates_with_the_same_name_make_the_npc_ask_which():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Miller report"))
+    res = talk(eng, said_by_unit="n2", name="Sam Carter")
+    assert (res.status, res.text, res.unit, res.unit_id) == ("ask", "Which Miller?", "Sam Carter", "n2")
+    assert llm.calls == []
+    assert eng.poll().status == "idle"
+
+
+def test_the_question_comes_from_the_first_candidate_when_nobody_was_addressed():
+    eng = make_engine(transcriber=FakeTranscriber(text="Miller report"))
+    res = talk(eng, said_by_unit="", name="")
+    assert (res.status, res.unit, res.unit_id) == ("ask", "John Miller", "n1")
+
+
+def test_with_no_target_and_no_name_there_is_no_one_to_talk_to():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="what do you see"))
+    res = talk(eng, said_by_unit="", name="")
+    assert (res.status, res.text) == ("nobody", "No one to talk to.")
+    assert llm.calls == []
+
+
+def test_an_unaddressed_order_goes_to_the_squad():
+    eng = make_engine(transcriber=FakeTranscriber(text="follow me"))
+    res = talk(eng, said_by_unit="", name="")
+    assert (res.status, res.action, res.unit_id) == ("command", "follow_me", "")
+
+
+def test_context_that_nobody_asked_for_is_rejected():
+    with pytest.raises(EngineError):
+        make_engine().provide_context("n2", "Sam Carter", "friendly", "YOU: x")
+
+
+def test_a_new_talk_drops_a_talk_still_waiting_for_context():
+    eng = make_engine(transcriber=FakeTranscriber(text="Carter what do you see"))
+    talk(eng, said_by_unit="n1", name="John Miller")
+    eng._transcriber = FakeTranscriber(text="hello")
+    res = talk(eng, said_by_unit="n1", name="John Miller")
+    assert res.status == "reply"
+    assert eng.poll().status == "idle"

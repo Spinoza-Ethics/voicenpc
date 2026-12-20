@@ -4,6 +4,7 @@
 // SQF usage:  "vocal_bridge" callExtension "config"
 //             "vocal_bridge" callExtension "start|<id>|<unit name>"
 //             "vocal_bridge" callExtension "stop|<id>|<unit name>|<relation>|<situation text>"
+//             "vocal_bridge" callExtension "context|<id>|<unit name>|<relation>|<situation text>"
 //             "vocal_bridge" callExtension "poll"
 //
 // The situation text may contain '|' (only the first four separators are
@@ -123,7 +124,7 @@ void Split(const std::string& input, std::string& cmd, std::string& rest) {
 std::string Dispatch(const std::string& function) {
     std::string cmd, rest;
     Split(function, cmd, rest);
-    if (cmd == "start" || cmd == "stop" || cmd == "poll" || cmd == "config") {
+    if (cmd == "start" || cmd == "stop" || cmd == "context" || cmd == "poll" || cmd == "config") {
         std::string body = Forward(cmd, rest);
         return body.empty() ? std::string("error|empty companion reply") : body;
     }

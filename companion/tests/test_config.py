@@ -128,3 +128,23 @@ def test_redacted_shows_talk_settings_but_no_persona():
     assert shown["ptt_key_name"] == "Right Shift"
     assert shown["talk_range_m"] == 20
     assert "persona" not in shown
+
+
+# -- mark key -------------------------------------------------------------------
+
+
+def test_mark_key_defaults_to_t():
+    cfg = parse_config({"gemini_api_key": "k"})
+    settings = cfg.talk_settings()
+    assert (settings.mark_key, settings.mark_key_name) == (20, "T")
+
+
+def test_mark_key_comes_from_the_file():
+    settings = parse_config(dict(GOOD, mark_key=47, mark_key_name="V")).talk_settings()
+    assert (settings.mark_key, settings.mark_key_name) == (47, "V")
+
+
+@pytest.mark.parametrize("key", [0, 256, "20", True])
+def test_bad_mark_key_is_rejected(key):
+    with pytest.raises(ConfigError, match="mark_key"):
+        parse_config(dict(GOOD, mark_key=key))

@@ -13,6 +13,7 @@ class FakeEngine:
     def __init__(self):
         self.started = []
         self.stopped = []
+        self.contexts = []
         self.next_poll = Result("idle")
         self.fail = None
 
@@ -26,6 +27,11 @@ class FakeEngine:
 
     def poll(self):
         return self.next_poll
+
+    def provide_context(self, unit_id="", name="", relation="", context=""):
+        if self.fail:
+            raise self.fail
+        self.contexts.append((unit_id, name, relation, context))
 
     def talk_settings(self):
         return TalkSettings()
@@ -74,9 +80,9 @@ def test_large_situation_report_is_accepted_intact(server):
     assert MAX_BODY_BYTES >= 16384
 
 
-def test_config_route_returns_key_name_and_range(server):
+def test_config_route_returns_talk_key_range_and_mark_key(server):
     base, _ = server
-    assert json.loads(call(base, "/config")) == [54, "Right Shift", 20]
+    assert json.loads(call(base, "/config")) == [54, "Right Shift", 20, 20, "T"]
 
 
 def test_engine_error_is_reported_in_body_with_prefix(server):
@@ -94,13 +100,31 @@ def test_microphone_failure_is_reported_plainly(server):
     assert reply.startswith("error|") and "microphone" in reply.lower()
 
 
-def test_poll_returns_parseable_three_item_array(server):
+def test_poll_returns_parseable_six_item_array(server):
     base, eng = server
-    eng.next_poll = Result("reply", 'He said "copy", over.\nNow.', relation="enemy")
-    status, text, relation = json.loads(call(base, "/poll"))
-    assert (status, relation) == ("reply", "enemy")
+    eng.next_poll = Result("reply", 'He said "copy", over.\nNow.', unit="Miller", relation="enemy", unit_id="n1")
+    status, text, relation, unit, action, unit_id = json.loads(call(base, "/poll"))
+    assert (status, relation, unit, action, unit_id) == ("reply", "enemy", "Miller", "", "n1")
     assert '"' not in text and "\n" not in text
     assert "copy" in text
+
+
+def test_poll_carries_the_order_for_the_mod(server):
+    base, eng = server
+    eng.next_poll = Result("command", "Holding fire.", "Miller", "friendly", "hold_fire", "n1")
+    assert json.loads(call(base, "/poll")) == ["command", "Holding fire.", "friendly", "Miller", "hold_fire", "n1"]
+
+
+def test_context_route_forwards_the_named_units_report(server):
+    base, eng = server
+    assert call(base, "/context", b"n2|Sam Carter|friendly|YOU: Carter\nTIME: 1|2") == "ok"
+    assert eng.contexts == [("n2", "Sam Carter", "friendly", "YOU: Carter\nTIME: 1|2")]
+
+
+def test_context_nobody_asked_for_is_reported_as_an_error(server):
+    base, eng = server
+    eng.fail = EngineError("no talk is waiting for that unit's context")
+    assert call(base, "/context", b"n2|Sam|friendly|x").startswith("error|")
 
 
 def test_unknown_route_is_404(server):
@@ -137,13 +161,13 @@ def test_sanitize_keeps_replies_ascii_and_free_of_backslashes():
 
 
 def test_format_result_is_compact_json_with_relation():
-    assert format_result(Result("empty", "Didn't catch that.", "friendly")) == (
-        '["empty","Didn\'t catch that.","friendly"]'
+    assert format_result(Result("empty", "Didn't catch that.", relation="friendly")) == (
+        '["empty","Didn\'t catch that.","friendly","","",""]'
     )
 
 
 def test_format_result_has_no_json_escapes_for_non_ascii(server):
-    assert format_result(Result("reply", "a\u2014b", "friendly")) == '["reply","a?b","friendly"]'
+    assert format_result(Result("reply", "a\u2014b")) == '["reply","a?b","friendly","","",""]'
 
 
 def test_malformed_content_length_still_gets_a_reply(server):

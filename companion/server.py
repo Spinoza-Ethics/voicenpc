@@ -1,10 +1,12 @@
 """Localhost HTTP bridge between the DLL and the engine.
 
 Routes (all POST with plain-text bodies, except /health):
-  /config  body: ignored                          -> [dik,"key name",range_m]
+  /config  body: ignored                          -> [dik,"key name",range_m,mark_dik,"mark key name"]
   /start   body: "id|name"                        -> "ok" | "error|<message>"
   /stop    body: "id|name|relation|context"       -> "ok" | "error|<message>"
-  /poll    body: ignored                          -> ["<status>","<text>","<relation>"]
+  /context body: "id|name|relation|context"       -> "ok" | "error|<message>"
+           (the report of a named squadmate, sent after a poll said "need_context")
+  /poll    body: ignored                          -> ["<status>","<text>","<relation>","<unit>","<action>","<unit id>"]
   /health  GET                                    -> "ok"
 
 Only the first three '|' separate fields; the situation report may contain
@@ -44,12 +46,18 @@ def sanitize(text: str) -> str:
 
 def format_result(result: Result) -> str:
     # Built by hand, not json.dumps: JSON escapes such as \u2014 would reach SQF unchanged.
-    return f'["{sanitize(result.status)}","{sanitize(result.text)}","{sanitize(result.relation)}"]'
+    return (
+        f'["{sanitize(result.status)}","{sanitize(result.text)}","{sanitize(result.relation)}",'
+        f'"{sanitize(result.unit)}","{sanitize(result.action)}","{sanitize(result.unit_id)}"]'
+    )
 
 
 def format_config(engine: Any) -> str:
     settings = engine.talk_settings()
-    return json.dumps([settings.key, sanitize(settings.key_name), settings.range_m], separators=(",", ":"))
+    return json.dumps(
+        [settings.key, sanitize(settings.key_name), settings.range_m, settings.mark_key, sanitize(settings.mark_key_name)],
+        separators=(",", ":"),
+    )
 
 
 def _split_fields(body: str, count: int) -> list[str]:
@@ -98,6 +106,16 @@ def make_handler(engine: Any) -> type[BaseHTTPRequestHandler]:
                     unit_id, name, relation, context = _split_fields(body, 4)
                     log.debug("stop request from %s (%s)", name or "?", relation)
                     engine.stop(
+                        unit_id=unit_id,
+                        name=name.replace("|", "/"),
+                        relation=relation,
+                        context=context,
+                    )
+                    self._send(200, "ok")
+                elif self.path == "/context":
+                    unit_id, name, relation, context = _split_fields(body, 4)
+                    log.debug("context for %s (%s)", name or "?", relation)
+                    engine.provide_context(
                         unit_id=unit_id,
                         name=name.replace("|", "/"),
                         relation=relation,

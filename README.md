@@ -1,6 +1,6 @@
 # voicenpc for Arma 3
 
-Hold Right Shift, talk to your AI squadmate, and they answer in side chat.
+Hold Right Shift, talk to your AI squadmate, and they answer in chat under their own name.
 
 - Players: read [PLAYER-README.txt](PLAYER-README.txt). It ships inside the release zip as `README.txt`.
 - Developers: read on.
@@ -63,7 +63,7 @@ It refuses to finish if `config.json` or your API key would end up in the releas
 | Companion | `cd companion; python -m pytest tests` |
 | DLL (build it first) | `cd dll; python -m pytest tests` |
 | Mod function list and PBO packer | `python -m pytest tools` |
-| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py` |
+| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py commands.py roster.py` |
 
 ## Release test checklist
 
@@ -83,8 +83,13 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 **In game** (BattlEye off, `@voicenpc` ticked, singleplayer or Editor Preview, AI soldier in your group)
 - [ ] "voicenpc loaded" appears in chat at mission start.
 - [ ] Companion start shows the talk key. Press a key, choose F, and within ~10 s chat says "talk key is now F" and F works.
-- [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds (side chat for friendlies, chat with name for enemies and civilians).
-- [ ] Standing more than `talk_range_m` away and pressing the key says "no one close enough to talk to".
+- [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds, in chat as "<real name>: text" (never the squad callsign).
+- [ ] Say a squadmate's name ("Miller, what do you see?") while standing 150 m from them and not looking at them. Miller answers. Two squadmates with the same name make the NPC ask "Which Miller?".
+- [ ] Say "hold fire", "open fire", "crouch", "stand up", "get down", "follow me", "regroup", "column", "wedge", "move here", "hold position". Each one runs at once and the companion log shows no Gemini request.
+- [ ] Press T (the mark key) on an enemy: a red circle with its type appears over it. Ask a squadmate "who is that?" and "where is it?": they answer with type, grid, bearing and distance. Press T on the same unit to clear the mark.
+- [ ] Stand near a civilian and an enemy vehicle and ask "what do you see?" and "any civilians around?": the replies describe them, with weapon and crew where known.
+- [ ] Ask "what's the best attack?": the answer is one concrete action with cover and a bearing.
+- [ ] Standing more than `talk_range_m` away from everyone, with no AI squadmate alive, and pressing the key says "no one close enough to talk to". With a squadmate alive, the key starts listening and a sentence naming nobody gets "No one to talk to."
 - [ ] Two NPCs in range: looking at one talks to that one.
 - [ ] "Where are the enemies?" gets direction, distance and grid that match what you see. "How many rounds have you got?" matches the magazine.
 - [ ] "What time is it? Where are we?" is correct. "How should we take that hill?" uses the real terrain.
@@ -103,18 +108,29 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 
 | Mod call | Companion route | Reply |
 |---|---|---|
-| `"vocal_bridge" callExtension "config"` | `POST /config` | `[dik,"key name",range_m]` |
+| `"vocal_bridge" callExtension "config"` | `POST /config` | `[dik,"key name",range_m,mark_dik,"mark key name"]` |
 | `"vocal_bridge" callExtension "start\|<id>\|<unit>"` | `POST /start` | `ok` or `error\|<message>` |
 | `"vocal_bridge" callExtension "stop\|<id>\|<unit>\|<relation>\|<situation>"` | `POST /stop` | `ok` or `error\|<message>` |
-| `"vocal_bridge" callExtension "poll"` | `POST /poll` | `["<status>","<text>","<relation>"]` |
+| `"vocal_bridge" callExtension "context\|<id>\|<unit>\|<relation>\|<situation>"` | `POST /context` | `ok` or `error\|<message>` |
+| `"vocal_bridge" callExtension "poll"` | `POST /poll` | `["<status>","<text>","<relation>","<unit>","<action>","<unit id>"]` |
 
-`<relation>` is `friendly`, `enemy` or `civilian`. `<situation>` is the plain-text report built by `mod\functions\fn_buildContext.sqf`. Only the first four `|` separate fields, so the report may contain pipes. Statuses: `pending`, `reply`, `empty`, `error`, `idle`. The companion port is `port` in `config.json` (default 8765). The DLL uses the `VN_PORT` environment variable, default 8765.
+`<relation>` is `friendly`, `enemy` or `civilian`. `<situation>` is the plain-text report built by `mod\functions\fn_buildContext.sqf`. Only the first four `|` separate fields, so the report may contain pipes. The report sent with `stop` ends with a `ROSTER: <netId>=<name>;...` line listing the player's AI squad; the companion strips it before the model sees the report. `<id>` is empty when nobody was in talk range (the player is addressing a squadmate by name).
+
+Statuses: `pending`, `idle`, `reply`, `empty`, `error`, plus:
+
+- `command`: a spoken squad order. `<action>` is the order id (`companion\commands.py`), run by `mod\functions\fn_command.sqf`. No AI call is made.
+- `ask`: two squadmates share the spoken name; the text is "Which Miller?".
+- `nobody`: nobody was in range and no squadmate was named.
+- `need_context`: the player named a squadmate other than the one the mod picked. `<unit id>` is that unit's net id. The mod builds that unit's report, sends it with `context`, and keeps polling.
+
+The companion port is `port` in `config.json` (default 8765). The DLL uses the `VN_PORT` environment variable, default 8765.
 
 ## Tuning the NPCs
 
 - Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are in `companion\prompts.py`. Edit them in your editor and restart the companion.
-- Talk key and talk range: `ptt_key`, `ptt_key_name` and `talk_range_m` in `config.json`. The companion asks for a new talk key at each start. The mod picks up changes within about 10 s.
-- The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion always sends the NPC's own identity (YOU line) and the player's kit (PLAYER INVENTORY), and sends the other lines only when the player's words ask about them (`companion\context_slices.py`). The whole report is sent only when the player says "full report" or "sitrep".
+- Talk key, mark key and talk range: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) and `talk_range_m` in `config.json`. The companion asks for a new talk key at each start. The mod picks up changes within about 10 s.
+- Spoken squad orders are a phrase table in `companion\commands.py`. Add a phrase there, and a matching `case` in `mod\functions\fn_command.sqf`; `python -m pytest tools` checks every order has a case. Orders only match short speech (6 words or fewer) that is not a question.
+- The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion always sends the NPC's own identity (NAME and YOU lines), the unit the player marked (MARKED) and the player's kit (PLAYER INVENTORY), and sends the other lines only when the player's words ask about them (`companion\context_slices.py`; for example CIVILIANS for "civilians", "locals", "people"). The whole report is sent only when the player says "full report" or "sitrep".
 
 ## Things to know
 

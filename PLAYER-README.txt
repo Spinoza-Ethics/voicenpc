@@ -1,5 +1,5 @@
 VOICENPC for Arma 3
-Talk to your AI squadmates with your voice. They answer in side chat.
+Talk to your AI squadmates with your voice. They answer in chat under their own name.
 
 ====================================================================
 WHAT YOU NEED
@@ -46,14 +46,29 @@ PLAY (every time)
 
 4. Walk within 20 m of an AI soldier and look at them (or stand right
    next to them). Hold the talk key (Right Shift by default), speak,
-   then let go. Friendly soldiers answer in side chat. Enemies and
-   civilians answer in the chat with their name.
+   then let go. Everyone answers in the chat with their own name.
+
+   Talk to a squadmate by name from any distance: "Miller, what do
+   you see?" If two squadmates share a name, they ask which one.
+
+   Short orders run at once, without the AI: "hold fire", "open fire",
+   "crouch", "stand up", "get down", "follow me", "regroup", "column",
+   "line", "wedge", "vee", "echelon left", "echelon right", "move
+   here", "hold position". Say a name first to order one squadmate
+   ("Miller, get down").
+
+   Press T (the mark key) while looking at an enemy to mark them: a
+   red circle appears over them and your squad is told about them.
+   Then ask "who is that?" or "where is he?". Press T on them again to
+   clear the mark.
 
 5. Ask what you want to know, for example:
     - "Where are the enemies?"  (direction, distance, grid)
     - "How many rounds have you got?"
     - "What time is it? Where are we?"
     - "How should we take that hill?"  (advice uses the terrain)
+    - "What's the best attack?"  (one concrete action)
+    - "Any civilians around?"
    The AI only knows what it can see or has heard. It answers from
    its own point of view.
 
@@ -101,4 +116,5 @@ GOOD TO KNOW
 - Singleplayer only for now.
 - Settings live in config.json (open it with Notepad). For example
   "gemini_model" picks which Gemini model answers you, "ptt_key_name"
-  shows the talk key, and "talk_range_m" sets how close you must be.
+  shows the talk key, "mark_key_name" shows the mark key (T by
+  default), and "talk_range_m" sets how close you must be.

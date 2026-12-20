@@ -34,6 +34,9 @@ class CfgFunctions
             class dirText {};
             class buildContext {};
             class syncConfig {};
+            class command {};
+            class mark {};
+            class drawMarks {};
         };
     };
 };
