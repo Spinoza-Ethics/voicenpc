@@ -40,7 +40,7 @@ private _newRef = {
     if (_relation != "friendly") exitWith { "" };
     _refCount set [_prefix, (_refCount getOrDefault [_prefix, 0]) + 1];
     private _id = _prefix + str (_refCount get _prefix);
-    VN_markRefs set [_id, [_obj, getPosATL _obj, false]];
+    VN_markRefs set [_id, [_obj, getPosATL _obj, false, [_obj, [_obj] call _kindOf] call VN_fnc_markName]];
     _id
 };
 private _refTag = { params ["_id"]; if (_id == "") then { "" } else { " [ref " + _id + "]" } };
@@ -225,14 +225,14 @@ if (count _plParts == 0) then { _plParts = ["nothing"]; };
 // A ground mark is a point only: grid and bearing, no object details.
 if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind == "ground"}) then {
     private _gp = VN_markPos;
-    VN_markRefs set ["M", [objNull, _gp, true]];
+    VN_markRefs set ["M", [objNull, _gp, true, ""]];
     [(format ["MARKED: the player marked a point on the ground, %1, grid %2, altitude difference %3 m.",
         [_pos, _gp] call VN_fnc_dirText, mapGridPosition _gp, round ((_gp select 2) - (_pos select 2))]) + " [ref M]"] call _add;
 };
 if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind != "ground"}) then {
     private _m = VN_marked;
     private _mp = getPosATL _m;
-    VN_markRefs set ["M", [_m, _mp, false]];
+    VN_markRefs set ["M", [_m, _mp, false, VN_markedLabel]];
     private _mGrid = mapGridPosition _mp;
     private _mAlt = round ((_mp select 2) - (_pos select 2));
     private _mDir = [_pos, _mp] call VN_fnc_dirText;

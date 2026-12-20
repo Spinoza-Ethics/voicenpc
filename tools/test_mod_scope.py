@@ -169,7 +169,9 @@ def test_mark_ref_places_a_mark_on_the_stored_target_and_refuses_the_gone_and_un
     assert "VN_markRefs" in ref and "I can't find that one." in ref
     assert "That one is gone." in ref
     assert "isKindOf \"AllVehicles\"" in ref and "alive _obj" in ref
-    assert "[objNull, \"mark_at\", _pos] call VN_fnc_markAi" in ref
+    assert "[objNull, \"mark_at\", _pos, _label] call VN_fnc_markAi" in ref
+    assert "isNil \"VN_markRefs\"" in ref, "a reply before any report must refuse, not raise an error"
+    assert "VN_markRefs set [_id, [_obj, getPosATL _obj, false, " in _read("fn_buildContext.sqf"), "refs carry their label"
 
 
 def test_poll_reply_places_a_mark_for_a_mark_ref_reply():

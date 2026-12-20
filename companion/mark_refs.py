@@ -26,7 +26,7 @@ MARKED_TEXT = "Marked."
 
 
 def report_refs(report: str) -> frozenset[str]:
-    """Every ref the situation report offers, in the order they are needed."""
+    """Every ref the situation report offers, as a set."""
     return frozenset(REF_TAG.findall(report))
 
 
