@@ -46,8 +46,22 @@ COMMANDS: tuple[Command, ...] = (
     Command("formation_vee", "Vee.", ("vee", "form vee", "vee formation")),
     Command("formation_echelon_left", "Echelon left.", ("echelon left",)),
     Command("formation_echelon_right", "Echelon right.", ("echelon right",)),
+    Command("formation_stag_column", "Staggered column.", ("staggered column", "stag column", "stagger column")),
+    Command("formation_file", "File.", ("file formation", "form file")),
+    Command("formation_diamond", "Diamond.", ("diamond", "diamond formation")),
+    Command("speed_limited", "Slowing down.", ("slow down", "walking pace")),
+    Command("speed_normal", "Normal speed.", ("normal speed", "normal pace")),
+    Command("speed_full", "Full speed.", ("full speed", "double time", "sprint")),
     Command("hold_position", "Holding position.", ("hold position", "hold here", "stay here", "stay put", "stop", "halt")),
 )
+
+# Orders that apply to the whole squad, never to one unit. A named order of this kind
+# ("Miller, column") is routed to the team, because the game has no per-unit formation or speed.
+GROUP_LEVEL_PREFIXES = ("formation_", "speed_")
+
+
+def is_group_level(action: str) -> bool:
+    return action.startswith(GROUP_LEVEL_PREFIXES)
 
 # (phrase words, command), longest phrase first.
 _TABLE: tuple[tuple[tuple[str, ...], Command], ...] = tuple(

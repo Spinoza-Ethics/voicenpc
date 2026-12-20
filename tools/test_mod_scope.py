@@ -19,7 +19,8 @@ def test_command_handler_takes_a_scope_and_handles_unit_and_team():
     handler = _read("fn_command.sqf")
     assert re.search(r"params\s*\[[^\]]*\[\"_scope\"", handler), "fn_command.sqf must take a scope parameter"
     assert '_scope == "unit"' in handler
-    assert "Formations are for the whole team." in handler
+    assert "Group orders are for the whole team." in handler
+    assert '"speed"' in handler
     assert "setUnitCombatMode" in handler
 
 

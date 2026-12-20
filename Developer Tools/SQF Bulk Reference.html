@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arma 3 SQF — Bulk Modder Reference Sheets</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --panel: #161b22;
+      --panel-2: #1c222b;
+      --border: #2b3340;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #d99b26;
+      --accent-dim: rgba(217, 155, 38, 0.14);
+      --green: #3fb950;
+      --blue: #58a6ff;
+      --red: #f85149;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.45;
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    aside {
+      width: 270px;
+      flex-shrink: 0;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .brand {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .brand h1 {
+      font-size: 1rem;
+      margin: 0;
+      color: var(--accent);
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 6px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.84rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .nav-item:hover {
+      background: var(--panel-2);
+      border-color: var(--border);
+    }
+    .nav-count {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--bg);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    /* Main */
+    main {
+      flex: 1;
+      padding: 20px 24px 60px;
+      max-width: 1600px;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(14, 17, 22, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="text"], textarea, select {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      font-family: var(--sans);
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+    }
+    input:focus, textarea:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+    button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    button.primary {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+    .stats-bar span strong {
+      color: var(--text);
+      font-family: var(--mono);
+    }
+
+    /* Reference Sheet Category Blocks */
+    .sheet-section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+    .sheet-header {
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .sheet-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sheet-title h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+    .sheet-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Dense Bulk Table Mode */
+    .sheet-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    .sheet-table th {
+      text-align: left;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.25);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sheet-table td {
+      padding: 7px 12px;
+      border-bottom: 1px solid rgba(43, 51, 64, 0.55);
+      vertical-align: top;
+    }
+    .sheet-table tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .cmd-name {
+      font-family: var(--mono);
+      color: var(--blue);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .cmd-syntax {
+      font-family: var(--mono);
+      color: var(--green);
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .cmd-desc {
+      color: var(--text);
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    /* Ultra-Dense Multi-Column Sheet Mode */
+    .bulk-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 6px;
+      padding: 12px;
+    }
+    .bulk-chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 0.8rem;
+    }
+    .bulk-chip .cmd-name {
+      display: block;
+      margin-bottom: 2px;
+    }
+    .bulk-chip .cmd-syntax {
+      display: block;
+      font-size: 0.74rem;
+      margin-bottom: 2px;
+    }
+    .bulk-chip .cmd-desc {
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      width: 100%;
+      max-width: 780px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal h3 { margin: 0; color: var(--accent); }
+    .code-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      color: var(--green);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    textarea.import-area {
+      width: 100%;
+      min-height: 200px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--panel-2);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      z-index: 200;
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      body { flex-direction: column; }
+      aside { width: 100%; height: auto; position: static; }
+    }
+
+    @media print {
+      aside, .toolbar, .sheet-actions, .modal-backdrop, .toast { display: none !important; }
+      body { background: #fff; color: #000; }
+      main { padding: 0; max-width: 100%; }
+      .sheet-section { border: 1px solid #aaa; break-inside: avoid; background: #fff; }
+      .sheet-header { background: #eee; color: #000; }
+      .sheet-title h2, .cmd-name, .cmd-syntax, .cmd-desc { color: #000 !important; }
+    }
+  </style>
+</head>
+<body>
+
+<aside>
+  <div class="brand">
+    <h1>SQF Bulk Sheets</h1>
+    <p>Modder Reference (Objects Excluded)</p>
+  </div>
+  <div class="nav-list" id="sidebarNav"></div>
+  <div style="margin-top:auto; font-size:0.75rem; color:var(--muted); border-top:1px solid var(--border); padding-top:10px;">
+    Tip: Use <strong>Import All Game Commands</strong> to load all 2,500+ SQF commands directly from Arma 3's Debug Console.
+  </div>
+</aside>
+
+<main>
+  <div class="toolbar">
+    <input type="text" id="searchInput" placeholder="Filter commands, syntax, or descriptions (e.g. turret, waypoint, remoteExec)..." />
+    <select id="viewMode">
+      <option value="table">Table Reference Sheet</option>
+      <option value="grid">Ultra-Dense Bulk Grid</option>
+    </select>
+    <label class="toggle-pill" title="Requested exclusion: hides generic 3D Object / Prop manipulation commands">
+      <input type="checkbox" id="excludeObjects" checked />
+      Exclude Object Commands
+    </label>
+    <button class="primary" id="openImportBtn">+ Import All Game Commands (supportInfo)</button>
+    <button id="copyAllMdBtn">Copy All as Markdown</button>
+    <button onclick="window.print()">Print / Save PDF</button>
+  </div>
+
+  <div class="stats-bar" id="statsBar"></div>
+  <div id="sheetsContainer"></div>
+</main>
+
+<!-- Import Modal -->
+<div class="modal-backdrop" id="importModal">
+  <div class="modal">
+    <h3>Load 100% of Arma 3 SQF Commands (Including Active Mods)</h3>
+    <p style="margin:0; font-size:0.86rem; color:var(--muted);">
+      Because Arma 3 contains 2,500+ commands (plus mod commands), you can dump the exact canonical list from your game in 5 seconds:
+    </p>
+    <ol style="margin:0; padding-left:20px; font-size:0.85rem; color:var(--text);">
+      <li>Open Arma 3 Editor &rarr; Preview &rarr; Open <strong>Debug Console</strong> (ESC).</li>
+      <li>Paste and execute this in the Watch/Execute box:</li>
+    </ol>
+    <div class="code-box">
+      <span id="consoleCmd">copyToClipboard str (supportInfo "")</span>
+      <button onclick="copyText(document.getElementById('consoleCmd').textContent, 'Copied SQF command!')">Copy</button>
+    </div>
+    <p style="margin:0; font-size:0.84rem; color:var(--muted);">
+      3. Paste the clipboard output below (also accepts plain newline-separated command names):
+    </p>
+    <textarea class="import-area" id="importInput" placeholder='["b:a != b","u:abs x","n:allUnits",...]'></textarea>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button id="resetDbBtn">Reset to Built-in Curated Set</button>
+      <button onclick="closeModal()">Cancel</button>
+      <button class="primary" id="runImportBtn">Auto-Categorize &amp; Generate Bulk Sheets</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Curated core SQF dataset organized in bulk categories
+const CURATED_DATA = [
+  // ================= UNITS & AI =================
+  { cat: "Units & AI", name: "allUnits", syntax: "allUnits -> Array", desc: "Returns all alive units (men) in the mission." },
+  { cat: "Units & AI", name: "alive", syntax: "alive unit -> Boolean", desc: "Checks whether the unit is alive." },
+  { cat: "Units & AI", name: "damage", syntax: "damage unit -> Number", desc: "Returns overall damage (0 = healthy, 1 = dead)." },
+  { cat: "Units & AI", name: "setDamage", syntax: "unit setDamage dmg", desc: "Sets unit damage (0..1)." },
+  { cat: "Units & AI", name: "allowDamage", syntax: "unit allowDamage bool", desc: "Enables or disables damage (godmode when false)." },
+  { cat: "Units & AI", name: "getHitPointDamage", syntax: "unit getHitPointDamage hitPoint -> Number", desc: "Gets damage of a specific hitpoint (e.g. 'HitHead', 'HitLegs')." },
+  { cat: "Units & AI", name: "setHitPointDamage", syntax: "unit setHitPointDamage [hitPoint, dmg]", desc: "Sets damage on a specific unit hitpoint." },
+  { cat: "Units & AI", name: "lifeState", syntax: "lifeState unit -> String", desc: "Returns 'HEALTHY', 'INJURED', 'DEAD', 'DEAD-RESPAWN', or 'INCAPACITATED'." },
+  { cat: "Units & AI", name: "setUnconscious", syntax: "unit setUnconscious bool", desc: "Sets unit unconscious state." },
+  { cat: "Units & AI", name: "setCaptive", syntax: "unit setCaptive boolOrNum", desc: "Makes unit neutral/captive so AI enemies will not fire on them." },
+  { cat: "Units & AI", name: "captive", syntax: "captive unit -> Boolean", desc: "Checks if unit is marked as captive." },
+  { cat: "Units & AI", name: "stance", syntax: "stance unit -> String", desc: "Returns 'STAND', 'CROUCH', 'PRONE', 'SWIMMING', or 'UNDEFINED'." },
+  { cat: "Units & AI", name: "unitPos", syntax: "unitPos unit -> String", desc: "Returns AI ordered stance ('Up', 'Crouch', 'Down', 'Auto')." },
+  { cat: "Units & AI", name: "setUnitPos", syntax: "unit setUnitPos mode", desc: "Forces AI stance ('UP', 'MIDDLE', 'DOWN', 'AUTO')." },
+  { cat: "Units & AI", name: "playMove", syntax: "unit playMove anim", desc: "Queues an animation move smoothly." },
+  { cat: "Units & AI", name: "playMoveNow", syntax: "unit playMoveNow anim", desc: "Interrupts current animation and plays move." },
+  { cat: "Units & AI", name: "switchMove", syntax: "unit switchMove anim", desc: "Instantly switches unit animation without blending." },
+  { cat: "Units & AI", name: "playAction", syntax: "unit playAction action", desc: "Plays a gesture/action (e.g. 'Surrender', 'Medic')." },
+  { cat: "Units & AI", name: "setBehaviour", syntax: "unitOrGroup setBehaviour mode", desc: "Sets AI behaviour: 'CARELESS', 'SAFE', 'AWARE', 'COMBAT', 'STEALTH'." },
+  { cat: "Units & AI", name: "behaviour", syntax: "behaviour unit -> String", desc: "Returns unit's current AI behaviour." },
+  { cat: "Units & AI", name: "setCombatMode", syntax: "unitOrGroup setCombatMode mode", desc: "Sets ROE: 'BLUE', 'GREEN', 'WHITE', 'YELLOW', 'RED'." },
+  { cat: "Units & AI", name: "combatMode", syntax: "combatMode unitOrGroup -> String", desc: "Returns current engagement rules." },
+  { cat: "Units & AI", name: "setSkill", syntax: "unit setSkill skillOrArray", desc: "Sets overall or sub-skill (aimingAccuracy, spotDistance, courage, etc.)." },
+  { cat: "Units & AI", name: "skill", syntax: "skill unit -> Number", desc: "Returns base AI skill (0..1)." },
+  { cat: "Units & AI", name: "disableAI", syntax: "unit disableAI feature", desc: "Disables AI subsystem ('TARGET', 'AUTOTARGET', 'MOVE', 'ANIM', 'FSM', 'PATH', 'ALL')." },
+  { cat: "Units & AI", name: "enableAI", syntax: "unit enableAI feature", desc: "Re-enables a disabled AI subsystem." },
+  { cat: "Units & AI", name: "getFatigue", syntax: "getFatigue unit -> Number", desc: "Returns unit fatigue (0..1)." },
+  { cat: "Units & AI", name: "setFatigue", syntax: "unit setFatigue val", desc: "Sets unit fatigue (0..1)." },
+  { cat: "Units & AI", name: "enableStamina", syntax: "unit enableStamina bool", desc: "Enables or disables Arma 3 stamina system for unit." },
+  { cat: "Units & AI", name: "setCustomAimCoef", syntax: "unit setCustomAimCoef coef", desc: "Scales weapon sway multiplier." },
+  { cat: "Units & AI", name: "setUnitRecoilCoefficient", syntax: "unit setUnitRecoilCoefficient coef", desc: "Scales weapon recoil multiplier." },
+  { cat: "Units & AI", name: "setUnitTrait", syntax: "unit setUnitTrait [trait, val, isCustom]", desc: "Sets traits ('Medic', 'Engineer', 'ExplosiveSpecialist', 'camouflageCoef', 'audibleCoef')." },
+  { cat: "Units & AI", name: "getUnitTrait", syntax: "unit getUnitTrait trait -> Any", desc: "Returns unit trait value." },
+  { cat: "Units & AI", name: "side", syntax: "side unit -> Side", desc: "Returns unit side (west, east, independent, civilian)." },
+  { cat: "Units & AI", name: "rating", syntax: "rating unit -> Number", desc: "Returns unit rating (< -2000 makes unit renegade)." },
+  { cat: "Units & AI", name: "addRating", syntax: "unit addRating val", desc: "Adds or subtracts rating." },
+  { cat: "Units & AI", name: "rank", syntax: "rank unit -> String", desc: "Returns rank ('PRIVATE' .. 'COLONEL')." },
+  { cat: "Units & AI", name: "setRank", syntax: "unit setRank rankStr", desc: "Sets unit rank." },
+  { cat: "Units & AI", name: "name", syntax: "name unit -> String", desc: "Returns unit's profile/in-game name." },
+  { cat: "Units & AI", name: "doMove", syntax: "unitOrArray doMove pos", desc: "Orders AI unit(s) to move to position." },
+  { cat: "Units & AI", name: "moveTo", syntax: "unit moveTo pos", desc: "Low-level FSM move order." },
+  { cat: "Units & AI", name: "doStop", syntax: "doStop unitOrArray", desc: "Stops AI unit from following formation." },
+  { cat: "Units & AI", name: "doFollow", syntax: "unitOrArray doFollow leader", desc: "Orders AI to rejoin formation." },
+  { cat: "Units & AI", name: "doTarget", syntax: "unit doTarget target", desc: "Orders AI to aim at target." },
+  { cat: "Units & AI", name: "doFire", syntax: "unit doFire target", desc: "Orders AI to engage target." },
+  { cat: "Units & AI", name: "doWatch", syntax: "unitOrArray doWatch posOrTarget", desc: "Orders AI to watch a position or target." },
+  { cat: "Units & AI", name: "lookAt", syntax: "unit lookAt posOrTarget", desc: "Makes unit turn head/look at position." },
+  { cat: "Units & AI", name: "doSuppressiveFire", syntax: "unit doSuppressiveFire target", desc: "Orders AI to lay suppressive fire." },
+  { cat: "Units & AI", name: "forceSpeed", syntax: "unit forceSpeed speed", desc: "Forces movement speed in m/s (-1 resets)." },
+  { cat: "Units & AI", name: "limitSpeed", syntax: "unit limitSpeed speed", desc: "Limits max movement speed in km/h." },
+  { cat: "Units & AI", name: "setSuppression", syntax: "unit setSuppression val", desc: "Sets AI suppression level (0..1)." },
+  { cat: "Units & AI", name: "getSuppression", syntax: "getSuppression unit -> Number", desc: "Gets current suppression level (0..1)." },
+  { cat: "Units & AI", name: "fleeing", syntax: "fleeing unit -> Boolean", desc: "Checks if AI is currently fleeing." },
+  { cat: "Units & AI", name: "allowFleeing", syntax: "unitOrGroup allowFleeing coef", desc: "Sets cowardice threshold (0 = never flee)." },
+
+  // ================= VEHICLES, CREW & TURRETS =================
+  { cat: "Vehicles, Crew & Turrets", name: "vehicles", syntax: "vehicles -> Array", desc: "Returns all vehicles in the mission (includes empty & static weapons)." },
+  { cat: "Vehicles, Crew & Turrets", name: "vehicle", syntax: "vehicle unit -> Vehicle", desc: "Returns the vehicle the unit is inside (or unit itself if on foot)." },
+  { cat: "Vehicles, Crew & Turrets", name: "crew", syntax: "crew veh -> Array", desc: "Returns all units currently inside the vehicle." },
+  { cat: "Vehicles, Crew & Turrets", name: "fullCrew", syntax: "fullCrew [veh, filter, includeEmpty] -> Array", desc: "Detailed crew info: [unit, role, cargoIndex, turretPath, isPersonTurret]." },
+  { cat: "Vehicles, Crew & Turrets", name: "driver", syntax: "driver veh -> Unit", desc: "Returns current driver of vehicle." },
+  { cat: "Vehicles, Crew & Turrets", name: "gunner", syntax: "gunner veh -> Unit", desc: "Returns primary gunner of vehicle." },
+  { cat: "Vehicles, Crew & Turrets", name: "commander", syntax: "commander veh -> Unit", desc: "Returns commander of vehicle." },
+  { cat: "Vehicles, Crew & Turrets", name: "effectiveCommander", syntax: "effectiveCommander veh -> Unit", desc: "Returns who is effectively commanding the vehicle." },
+  { cat: "Vehicles, Crew & Turrets", name: "turretUnit", syntax: "veh turretUnit turretPath -> Unit", desc: "Returns unit occupying a specific turret path (e.g. [0])." },
+  { cat: "Vehicles, Crew & Turrets", name: "allTurrets", syntax: "allTurrets [veh, includeFFV] -> Array", desc: "Returns all turret paths of a vehicle." },
+  { cat: "Vehicles, Crew & Turrets", name: "assignAsDriver", syntax: "unit assignAsDriver veh", desc: "Assigns AI unit to driver seat." },
+  { cat: "Vehicles, Crew & Turrets", name: "assignAsGunner", syntax: "unit assignAsGunner veh", desc: "Assigns AI unit to gunner seat." },
+  { cat: "Vehicles, Crew & Turrets", name: "assignAsCommander", syntax: "unit assignAsCommander veh", desc: "Assigns AI unit to commander seat." },
+  { cat: "Vehicles, Crew & Turrets", name: "assignAsCargo", syntax: "unit assignAsCargo veh", desc: "Assigns AI unit to passenger cargo seat." },
+  { cat: "Vehicles, Crew & Turrets", name: "assignAsTurret", syntax: "unit assignAsTurret [veh, turretPath]", desc: "Assigns AI unit to a specific turret." },
+  { cat: "Vehicles, Crew & Turrets", name: "moveInDriver", syntax: "unit moveInDriver veh", desc: "Teleports unit immediately into driver seat." },
+  { cat: "Vehicles, Crew & Turrets", name: "moveInGunner", syntax: "unit moveInGunner veh", desc: "Teleports unit immediately into gunner seat." },
+  { cat: "Vehicles, Crew & Turrets", name: "moveInCommander", syntax: "unit moveInCommander veh", desc: "Teleports unit immediately into commander seat." },
+  { cat: "Vehicles, Crew & Turrets", name: "moveInCargo", syntax: "unit moveInCargo veh", desc: "Teleports unit immediately into cargo." },
+  { cat: "Vehicles, Crew & Turrets", name: "moveInTurret", syntax: "unit moveInTurret [veh, turretPath]", desc: "Teleports unit immediately into turret." },
+  { cat: "Vehicles, Crew & Turrets", name: "moveInAny", syntax: "unit moveInAny veh -> Boolean", desc: "Teleports unit into any available seat." },
+  { cat: "Vehicles, Crew & Turrets", name: "leaveVehicle", syntax: "groupOrUnit leaveVehicle veh", desc: "Unassigns and orders units to disembark." },
+  { cat: "Vehicles, Crew & Turrets", name: "fuel", syntax: "fuel veh -> Number", desc: "Returns current fuel level (0..1)." },
+  { cat: "Vehicles, Crew & Turrets", name: "setFuel", syntax: "veh setFuel val", desc: "Sets vehicle fuel (0..1)." },
+  { cat: "Vehicles, Crew & Turrets", name: "setFuelConsumptionCoef", syntax: "veh setFuelConsumptionCoef coef", desc: "Modifies fuel burn rate." },
+  { cat: "Vehicles, Crew & Turrets", name: "engineOn", syntax: "veh engineOn bool", desc: "Turns vehicle engine on or off." },
+  { cat: "Vehicles, Crew & Turrets", name: "isEngineOn", syntax: "isEngineOn veh -> Boolean", desc: "Checks if engine is running." },
+  { cat: "Vehicles, Crew & Turrets", name: "setPilotLight", syntax: "veh setPilotLight bool", desc: "Toggles vehicle headlights." },
+  { cat: "Vehicles, Crew & Turrets", name: "setCollisionLight", syntax: "veh setCollisionLight bool", desc: "Toggles aircraft collision lights." },
+  { cat: "Vehicles, Crew & Turrets", name: "lock", syntax: "veh lock mode", desc: "Locks vehicle: 0 (unlocked), 1 (default), 2 (locked), 3 (locked for player)." },
+  { cat: "Vehicles, Crew & Turrets", name: "locked", syntax: "locked veh -> Number", desc: "Returns vehicle lock state." },
+  { cat: "Vehicles, Crew & Turrets", name: "lockDriver", syntax: "veh lockDriver bool", desc: "Locks/unlocks driver seat." },
+  { cat: "Vehicles, Crew & Turrets", name: "lockTurret", syntax: "veh lockTurret [turretPath, bool]", desc: "Locks/unlocks specific turret." },
+  { cat: "Vehicles, Crew & Turrets", name: "lockCargo", syntax: "veh lockCargo [index, bool]", desc: "Locks/unlocks cargo seats." },
+  { cat: "Vehicles, Crew & Turrets", name: "emptyPositions", syntax: "veh emptyPositions role -> Number", desc: "Counts free seats for 'Commander', 'Driver', 'Gunner', or 'Cargo'." },
+  { cat: "Vehicles, Crew & Turrets", name: "getAllHitPointsDamage", syntax: "getAllHitPointsDamage veh -> Array", desc: "Returns [hitPointNames, selectionNames, damageValues]." },
+  { cat: "Vehicles, Crew & Turrets", name: "setVehicleAmmo", syntax: "veh setVehicleAmmo val", desc: "Sets ammo ratio (0..1) for all vehicle weapons." },
+  { cat: "Vehicles, Crew & Turrets", name: "setVehicleAmmoDef", syntax: "veh setVehicleAmmoDef val", desc: "Resets default vehicle ammo ratio." },
+  { cat: "Vehicles, Crew & Turrets", name: "weaponsTurret", syntax: "veh weaponsTurret turretPath -> Array", desc: "Lists weapons mounted on turret." },
+  { cat: "Vehicles, Crew & Turrets", name: "magazinesTurret", syntax: "veh magazinesTurret turretPath -> Array", desc: "Lists magazines on turret." },
+  { cat: "Vehicles, Crew & Turrets", name: "addMagazineTurret", syntax: "veh addMagazineTurret [mag, turretPath, ammoCount]", desc: "Adds magazine to a vehicle turret." },
+  { cat: "Vehicles, Crew & Turrets", name: "removeMagazineTurret", syntax: "veh removeMagazineTurret [mag, turretPath]", desc: "Removes magazine from turret." },
+  { cat: "Vehicles, Crew & Turrets", name: "setPylonLoadout", syntax: "veh setPylonLoadout [pylon, mag, forced, turret]", desc: "Configures aircraft pylon weapon." },
+  { cat: "Vehicles, Crew & Turrets", name: "getPylonMagazines", syntax: "getPylonMagazines veh -> Array", desc: "Returns magazines currently on pylons." },
+  { cat: "Vehicles, Crew & Turrets", name: "setSlingLoad", syntax: "heli setSlingLoad cargo -> Boolean", desc: "Attaches cargo to helicopter sling." },
+  { cat: "Vehicles, Crew & Turrets", name: "getSlingLoad", syntax: "getSlingLoad heli -> Object", desc: "Returns currently sling-loaded cargo." },
+  { cat: "Vehicles, Crew & Turrets", name: "canSlingLoad", syntax: "heli canSlingLoad cargo -> Boolean", desc: "Checks if helicopter can sling-load cargo." },
+  { cat: "Vehicles, Crew & Turrets", name: "ropeCreate", syntax: "ropeCreate [obj1, mem1, obj2, mem2, len]", desc: "Creates physics rope between points." },
+  { cat: "Vehicles, Crew & Turrets", name: "speed", syntax: "speed veh -> Number", desc: "Returns speed in km/h." },
+  { cat: "Vehicles, Crew & Turrets", name: "velocity", syntax: "velocity veh -> Vector3D", desc: "Returns velocity vector [vx, vy, vz] in m/s." },
+  { cat: "Vehicles, Crew & Turrets", name: "setVelocity", syntax: "veh setVelocity [vx, vy, vz]", desc: "Sets world-space velocity in m/s." },
+  { cat: "Vehicles, Crew & Turrets", name: "setVelocityModelSpace", syntax: "veh setVelocityModelSpace [vx, vy, vz]", desc: "Sets velocity relative to vehicle orientation." },
+  { cat: "Vehicles, Crew & Turrets", name: "listVehicleSensors", syntax: "listVehicleSensors veh -> Array", desc: "Lists active/installed vehicle sensors." },
+  { cat: "Vehicles, Crew & Turrets", name: "enableVehicleSensor", syntax: "veh enableVehicleSensor [sensor, bool]", desc: "Enables/disables a sensor component." },
+  { cat: "Vehicles, Crew & Turrets", name: "setVehicleRadar", syntax: "veh setVehicleRadar mode", desc: "0 = default, 1 = force on, 2 = force off." },
+  { cat: "Vehicles, Crew & Turrets", name: "isCollisionLightOn", syntax: "isCollisionLightOn veh -> Boolean", desc: "Checks collision light state." },
+
+  // ================= GROUPS & WAYPOINTS =================
+  { cat: "Groups & Waypoints", name: "allGroups", syntax: "allGroups -> Array", desc: "Returns all active groups in mission." },
+  { cat: "Groups & Waypoints", name: "createGroup", syntax: "createGroup [side, deleteWhenEmpty] -> Group", desc: "Creates a new group on specified side." },
+  { cat: "Groups & Waypoints", name: "deleteGroup", syntax: "deleteGroup grp", desc: "Deletes an empty group." },
+  { cat: "Groups & Waypoints", name: "group", syntax: "group unit -> Group", desc: "Returns unit's group." },
+  { cat: "Groups & Waypoints", name: "units", syntax: "units grpOrSide -> Array", desc: "Returns array of units in group (or side)." },
+  { cat: "Groups & Waypoints", name: "leader", syntax: "leader grp -> Unit", desc: "Returns group leader." },
+  { cat: "Groups & Waypoints", name: "selectLeader", syntax: "grp selectLeader unit", desc: "Assigns new leader to group." },
+  { cat: "Groups & Waypoints", name: "join", syntax: "unitsArray join grp", desc: "Joins units to group (with radio announcement)." },
+  { cat: "Groups & Waypoints", name: "joinSilent", syntax: "unitsArray joinSilent grp", desc: "Joins units to group silently." },
+  { cat: "Groups & Waypoints", name: "setFormation", syntax: "grp setFormation form", desc: "'COLUMN', 'STAG COLUMN', 'WEDGE', 'ECH LEFT', 'ECH RIGHT', 'VEE', 'LINE', 'FILE', 'DIAMOND'." },
+  { cat: "Groups & Waypoints", name: "formation", syntax: "formation grp -> String", desc: "Returns group's current formation." },
+  { cat: "Groups & Waypoints", name: "setSpeedMode", syntax: "grp setSpeedMode mode", desc: "'LIMITED', 'NORMAL', or 'FULL'." },
+  { cat: "Groups & Waypoints", name: "speedMode", syntax: "speedMode grp -> String", desc: "Returns group's speed mode." },
+  { cat: "Groups & Waypoints", name: "setGroupId", syntax: "grp setGroupId [callsign]", desc: "Sets custom radio callsign for group." },
+  { cat: "Groups & Waypoints", name: "groupId", syntax: "groupId grp -> String", desc: "Returns group's callsign." },
+  { cat: "Groups & Waypoints", name: "addWaypoint", syntax: "grp addWaypoint [pos, radius, index, name] -> Waypoint", desc: "Creates a waypoint for group." },
+  { cat: "Groups & Waypoints", name: "deleteWaypoint", syntax: "deleteWaypoint wp", desc: "Deletes a waypoint [group, index]." },
+  { cat: "Groups & Waypoints", name: "waypoints", syntax: "waypoints grp -> Array", desc: "Returns all waypoints of group." },
+  { cat: "Groups & Waypoints", name: "currentWaypoint", syntax: "currentWaypoint grp -> Number", desc: "Returns index of active waypoint." },
+  { cat: "Groups & Waypoints", name: "setCurrentWaypoint", syntax: "grp setCurrentWaypoint wp", desc: "Sets active waypoint [group, index]." },
+  { cat: "Groups & Waypoints", name: "setWaypointType", syntax: "wp setWaypointType type", desc: "'MOVE', 'DESTROY', 'GETIN', 'SAD', 'JOIN', 'LEADER', 'GETOUT', 'CYCLE', 'LOAD', 'UNLOAD', 'HOLD', 'SENTRY', 'GUARD', 'TALK', 'SCRIPTED', 'SUPPORT', 'GETIN NEAREST', 'DISMISS', 'LOITER'." },
+  { cat: "Groups & Waypoints", name: "setWaypointBehaviour", syntax: "wp setWaypointBehaviour mode", desc: "Sets behaviour upon reaching waypoint." },
+  { cat: "Groups & Waypoints", name: "setWaypointCombatMode", syntax: "wp setWaypointCombatMode mode", desc: "Sets ROE upon reaching waypoint." },
+  { cat: "Groups & Waypoints", name: "setWaypointSpeed", syntax: "wp setWaypointSpeed mode", desc: "Sets speed mode at waypoint." },
+  { cat: "Groups & Waypoints", name: "setWaypointFormation", syntax: "wp setWaypointFormation form", desc: "Sets formation at waypoint." },
+  { cat: "Groups & Waypoints", name: "setWaypointStatements", syntax: "wp setWaypointStatements [cond, code]", desc: "Sets completion condition & on-activation SQF string." },
+  { cat: "Groups & Waypoints", name: "setWaypointTimeout", syntax: "wp setWaypointTimeout [min, mid, max]", desc: "Wait duration before advancing to next waypoint." },
+  { cat: "Groups & Waypoints", name: "setWaypointCompletionRadius", syntax: "wp setWaypointCompletionRadius meters", desc: "Completion radius in meters." },
+  { cat: "Groups & Waypoints", name: "synchronizeWaypoint", syntax: "wp synchronizeWaypoint [wp2, ...]", desc: "Synchronizes waypoints across groups." },
+
+  // ================= WEAPONS, GEAR & BALLISTICS =================
+  { cat: "Weapons, Gear & Ballistics", name: "weapons", syntax: "weapons unit -> Array", desc: "Returns all weapon classnames carried." },
+  { cat: "Weapons, Gear & Ballistics", name: "primaryWeapon", syntax: "primaryWeapon unit -> String", desc: "Returns primary rifle/weapon classname." },
+  { cat: "Weapons, Gear & Ballistics", name: "secondaryWeapon", syntax: "secondaryWeapon unit -> String", desc: "Returns launcher classname." },
+  { cat: "Weapons, Gear & Ballistics", name: "handgunWeapon", syntax: "handgunWeapon unit -> String", desc: "Returns pistol classname." },
+  { cat: "Weapons, Gear & Ballistics", name: "currentWeapon", syntax: "currentWeapon unit -> String", desc: "Returns currently selected weapon." },
+  { cat: "Weapons, Gear & Ballistics", name: "addWeapon", syntax: "unit addWeapon weaponClass", desc: "Equips weapon." },
+  { cat: "Weapons, Gear & Ballistics", name: "removeWeapon", syntax: "unit removeWeapon weaponClass", desc: "Removes weapon." },
+  { cat: "Weapons, Gear & Ballistics", name: "addPrimaryWeaponItem", syntax: "unit addPrimaryWeaponItem item", desc: "Attaches optic/muzzle/rail/bipod to primary weapon." },
+  { cat: "Weapons, Gear & Ballistics", name: "magazines", syntax: "magazines unit -> Array", desc: "Returns array of magazine classnames." },
+  { cat: "Weapons, Gear & Ballistics", name: "magazinesAmmo", syntax: "magazinesAmmo unit -> Array", desc: "Returns [[magClass, ammoCount], ...]." },
+  { cat: "Weapons, Gear & Ballistics", name: "addMagazine", syntax: "unit addMagazine [mag, ammoCount]", desc: "Adds a magazine (optionally with custom ammo count)." },
+  { cat: "Weapons, Gear & Ballistics", name: "addMagazines", syntax: "unit addMagazines [mag, count]", desc: "Adds multiple magazines at once." },
+  { cat: "Weapons, Gear & Ballistics", name: "removeMagazine", syntax: "unit removeMagazine mag", desc: "Removes one magazine." },
+  { cat: "Weapons, Gear & Ballistics", name: "ammo", syntax: "unit ammo weaponClass -> Number", desc: "Returns rounds remaining in current magazine of weapon." },
+  { cat: "Weapons, Gear & Ballistics", name: "setAmmo", syntax: "unit setAmmo [weapon, count]", desc: "Sets ammo count in loaded magazine." },
+  { cat: "Weapons, Gear & Ballistics", name: "reload", syntax: "reload unit", desc: "Forces unit to reload current weapon." },
+  { cat: "Weapons, Gear & Ballistics", name: "forceWeaponFire", syntax: "unit forceWeaponFire [muzzle, mode]", desc: "Forces unit/vehicle to fire weapon." },
+  { cat: "Weapons, Gear & Ballistics", name: "weaponState", syntax: "weaponState [unit, turret] -> Array", desc: "Returns [weapon, muzzle, firemode, mag, ammoCount, reloadPhase]." },
+  { cat: "Weapons, Gear & Ballistics", name: "getUnitLoadout", syntax: "getUnitLoadout unit -> Array", desc: "Exports full serialized loadout array." },
+  { cat: "Weapons, Gear & Ballistics", name: "setUnitLoadout", syntax: "unit setUnitLoadout [loadout, rearm]", desc: "Applies full serialized loadout array." },
+  { cat: "Weapons, Gear & Ballistics", name: "uniform", syntax: "uniform unit -> String", desc: "Returns uniform classname." },
+  { cat: "Weapons, Gear & Ballistics", name: "vest", syntax: "vest unit -> String", desc: "Returns vest classname." },
+  { cat: "Weapons, Gear & Ballistics", name: "backpack", syntax: "backpack unit -> String", desc: "Returns backpack classname." },
+  { cat: "Weapons, Gear & Ballistics", name: "headgear", syntax: "headgear unit -> String", desc: "Returns helmet/hat classname." },
+  { cat: "Weapons, Gear & Ballistics", name: "forceAddUniform", syntax: "unit forceAddUniform uniformClass", desc: "Adds uniform regardless of faction." },
+  { cat: "Weapons, Gear & Ballistics", name: "addVest", syntax: "unit addVest vestClass", desc: "Equips vest." },
+  { cat: "Weapons, Gear & Ballistics", name: "addBackpack", syntax: "unit addBackpack backpackClass", desc: "Equips backpack." },
+  { cat: "Weapons, Gear & Ballistics", name: "addHeadgear", syntax: "unit addHeadgear headgearClass", desc: "Equips headgear." },
+  { cat: "Weapons, Gear & Ballistics", name: "addItem", syntax: "unit addItem itemClass", desc: "Adds item into available inventory container." },
+  { cat: "Weapons, Gear & Ballistics", name: "removeItem", syntax: "unit removeItem itemClass", desc: "Removes item from inventory." },
+  { cat: "Weapons, Gear & Ballistics", name: "linkItem", syntax: "unit linkItem itemClass", desc: "Equips assigned item (NVG, Map, GPS, Radio, Compass)." },
+  { cat: "Weapons, Gear & Ballistics", name: "unlinkItem", syntax: "unit unlinkItem itemClass", desc: "Unequips assigned item." },
+  { cat: "Weapons, Gear & Ballistics", name: "assignedItems", syntax: "assignedItems unit -> Array", desc: "Returns equipped linked items." },
+
+  // ================= PLAYER, CAMERA & INPUT =================
+  { cat: "Player, Camera & Input", name: "player", syntax: "player -> Unit", desc: "Returns local player unit (objNull on dedicated server)." },
+  { cat: "Player, Camera & Input", name: "isPlayer", syntax: "isPlayer unit -> Boolean", desc: "Checks if unit is controlled by a human player." },
+  { cat: "Player, Camera & Input", name: "allPlayers", syntax: "allPlayers -> Array", desc: "Returns all connected player units." },
+  { cat: "Player, Camera & Input", name: "selectPlayer", syntax: "selectPlayer unit", desc: "Switches local player control to another unit." },
+  { cat: "Player, Camera & Input", name: "cameraView", syntax: "cameraView -> String", desc: "Returns 'INTERNAL', 'EXTERNAL', 'GUNNER', or 'GROUP'." },
+  { cat: "Player, Camera & Input", name: "switchCamera", syntax: "unit switchCamera mode", desc: "Switches camera view mode." },
+  { cat: "Player, Camera & Input", name: "camCreate", syntax: "camCreate [type, pos] -> Camera", desc: "Creates scripted camera ('camera' or 'camcurator')." },
+  { cat: "Player, Camera & Input", name: "camDestroy", syntax: "camDestroy cam", desc: "Destroys scripted camera." },
+  { cat: "Player, Camera & Input", name: "cameraEffect", syntax: "cam cameraEffect [name, pos]", desc: "Activates/deactivates camera view ('Internal', 'Terminate', 'BACK')." },
+  { cat: "Player, Camera & Input", name: "camCommit", syntax: "cam camCommit seconds", desc: "Applies camera target/FOV/position changes over time." },
+  { cat: "Player, Camera & Input", name: "cursorTarget", syntax: "cursorTarget -> Object", desc: "Returns known target under player crosshair." },
+  { cat: "Player, Camera & Input", name: "cursorObject", syntax: "cursorObject -> Object", desc: "Returns exact geometry under crosshair." },
+  { cat: "Player, Camera & Input", name: "addAction", syntax: "target addAction [title, script, args, priority, showWin, hideOnUse, shortcut, cond, radius]", desc: "Adds scroll-wheel action." },
+  { cat: "Player, Camera & Input", name: "removeAction", syntax: "target removeAction id", desc: "Removes scroll-wheel action by ID." },
+  { cat: "Player, Camera & Input", name: "removeAllActions", syntax: "removeAllActions target", desc: "Removes all scroll-wheel actions from target." },
+  { cat: "Player, Camera & Input", name: "action", syntax: "unit action [actionName, ...]", desc: "Triggers built-in engine action (e.g. 'Eject', 'LightOn', 'EngineOn')." },
+  { cat: "Player, Camera & Input", name: "actionKeys", syntax: "actionKeys actionName -> Array", desc: "Returns DIK keycodes bound to an action." },
+  { cat: "Player, Camera & Input", name: "inputAction", syntax: "inputAction actionName -> Number", desc: "Returns analog/digital input state (0..1)." },
+  { cat: "Player, Camera & Input", name: "showHUD", syntax: "showHUD [hud, info, radar, compass, direction, menu, group, cursors, panels, killed]", desc: "Shows/hides HUD elements." },
+
+  // ================= MULTIPLAYER, LOCALITY & EVENTS =================
+  { cat: "Multiplayer, Locality & Events", name: "isServer", syntax: "isServer -> Boolean", desc: "True on dedicated server or hosted MP/SP host." },
+  { cat: "Multiplayer, Locality & Events", name: "isDedicated", syntax: "isDedicated -> Boolean", desc: "True only on headless/dedicated server." },
+  { cat: "Multiplayer, Locality & Events", name: "hasInterface", syntax: "hasInterface -> Boolean", desc: "True on clients & listen-server host (false on dedicated/HC)." },
+  { cat: "Multiplayer, Locality & Events", name: "isMultiplayer", syntax: "isMultiplayer -> Boolean", desc: "True in MP session." },
+  { cat: "Multiplayer, Locality & Events", name: "local", syntax: "local entity -> Boolean", desc: "True if entity/group is simulated on this machine." },
+  { cat: "Multiplayer, Locality & Events", name: "owner", syntax: "owner entity -> Number", desc: "Returns clientOwner ID owning the entity (server only)." },
+  { cat: "Multiplayer, Locality & Events", name: "clientOwner", syntax: "clientOwner -> Number", desc: "Returns local machine network ID." },
+  { cat: "Multiplayer, Locality & Events", name: "remoteExec", syntax: "[params, funcName, targets, JIP] remoteExec ...", desc: "Executes function/command over network (targets: 0=all, 2=server, -2=clients, obj/side/group)." },
+  { cat: "Multiplayer, Locality & Events", name: "remoteExecCall", syntax: "[params, funcName, targets, JIP] remoteExecCall ...", desc: "Unscheduled immediate remoteExec." },
+  { cat: "Multiplayer, Locality & Events", name: "publicVariable", syntax: "publicVariable varName", desc: "Broadcasts global variable value to all machines." },
+  { cat: "Multiplayer, Locality & Events", name: "publicVariableServer", syntax: "publicVariableServer varName", desc: "Sends global variable value to server only." },
+  { cat: "Multiplayer, Locality & Events", name: "publicVariableClient", syntax: "clientID publicVariableClient varName", desc: "Sends global variable value to specific client." },
+  { cat: "Multiplayer, Locality & Events", name: "addPublicVariableEventHandler", syntax: "varName addPublicVariableEventHandler code", desc: "Fires when variable is updated via publicVariable." },
+  { cat: "Multiplayer, Locality & Events", name: "addEventHandler", syntax: "entity addEventHandler [type, code] -> Number", desc: "Attaches local EH ('Fired', 'Hit', 'Killed', 'HandleDamage', 'GetIn', etc.)." },
+  { cat: "Multiplayer, Locality & Events", name: "removeEventHandler", syntax: "entity removeEventHandler [type, id]", desc: "Removes event handler by ID." },
+  { cat: "Multiplayer, Locality & Events", name: "addMPEventHandler", syntax: "entity addMPEventHandler [type, code] -> Number", desc: "Global MP event handler ('MPHit', 'MPKilled', 'MPRespawn')." },
+  { cat: "Multiplayer, Locality & Events", name: "addMissionEventHandler", syntax: "addMissionEventHandler [type, code] -> Number", desc: "Mission-wide EH ('EachFrame', 'Draw3D', 'EntityKilled', 'PlayerConnected', 'HandleDisconnect')." },
+  { cat: "Multiplayer, Locality & Events", name: "removeMissionEventHandler", syntax: "removeMissionEventHandler [type, id]", desc: "Removes mission event handler." },
+  { cat: "Multiplayer, Locality & Events", name: "serverTime", syntax: "serverTime -> Number", desc: "Synchronized server time in MP." },
+  { cat: "Multiplayer, Locality & Events", name: "endMission", syntax: "endMission endingName", desc: "Ends mission locally with Debriefing ending." },
+
+  // ================= UI, DISPLAYS & HUD =================
+  { cat: "UI, Displays & HUD", name: "findDisplay", syntax: "findDisplay idd -> Display", desc: "Gets open Display by IDD (46 = main mission display)." },
+  { cat: "UI, Displays & HUD", name: "createDialog", syntax: "createDialog className -> Boolean", desc: "Opens modal dialog from description.ext/config." },
+  { cat: "UI, Displays & HUD", name: "closeDialog", syntax: "closeDialog exitCode", desc: "Closes top-most dialog." },
+  { cat: "UI, Displays & HUD", name: "displayCtrl", syntax: "display displayCtrl idc -> Control", desc: "Gets control inside a display by IDC." },
+  { cat: "UI, Displays & HUD", name: "ctrlCreate", syntax: "display ctrlCreate [type, idc, parent] -> Control", desc: "Dynamically creates UI control ('RscText', 'RscButton', 'RscStructuredText', etc.)." },
+  { cat: "UI, Displays & HUD", name: "ctrlDelete", syntax: "ctrlDelete ctrl", desc: "Deletes dynamically created control." },
+  { cat: "UI, Displays & HUD", name: "ctrlSetText", syntax: "ctrl ctrlSetText text", desc: "Sets control text or image path." },
+  { cat: "UI, Displays & HUD", name: "ctrlText", syntax: "ctrlText ctrl -> String", desc: "Reads control text." },
+  { cat: "UI, Displays & HUD", name: "ctrlSetStructuredText", syntax: "ctrl ctrlSetStructuredText parseText str", desc: "Sets formatted XML/HTML-like text." },
+  { cat: "UI, Displays & HUD", name: "ctrlSetPosition", syntax: "ctrl ctrlSetPosition [x, y, w, h]", desc: "Sets UI control screen coordinates." },
+  { cat: "UI, Displays & HUD", name: "ctrlCommit", syntax: "ctrl ctrlCommit seconds", desc: "Animates/commits control position/fade changes." },
+  { cat: "UI, Displays & HUD", name: "ctrlShow", syntax: "ctrl ctrlShow bool", desc: "Shows or hides control." },
+  { cat: "UI, Displays & HUD", name: "ctrlEnable", syntax: "ctrl ctrlEnable bool", desc: "Enables or disables control interaction." },
+  { cat: "UI, Displays & HUD", name: "ctrlAddEventHandler", syntax: "ctrl ctrlAddEventHandler [event, code] -> Number", desc: "Attaches UI EH ('ButtonClick', 'LBSelChanged', 'KeyDown', etc.)." },
+  { cat: "UI, Displays & HUD", name: "lbAdd", syntax: "ctrl lbAdd text -> Number", desc: "Adds row to ListBox/ComboBox." },
+  { cat: "UI, Displays & HUD", name: "lbClear", syntax: "lbClear ctrl", desc: "Clears all rows from ListBox." },
+  { cat: "UI, Displays & HUD", name: "lbCurSel", syntax: "lbCurSel ctrl -> Number", desc: "Returns selected row index." },
+  { cat: "UI, Displays & HUD", name: "hint", syntax: "hint text", desc: "Shows top-right hint box with sound." },
+  { cat: "UI, Displays & HUD", name: "hintSilent", syntax: "hintSilent text", desc: "Shows top-right hint box silently." },
+  { cat: "UI, Displays & HUD", name: "systemChat", syntax: "systemChat text", desc: "Prints message to local system chat." },
+  { cat: "UI, Displays & HUD", name: "titleText", syntax: "titleText [text, type, speed]", desc: "Displays screen overlay text ('PLAIN', 'BLACK FADED', etc.)." },
+  { cat: "UI, Displays & HUD", name: "cutRsc", syntax: "layer cutRsc [class, type, speed]", desc: "Renders HUD resource layer from RscTitles." },
+  { cat: "UI, Displays & HUD", name: "drawIcon3D", syntax: "drawIcon3D [tex, color, pos, w, h, angle, text, shadow, size, font]", desc: "Draws 3D icon/label in Draw3D MissionEH." },
+
+  // ================= MARKERS, TASKS & MAP =================
+  { cat: "Markers, Tasks & Map", name: "allMapMarkers", syntax: "allMapMarkers -> Array", desc: "Returns all map marker names." },
+  { cat: "Markers, Tasks & Map", name: "createMarker", syntax: "createMarker [name, pos] -> String", desc: "Creates global map marker." },
+  { cat: "Markers, Tasks & Map", name: "createMarkerLocal", syntax: "createMarkerLocal [name, pos] -> String", desc: "Creates local-only map marker." },
+  { cat: "Markers, Tasks & Map", name: "deleteMarker", syntax: "deleteMarker name", desc: "Deletes marker globally." },
+  { cat: "Markers, Tasks & Map", name: "setMarkerPos", syntax: "marker setMarkerPos pos", desc: "Moves marker." },
+  { cat: "Markers, Tasks & Map", name: "setMarkerType", syntax: "marker setMarkerType type", desc: "Sets icon type (e.g. 'mil_objective', 'hd_dot')." },
+  { cat: "Markers, Tasks & Map", name: "setMarkerColor", syntax: "marker setMarkerColor color", desc: "Sets marker color ('ColorRed', 'ColorBlue', etc.)." },
+  { cat: "Markers, Tasks & Map", name: "setMarkerText", syntax: "marker setMarkerText text", desc: "Sets marker label." },
+  { cat: "Markers, Tasks & Map", name: "setMarkerSize", syntax: "marker setMarkerSize [a, b]", desc: "Sets marker scale or area dimensions." },
+  { cat: "Markers, Tasks & Map", name: "setMarkerShape", syntax: "marker setMarkerShape shape", desc: "'ICON', 'RECTANGLE', or 'ELLIPSE'." },
+  { cat: "Markers, Tasks & Map", name: "setMarkerAlpha", syntax: "marker setMarkerAlpha alpha", desc: "Sets marker opacity (0..1)." },
+  { cat: "Markers, Tasks & Map", name: "getMarkerPos", syntax: "getMarkerPos marker -> Position3D", desc: "Gets marker position." },
+  { cat: "Markers, Tasks & Map", name: "createSimpleTask", syntax: "unit createSimpleTask [name, parent] -> Task", desc: "Creates task for unit." },
+  { cat: "Markers, Tasks & Map", name: "setSimpleTaskDescription", syntax: "task setSimpleTaskDescription [desc, title, wpTitle]", desc: "Sets task briefing text & title." },
+  { cat: "Markers, Tasks & Map", name: "setSimpleTaskDestination", syntax: "task setSimpleTaskDestination pos", desc: "Sets task 3D/map marker location." },
+  { cat: "Markers, Tasks & Map", name: "setTaskState", syntax: "task setTaskState state", desc: "'Created', 'Assigned', 'Succeeded', 'Failed', 'Canceled'." },
+  { cat: "Markers, Tasks & Map", name: "mapGridPosition", syntax: "mapGridPosition pos -> String", desc: "Converts position to 6/8-digit grid string." },
+  { cat: "Markers, Tasks & Map", name: "worldToScreen", syntax: "worldToScreen pos -> Array", desc: "Converts 3D world pos to 2D UI [x, y] (empty if behind cam)." },
+  { cat: "Markers, Tasks & Map", name: "screenToWorld", syntax: "screenToWorld [x, y] -> Position3D", desc: "Converts 2D UI coordinates to 3D world terrain pos." },
+  { cat: "Markers, Tasks & Map", name: "openMap", syntax: "openMap [show, forced]", desc: "Opens or closes tactical map." },
+
+  // ================= TRIGGERS & SPATIAL QUERIES =================
+  { cat: "Triggers & Spatial Queries", name: "createTrigger", syntax: "createTrigger [type, pos, makeGlobal] -> Trigger", desc: "Creates scripted trigger ('EmptyDetector')." },
+  { cat: "Triggers & Spatial Queries", name: "setTriggerArea", syntax: "trg setTriggerArea [a, b, angle, isRect, c]", desc: "Sets trigger size and shape." },
+  { cat: "Triggers & Spatial Queries", name: "setTriggerActivation", syntax: "trg setTriggerActivation [by, type, repeating]", desc: "e.g. ['WEST', 'PRESENT', true]." },
+  { cat: "Triggers & Spatial Queries", name: "setTriggerStatements", syntax: "trg setTriggerStatements [cond, act, deact]", desc: "Sets SQF condition, activation, and deactivation strings." },
+  { cat: "Triggers & Spatial Queries", name: "list", syntax: "list trg -> Array", desc: "Returns entities currently activating trigger." },
+  { cat: "Triggers & Spatial Queries", name: "inArea", syntax: "posOrObj inArea area -> Boolean", desc: "Checks if inside trigger, marker, or [center, a, b, angle, isRect]." },
+  { cat: "Triggers & Spatial Queries", name: "inAreaArray", syntax: "entities inAreaArray area -> Array", desc: "Fast bulk filter of entities inside an area." },
+  { cat: "Triggers & Spatial Queries", name: "nearEntities", syntax: "pos nearEntities [types, radius] -> Array", desc: "Finds alive units/vehicles within radius." },
+  { cat: "Triggers & Spatial Queries", name: "nearestLocations", syntax: "nearestLocations [pos, types, radius] -> Array", desc: "Finds map towns/hills/names nearby." },
+  { cat: "Triggers & Spatial Queries", name: "nearTargets", syntax: "unit nearTargets radius -> Array", desc: "Returns targets AI knows about within radius." },
+  { cat: "Triggers & Spatial Queries", name: "knowsAbout", syntax: "observer knowsAbout target -> Number", desc: "Returns AI awareness (0..4)." },
+  { cat: "Triggers & Spatial Queries", name: "reveal", syntax: "observer reveal [target, level]", desc: "Reveals target to AI group/unit." },
+  { cat: "Triggers & Spatial Queries", name: "lineIntersectsSurfaces", syntax: "lineIntersectsSurfaces [begASL, endASL, ignore1, ignore2, sort, maxResults] -> Array", desc: "Accurate 3D raycast returning hit position & surface normal." },
+  { cat: "Triggers & Spatial Queries", name: "terrainIntersectASL", syntax: "terrainIntersectASL [pos1, pos2] -> Boolean", desc: "Checks if terrain blocks line of sight." },
+  { cat: "Triggers & Spatial Queries", name: "checkVisibility", syntax: "[ignore1, lod, ignore2] checkVisibility [begASL, endASL] -> Number", desc: "Returns visibility factor (0..1) through foliage/smoke/terrain." },
+
+  // ================= CONFIG, MISSION & VARIABLES =================
+  { cat: "Config, Mission & Variables", name: "configFile", syntax: "configFile -> Config", desc: "Root of game/mod CfgPatches, CfgVehicles, CfgWeapons, etc." },
+  { cat: "Config, Mission & Variables", name: "missionConfigFile", syntax: "missionConfigFile -> Config", desc: "Root of mission description.ext." },
+  { cat: "Config, Mission & Variables", name: "getText", syntax: "getText cfgEntry -> String", desc: "Reads string from config entry." },
+  { cat: "Config, Mission & Variables", name: "getNumber", syntax: "getNumber cfgEntry -> Number", desc: "Reads number from config entry." },
+  { cat: "Config, Mission & Variables", name: "getArray", syntax: "getArray cfgEntry -> Array", desc: "Reads array from config entry." },
+  { cat: "Config, Mission & Variables", name: "isClass", syntax: "isClass cfgEntry -> Boolean", desc: "Checks if config path is a class." },
+  { cat: "Config, Mission & Variables", name: "configName", syntax: "configName cfgEntry -> String", desc: "Returns class name string of config entry." },
+  { cat: "Config, Mission & Variables", name: "inheritsFrom", syntax: "inheritsFrom cfgEntry -> Config", desc: "Returns parent config class." },
+  { cat: "Config, Mission & Variables", name: "missionNamespace", syntax: "missionNamespace -> Namespace", desc: "Mission-wide global variable namespace." },
+  { cat: "Config, Mission & Variables", name: "uiNamespace", syntax: "uiNamespace -> Namespace", desc: "Persists across missions until game restart (for UI)." },
+  { cat: "Config, Mission & Variables", name: "profileNamespace", syntax: "profileNamespace -> Namespace", desc: "Persists to player's .vars.Arma3Profile file." },
+  { cat: "Config, Mission & Variables", name: "setVariable", syntax: "nsOrObj setVariable [name, val, isPublic]", desc: "Stores custom variable on namespace, group, or entity." },
+  { cat: "Config, Mission & Variables", name: "getVariable", syntax: "nsOrObj getVariable [name, default] -> Any", desc: "Retrieves variable with optional default fallback." },
+  { cat: "Config, Mission & Variables", name: "allVariables", syntax: "allVariables nsOrObj -> Array", desc: "Lists all variable names stored on namespace/entity." },
+  { cat: "Config, Mission & Variables", name: "isNil", syntax: "isNil varOrCode -> Boolean", desc: "Checks if variable is undefined." },
+  { cat: "Config, Mission & Variables", name: "params", syntax: "params [['_a', 0, [0]]]", desc: "Validates & unpacks _this arguments with defaults and types." },
+  { cat: "Config, Mission & Variables", name: "private", syntax: "private _var = val", desc: "Declares local variable in current scope." },
+  { cat: "Config, Mission & Variables", name: "call", syntax: "args call code -> Any", desc: "Executes function synchronously (unscheduled if called from unscheduled)." },
+  { cat: "Config, Mission & Variables", name: "spawn", syntax: "args spawn code -> Script", desc: "Starts scheduled asynchronous thread (allows sleep/waitUntil)." },
+  { cat: "Config, Mission & Variables", name: "execVM", syntax: "args execVM path -> Script", desc: "Compiles and spawns .sqf file." },
+  { cat: "Config, Mission & Variables", name: "compile", syntax: "compile codeStr -> Code", desc: "Compiles string into executable Code." },
+  { cat: "Config, Mission & Variables", name: "compileFinal", syntax: "compileFinal codeStr -> Code", desc: "Compiles read-only immutable Code (anti-tamper)." },
+  { cat: "Config, Mission & Variables", name: "waitUntil", syntax: "waitUntil { condition }", desc: "Suspends scheduled script until condition returns true." },
+  { cat: "Config, Mission & Variables", name: "sleep", syntax: "sleep seconds", desc: "Pauses scheduled script." },
+
+  // ================= ARRAYS, HASHMAPS & STRINGS =================
+  { cat: "Arrays, HashMaps & Strings", name: "count", syntax: "count arrOrStr -> Number", desc: "Returns length, or counts elements matching condition: {cond} count arr." },
+  { cat: "Arrays, HashMaps & Strings", name: "select", syntax: "arr select idxOrCond -> Any", desc: "Gets element, slice [start, len], or filters elements {cond}." },
+  { cat: "Arrays, HashMaps & Strings", name: "pushBack", syntax: "arr pushBack val -> Number", desc: "Fast O(1) append to array; returns new index." },
+  { cat: "Arrays, HashMaps & Strings", name: "pushBackUnique", syntax: "arr pushBackUnique val -> Number", desc: "Appends only if not already present (-1 if duplicate)." },
+  { cat: "Arrays, HashMaps & Strings", name: "append", syntax: "arr1 append arr2", desc: "Fast in-place concatenation." },
+  { cat: "Arrays, HashMaps & Strings", name: "deleteAt", syntax: "arr deleteAt idx -> Any", desc: "Removes element at index." },
+  { cat: "Arrays, HashMaps & Strings", name: "apply", syntax: "arr apply { _x * 2 } -> Array", desc: "Maps every element through code and returns new array." },
+  { cat: "Arrays, HashMaps & Strings", name: "find", syntax: "arr find val -> Number", desc: "Returns first index of value (-1 if missing)." },
+  { cat: "Arrays, HashMaps & Strings", name: "findIf", syntax: "arr findIf { cond } -> Number", desc: "Returns first index matching predicate." },
+  { cat: "Arrays, HashMaps & Strings", name: "sort", syntax: "arr sort ascending", desc: "Sorts numbers or strings in-place." },
+  { cat: "Arrays, HashMaps & Strings", name: "arrayIntersect", syntax: "arr1 arrayIntersect arr2 -> Array", desc: "Returns unique common elements (or deduplicates if same array)." },
+  { cat: "Arrays, HashMaps & Strings", name: "createHashMap", syntax: "createHashMap -> HashMap", desc: "Creates empty O(1) key-value HashMap." },
+  { cat: "Arrays, HashMaps & Strings", name: "createHashMapFromArray", syntax: "createHashMapFromArray [[k, v], ...] -> HashMap", desc: "Builds HashMap from key-value pairs." },
+  { cat: "Arrays, HashMaps & Strings", name: "get", syntax: "map get key -> Any", desc: "Retrieves value from HashMap." },
+  { cat: "Arrays, HashMaps & Strings", name: "getOrDefault", syntax: "map getOrDefault [key, default] -> Any", desc: "Retrieves value or fallback." },
+  { cat: "Arrays, HashMaps & Strings", name: "set", syntax: "map set [key, val]", desc: "Inserts/updates key in HashMap." },
+  { cat: "Arrays, HashMaps & Strings", name: "keys", syntax: "keys map -> Array", desc: "Returns all keys in HashMap." },
+  { cat: "Arrays, HashMaps & Strings", name: "values", syntax: "values map -> Array", desc: "Returns all values in HashMap." },
+  { cat: "Arrays, HashMaps & Strings", name: "format", syntax: "format ['%1 - %2', a, b] -> String", desc: "Formats values into string." },
+  { cat: "Arrays, HashMaps & Strings", name: "splitString", syntax: "str splitString delims -> Array", desc: "Splits string by delimiter characters." },
+  { cat: "Arrays, HashMaps & Strings", name: "joinString", syntax: "arr joinString sep -> String", desc: "Joins array elements into string." },
+  { cat: "Arrays, HashMaps & Strings", name: "regexMatch", syntax: "str regexMatch pattern -> Boolean", desc: "ECMAScript regex full match." },
+  { cat: "Arrays, HashMaps & Strings", name: "regexReplace", syntax: "str regexReplace [pattern, repl] -> String", desc: "Regex search & replace." },
+  { cat: "Arrays, HashMaps & Strings", name: "toLower", syntax: "toLower str -> String", desc: "Converts string to lowercase." },
+  { cat: "Arrays, HashMaps & Strings", name: "toUpper", syntax: "toUpper str -> String", desc: "Converts string to uppercase." },
+
+  // ================= MATH, VECTORS & POSITIONS =================
+  { cat: "Math, Vectors & Positions", name: "getPos", syntax: "getPos entity -> PositionAGL", desc: "Returns position above ground/surface." },
+  { cat: "Math, Vectors & Positions", name: "getPosATL", syntax: "getPosATL entity -> PositionATL", desc: "Returns position Above Terrain Level." },
+  { cat: "Math, Vectors & Positions", name: "getPosASL", syntax: "getPosASL entity -> PositionASL", desc: "Returns position Above Sea Level." },
+  { cat: "Math, Vectors & Positions", name: "setPosATL", syntax: "entity setPosATL pos", desc: "Moves entity to ATL position." },
+  { cat: "Math, Vectors & Positions", name: "setPosASL", syntax: "entity setPosASL pos", desc: "Moves entity to ASL position." },
+  { cat: "Math, Vectors & Positions", name: "getDir", syntax: "getDir entity -> Number", desc: "Returns compass heading (0..360)." },
+  { cat: "Math, Vectors & Positions", name: "setDir", syntax: "entity setDir deg", desc: "Sets compass heading (0..360)." },
+  { cat: "Math, Vectors & Positions", name: "distance", syntax: "pos1 distance pos2 -> Number", desc: "3D Euclidean distance in meters." },
+  { cat: "Math, Vectors & Positions", name: "distance2D", syntax: "pos1 distance2D pos2 -> Number", desc: "2D horizontal distance in meters." },
+  { cat: "Math, Vectors & Positions", name: "vectorAdd", syntax: "v1 vectorAdd v2 -> Vector3D", desc: "Adds two 3D vectors." },
+  { cat: "Math, Vectors & Positions", name: "vectorDiff", syntax: "v1 vectorDiff v2 -> Vector3D", desc: "Subtracts v2 from v1." },
+  { cat: "Math, Vectors & Positions", name: "vectorMultiply", syntax: "v vectorMultiply scalar -> Vector3D", desc: "Scales vector." },
+  { cat: "Math, Vectors & Positions", name: "vectorNormalized", syntax: "vectorNormalized v -> Vector3D", desc: "Returns unit vector." },
+  { cat: "Math, Vectors & Positions", name: "vectorDotProduct", syntax: "v1 vectorDotProduct v2 -> Number", desc: "Dot product of two vectors." },
+  { cat: "Math, Vectors & Positions", name: "vectorCrossProduct", syntax: "v1 vectorCrossProduct v2 -> Vector3D", desc: "Cross product of two vectors." },
+  { cat: "Math, Vectors & Positions", name: "vectorFromTo", syntax: "pos1 vectorFromTo pos2 -> Vector3D", desc: "Normalized direction vector from pos1 to pos2." },
+  { cat: "Math, Vectors & Positions", name: "random", syntax: "random maxOrMinMidMax -> Number", desc: "Random float in [0, max) or Gaussian [min, mid, max]." },
+  { cat: "Math, Vectors & Positions", name: "selectRandom", syntax: "selectRandom arr -> Any", desc: "Picks random element from array." },
+  { cat: "Math, Vectors & Positions", name: "linearConversion", syntax: "linearConversion [minFrom, maxFrom, val, minTo, maxTo, clamp] -> Number", desc: "Remaps value between two ranges." },
+  { cat: "Math, Vectors & Positions", name: "getRelPos", syntax: "entity getRelPos [dist, angle] -> PositionAGL", desc: "Returns position at relative distance and angle." },
+
+  // ================= ENVIRONMENT, TIME & AUDIO =================
+  { cat: "Environment, Time & Audio", name: "time", syntax: "time -> Number", desc: "Elapsed mission time in seconds." },
+  { cat: "Environment, Time & Audio", name: "daytime", syntax: "daytime -> Number", desc: "Current time of day in hours (0..24)." },
+  { cat: "Environment, Time & Audio", name: "date", syntax: "date -> Array", desc: "Returns [year, month, day, hour, minute]." },
+  { cat: "Environment, Time & Audio", name: "setDate", syntax: "setDate [y, m, d, h, min]", desc: "Changes date and time of day (global)." },
+  { cat: "Environment, Time & Audio", name: "skipTime", syntax: "skipTime hours", desc: "Advances time by hours (global)." },
+  { cat: "Environment, Time & Audio", name: "setTimeMultiplier", syntax: "setTimeMultiplier mult", desc: "Accelerates day/night cycle (0.1..120)." },
+  { cat: "Environment, Time & Audio", name: "setOvercast", syntax: "delay setOvercast val", desc: "Transitions cloud cover (0..1) over seconds." },
+  { cat: "Environment, Time & Audio", name: "setFog", syntax: "delay setFog [val, decay, base]", desc: "Transitions volumetric fog over seconds." },
+  { cat: "Environment, Time & Audio", name: "setRain", syntax: "delay setRain val", desc: "Transitions rain density (0..1) over seconds." },
+  { cat: "Environment, Time & Audio", name: "setWind", syntax: "[vx, vz, forced] setWind ...", desc: "Sets wind velocity vector." },
+  { cat: "Environment, Time & Audio", name: "playSound", syntax: "playSound name", desc: "Plays 2D CfgSounds entry locally." },
+  { cat: "Environment, Time & Audio", name: "playSound3D", syntax: "playSound3D [path, src, isInside, pos, vol, pitch, dist]", desc: "Plays 3D world sound globally from file path." },
+  { cat: "Environment, Time & Audio", name: "say3D", syntax: "source say3D [sound, maxDist, pitch]", desc: "Plays CfgSounds entry attached to source in 3D." },
+  { cat: "Environment, Time & Audio", name: "playMusic", syntax: "playMusic [track, startTime]", desc: "Plays CfgMusic track locally." },
+  { cat: "Environment, Time & Audio", name: "fadeMusic", syntax: "seconds fadeMusic volume", desc: "Fades music volume (0..1)." },
+
+  // ================= EXCLUDED OBJECT COMMANDS (Hidden unless unchecked) =================
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "createVehicle", syntax: "createVehicle [type, pos, markers, placement, special]", desc: "Spawns an object/vehicle in world." },
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "createSimpleObject", syntax: "createSimpleObject [model, posASL]", desc: "Spawns lightweight non-simulated static 3D prop." },
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "deleteVehicle", syntax: "deleteVehicle obj", desc: "Deletes object/unit/vehicle." },
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "hideObjectGlobal", syntax: "obj hideObjectGlobal bool", desc: "Hides/shows 3D object across MP." },
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "setObjectTextureGlobal", syntax: "obj setObjectTextureGlobal [idx, tex]", desc: "Changes object/prop texture globally." },
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "attachTo", syntax: "obj attachTo [parent, offset, memPoint]", desc: "Attaches object to another object." },
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "detach", syntax: "detach obj", desc: "Detaches attached object." },
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "modelToWorld", syntax: "obj modelToWorld offset -> PositionAGL", desc: "Converts object model space to world space." },
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "nearestObjects", syntax: "nearestObjects [pos, types, radius] -> Array", desc: "Searches for 3D objects/buildings in radius." },
+  { cat: "Object Manipulation (Excluded)", isObject: true, name: "boundingBoxReal", syntax: "boundingBoxReal obj -> Array", desc: "Returns 3D model bounding box dimensions." }
+];
+
+let activeData = [...CURATED_DATA];
+
+const CATEGORY_ORDER = [
+  "Units & AI",
+  "Vehicles, Crew & Turrets",
+  "Groups & Waypoints",
+  "Weapons, Gear & Ballistics",
+  "Player, Camera & Input",
+  "Multiplayer, Locality & Events",
+  "UI, Displays & HUD",
+  "Markers, Tasks & Map",
+  "Triggers & Spatial Queries",
+  "Config, Mission & Variables",
+  "Arrays, HashMaps & Strings",
+  "Math, Vectors & Positions",
+  "Environment, Time & Audio",
+  "General / Uncategorized",
+  "Object Manipulation (Excluded)"
+];
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 2600);
+}
+
+function copyText(text, msg = "Copied to clipboard!") {
+  navigator.clipboard.writeText(text).then(() => showToast(msg));
+}
+
+// Parse Arma 3 `supportInfo ""` SQF array or plain newline list
+function parseSupportInfo(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+
+  // Check if it looks like SQF array: ["...", "..."]
+  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+    const items = [];
+    let i = 1;
+    while (i < trimmed.length - 1) {
+      while (i < trimmed.length - 1 && (trimmed[i] === "," || /\s/.test(trimmed[i]))) i++;
+      if (trimmed[i] === '"') {
+        i++;
+        let str = "";
+        while (i < trimmed.length - 1) {
+          if (trimmed[i] === '"') {
+            if (trimmed[i + 1] === '"') {
+              str += '"';
+              i += 2;
+            } else {
+              i++;
+              break;
+            }
+          } else {
+            str += trimmed[i];
+            i++;
+          }
+        }
+        items.push(str);
+      } else {
+        i++;
+      }
+    }
+    return items;
+  }
+
+  // Fallback: newline or comma separated command names
+  return trimmed.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
+}
+
+// Extract clean command name from `supportInfo ""` entry (e.g. "b:a pushBack b" -> "pushBack")
+function extractCommandInfo(entry) {
+  // Format from supportInfo "" is "<type>:<syntax>" where type is n (nullary), u (unary), b (binary), t (type)
+  let type = "";
+  let sig = entry;
+  const colonIdx = entry.indexOf(":");
+  if (colonIdx === 1 && ["n", "u", "b", "t"].includes(entry[0])) {
+    type = entry[0];
+    sig = entry.slice(2).trim();
+  }
+
+  if (type === "t") return null; // skip data type definitions
+
+  // Try to identify the keyword in syntax
+  let name = sig;
+  if (type === "n") {
+    name = sig.split(/\s+/)[0];
+  } else if (type === "u") {
+    // Usually "cmd arg"
+    name = sig.split(/\s+/)[0];
+  } else if (type === "b") {
+    // Usually "arg1 cmd arg2"
+    const parts = sig.split(/\s+/);
+    name = parts.length >= 2 ? parts[1] : parts[0];
+  } else {
+    name = sig.split(/\s+/)[0];
+  }
+
+  name = name.replace(/[^a-zA-Z0-9_!=<>+\-*/%^|&:\[\]]/g, "") || sig;
+  return { name, sig, type };
+}
+
+function classifyCommand(name, sig) {
+  const n = (name + " " + sig).toLowerCase();
+
+  // Check if Object-specific (excluded by default)
+  if (/\b(createvehicle|createsimpleobject|deletevehicle|hideobject|objecttexture|objectmaterial|attachto|detach|modeltoworld|worldtomodel|nearestobject|nearobjects|boundingbox|boundingcenter|objectparent|objectfromnetid|netid|setobjectscale|getobjectscale|selectionposition|selectionnames|animate|animationphase|doorphase)\b/i.test(name)) {
+    return { cat: "Object Manipulation (Excluded)", isObject: true };
+  }
+
+  if (/(unit|stance|anim|skill|fatigue|stamina|captive|damage|dammage|hitpoint|rating|morale|flee|suppress|unconscious|lifestate|behaviour|combatmode|trait|aiming|recoil|sway|disableai|enableai|domove|dofollow|dostop|dotarget|dofire|dowatch|lookat|forcespeed|limitspeed|rank|side|bleed)/i.test(n)) {
+    return { cat: "Units & AI", isObject: false };
+  }
+  if (/(vehicle|crew|turret|driver|gunner|commander|fuel|pylon|sling|cargo|engine|rotor|gear|hit|lock|light|radar|sensor|speed|velocity|mass|rope|hover|autopilot|airbrake|flaps|eject)/i.test(n)) {
+    return { cat: "Vehicles, Crew & Turrets", isObject: false };
+  }
+  if (/(group|leader|formation|waypoint|speedmode|join)/i.test(n)) {
+    return { cat: "Groups & Waypoints", isObject: false };
+  }
+  if (/(weapon|magazine|ammo|muzzle|fire|reload|optics|uniform|vest|backpack|headgear|goggle|loadout|item|linkitem|handgun|binocular|grenade|mine|explosive)/i.test(n)) {
+    return { cat: "Weapons, Gear & Ballistics", isObject: false };
+  }
+  if (/(player|camera|cam|cursor|action|key|input|hud|curator)/i.test(n)) {
+    return { cat: "Player, Camera & Input", isObject: false };
+  }
+  if (/(server|dedicated|multiplayer|remoteexec|publicvariable|eventhandler|client|owner|local|hasinterface|endmission|respawn|jip)/i.test(n)) {
+    return { cat: "Multiplayer, Locality & Events", isObject: false };
+  }
+  if (/(display|dialog|ctrl|lb|tv|ct|lnb|slider|progress|hint|chat|title|cut|drawicon|drawline|drawpolygon|parsetext|menu)/i.test(n)) {
+    return { cat: "UI, Displays & HUD", isObject: false };
+  }
+  if (/(marker|task|map|grid|worldtoscreen|screentoworld|briefing|diary)/i.test(n)) {
+    return { cat: "Markers, Tasks & Map", isObject: false };
+  }
+  if (/(trigger|area|near|location|target|knowsabout|reveal|intersect|visibility)/i.test(n)) {
+    return { cat: "Triggers & Spatial Queries", isObject: false };
+  }
+  if (/(config|namespace|variable|isnil|params|private|call|spawn|exec|compile|waituntil|sleep|script|diag_|missionname|worldname)/i.test(n)) {
+    return { cat: "Config, Mission & Variables", isObject: false };
+  }
+  if (/(array|pushback|append|select|apply|find|sort|count|deleteat|hashmap|keys|values|string|split|join|format|regex|tolower|toupper|trim)/i.test(n)) {
+    return { cat: "Arrays, HashMaps & Strings", isObject: false };
+  }
+  if (/(pos|dir|distance|vector|sin|cos|tan|atan|sqrt|abs|floor|ceil|round|random|linearconversion|bezier|relpos|matrix)/i.test(n)) {
+    return { cat: "Math, Vectors & Positions", isObject: false };
+  }
+  if (/(time|date|daytime|overcast|fog|rain|wind|lightning|rainbow|waves|sound|say|music|fade|acctime|aperture|ppEffect)/i.test(n)) {
+    return { cat: "Environment, Time & Audio", isObject: false };
+  }
+
+  return { cat: "General / Uncategorized", isObject: false };
+}
+
+function getFilteredGrouped() {
+  const query = document.getElementById("searchInput").value.trim().toLowerCase();
+  const excludeObjects = document.getElementById("excludeObjects").checked;
+
+  const groups = {};
+  let totalVisible = 0;
+  let hiddenObjects = 0;
+
+  for (const item of activeData) {
+    if (item.isObject && excludeObjects) {
+      hiddenObjects++;
+      continue;
+    }
+    if (query) {
+      const hay = (item.name + " " + item.syntax + " " + item.desc + " " + item.cat).toLowerCase();
+      if (!hay.includes(query)) continue;
+    }
+    if (!groups[item.cat]) groups[item.cat] = [];
+    groups[item.cat].push(item);
+    totalVisible++;
+  }
+
+  return { groups, totalVisible, hiddenObjects };
+}
+
+function categoryToMarkdown(catName, items) {
+  let md = `## ${catName} (${items.length})\n\n| Command | Syntax | Description |\n|---|---|---|\n`;
+  for (const it of items) {
+    md += `| \`${it.name}\` | \`${it.syntax.replace(/\|/g, "\\|")}\` | ${it.desc.replace(/\|/g, "\\|")} |\n`;
+  }
+  return md + "\n";
+}
+
+function render() {
+  const { groups, totalVisible, hiddenObjects } = getFilteredGrouped();
+  const mode = document.getElementById("viewMode").value;
+  const nav = document.getElementById("sidebarNav");
+  const container = document.getElementById("sheetsContainer");
+  const stats = document.getElementById("statsBar");
+
+  const sortedCats = Object.keys(groups).sort((a, b) => {
+    const ia = CATEGORY_ORDER.indexOf(a);
+    const ib = CATEGORY_ORDER.indexOf(b);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+  });
+
+  stats.innerHTML = `
+    <span>Visible Commands: <strong>${totalVisible}</strong></span>
+    <span>Reference Sheets: <strong>${sortedCats.length}</strong></span>
+    <span>Excluded Object Commands: <strong>${hiddenObjects}</strong></span>
+  `;
+
+  nav.innerHTML = sortedCats.map(cat => {
+    const id = "cat-" + cat.replace(/[^a-z0-9]/gi, "-");
+    return `<a class="nav-item" href="#${id}"><span>${esc(cat)}</span><span class="nav-count">${groups[cat].length}</span></a>`;
+  }).join("");
+
+  if (sortedCats.length === 0) {
+    container.innerHTML = `<div style="padding:40px; text-align:center; color:var(--muted);">No commands matched your filter.</div>`;
+    return;
+  }
+
+  container.innerHTML = sortedCats.map(cat => {
+    const items = groups[cat].slice().sort((a, b) => a.name.localeCompare(b.name));
+    const id = "cat-" + cat.replace(/[^a-z0-9]/gi, "-");
+
+    let bodyHtml = "";
+    if (mode === "table") {
+      bodyHtml = `
+        <table class="sheet-table">
+          <thead>
+            <tr>
+              <th style="width:20%">Command</th>
+              <th style="width:36%">Syntax / Signature</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map(it => `
+              <tr>
+                <td class="cmd-name">${esc(it.name)}</td>
+                <td class="cmd-syntax">${esc(it.syntax)}</td>
+                <td class="cmd-desc">${esc(it.desc)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>`;
+    } else {
+      bodyHtml = `
+        <div class="bulk-grid">
+          ${items.map(it => `
+            <div class="bulk-chip">
+              <span class="cmd-name">${esc(it.name)}</span>
+              <span class="cmd-syntax">${esc(it.syntax)}</span>
+              <span class="cmd-desc">${esc(it.desc)}</span>
+            </div>
+          `).join("")}
+        </div>`;
+    }
+
+    return `
+      <section class="sheet-section" id="${id}">
+        <div class="sheet-header">
+          <div class="sheet-title">
+            <h2>${esc(cat)}</h2>
+            <span class="nav-count">${items.length} commands</span>
+          </div>
+          <div class="sheet-actions">
+            <button onclick='copyCategory(${JSON.stringify(cat)}, "md")'>Copy Sheet (Markdown)</button>
+            <button onclick='copyCategory(${JSON.stringify(cat)}, "names")'>Copy Names Only</button>
+          </div>
+        </div>
+        ${bodyHtml}
+      </section>
+    `;
+  }).join("");
+}
+
+window.copyCategory = function(catName, format) {
+  const { groups } = getFilteredGrouped();
+  const items = (groups[catName] || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+  if (!items.length) return;
+  if (format === "md") {
+    copyText(categoryToMarkdown(catName, items), `Copied ${catName} Markdown sheet!`);
+  } else {
+    copyText(items.map(i => i.name).join("\n"), `Copied ${items.length} command names!`);
+  }
+};
+
+document.getElementById("copyAllMdBtn").addEventListener("click", () => {
+  const { groups } = getFilteredGrouped();
+  const cats = Object.keys(groups);
+  if (!cats.length) return;
+  let allMd = `# Arma 3 SQF Bulk Reference Sheets\n\n`;
+  for (const cat of CATEGORY_ORDER) {
+    if (groups[cat]) {
+      allMd += categoryToMarkdown(cat, groups[cat].slice().sort((a, b) => a.name.localeCompare(b.name)));
+    }
+  }
+  copyText(allMd, "Copied ALL visible reference sheets as Markdown!");
+});
+
+// Modal controls
+const modal = document.getElementById("importModal");
+document.getElementById("openImportBtn").onclick = () => modal.classList.add("open");
+window.closeModal = () => modal.classList.remove("open");
+
+document.getElementById("resetDbBtn").onclick = () => {
+  activeData = [...CURATED_DATA];
+  closeModal();
+  render();
+  showToast("Reset to built-in curated SQF set.");
+};
+
+document.getElementById("runImportBtn").onclick = () => {
+  const raw = document.getElementById("importInput").value;
+  const entries = parseSupportInfo(raw);
+  if (!entries.length) {
+    showToast("No valid commands detected. Paste supportInfo output.");
+    return;
+  }
+
+  // Index curated commands by lowercase name to preserve rich descriptions
+  const curatedMap = new Map();
+  for (const c of CURATED_DATA) {
+    curatedMap.set(c.name.toLowerCase(), c);
+  }
+
+  const merged = new Map();
+  for (const entry of entries) {
+    const parsed = extractCommandInfo(entry);
+    if (!parsed || !parsed.name) continue;
+    const key = parsed.name.toLowerCase();
+
+    if (curatedMap.has(key)) {
+      const existing = curatedMap.get(key);
+      if (!merged.has(key)) {
+        merged.set(key, { ...existing });
+      }
+    } else if (!merged.has(key)) {
+      const cls = classifyCommand(parsed.name, parsed.sig);
+      merged.set(key, {
+        cat: cls.cat,
+        isObject: cls.isObject,
+        name: parsed.name,
+        syntax: parsed.sig,
+        desc: "Imported from Arma 3 supportInfo" + (parsed.type ? ` (${parsed.type === "n" ? "nullary" : parsed.type === "u" ? "unary" : "binary"})` : "")
+      });
+    }
+  }
+
+  activeData = Array.from(merged.values());
+  closeModal();
+  render();
+  showToast(`Imported & categorized ${activeData.length} unique SQF commands!`);
+};
+
+document.getElementById("searchInput").addEventListener("input", render);
+document.getElementById("viewMode").addEventListener("change", render);
+document.getElementById("excludeObjects").addEventListener("change", render);
+
+render();
+</script>
+</body>
+</html>

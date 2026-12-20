@@ -92,7 +92,9 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] "Say 'move here'": the squad goes to the aim point, as before.
 - [ ] "Unit 2, hold position" and "Miller, hold position": only that unit stops, and it always acknowledges. Unit numbers match the command bar (verify in game).
 - [ ] "Miller, follow me" moves only Miller.
-- [ ] "Unit 2, wedge formation": refused with "Formations are for the whole team."
+- [ ] "Unit 2, wedge formation": the whole squad forms WEDGE (named group orders go to the team).
+- [ ] "Stag column", "file formation", "diamond": each sets that formation for the squad.
+- [ ] "Slow down", "normal speed", "full speed": the squad changes speed.
 - [ ] "Team, how are you holding up?": one or two different squadmates reply; the second does not repeat the first.
 - [ ] Unaddressed "crouch" and "follow me": same as before.
 - [ ] Press T on an empty car, a crewed car, a building and a crate: each is marked, labelled and drawn. "Move to the mark" walks the squad next to it. Press T again to clear.

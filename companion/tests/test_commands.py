@@ -1,6 +1,6 @@
 import pytest
 
-from commands import COMMANDS, resolve, resolve_team_order
+from commands import COMMANDS, is_group_level, resolve, resolve_team_order
 
 
 
@@ -31,6 +31,16 @@ from commands import COMMANDS, resolve, resolve_team_order
         ("vee", "formation_vee"),
         ("echelon left", "formation_echelon_left"),
         ("echelon right", "formation_echelon_right"),
+        ("stag column", "formation_stag_column"),
+        ("staggered column", "formation_stag_column"),
+        ("file formation", "formation_file"),
+        ("diamond", "formation_diamond"),
+        ("slow down", "speed_limited"),
+        ("walking pace", "speed_limited"),
+        ("normal speed", "speed_normal"),
+        ("full speed", "speed_full"),
+        ("double time", "speed_full"),
+        ("sprint", "speed_full"),
         ("hold position", "hold_position"),
         ("stop", "hold_position"),
     ],
@@ -108,4 +118,15 @@ def test_team_order_drops_the_address_lead_in_words():
 def test_team_order_still_ignores_ordinary_speech():
     assert resolve_team_order("tell to how are you holding up") is None
     assert resolve_team_order("the line of trees ahead") is None
+
+
+def test_bare_file_is_never_an_order_so_ordinary_talk_is_safe():
+    assert resolve("file") is None
+    assert resolve("send me the file from the armoury") is None
+
+
+def test_formation_and_speed_actions_are_group_level_and_others_are_not():
+    assert all(is_group_level(c.action) for c in COMMANDS if c.action.startswith(("formation_", "speed_")))
+    assert not is_group_level("hold_position")
+    assert not is_group_level("follow_me")
 

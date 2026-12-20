@@ -72,6 +72,21 @@ def test_a_named_order_is_scoped_to_that_unit():
     assert [(r.unit_id, r.scope) for r in results] == [("n1", "unit")]
 
 
+def test_a_named_formation_forms_the_whole_squad_not_just_that_unit():
+    for text, action in [("Miller column", "formation_column"), ("Miller, stag column", "formation_stag_column")]:
+        results, eng, llm = say(text)
+        assert results and all(r.status == "command" and r.scope == "team" and r.action == action for r in results)
+        assert all(r.more for r in results[:-1]) and not results[-1].more
+        assert eng.poll().status == "idle"
+        assert llm.calls == []
+
+
+def test_a_named_speed_change_applies_to_the_whole_squad():
+    results, _, llm = say("Miller, full speed")
+    assert results and all(r.scope == "team" and r.action == "speed_full" for r in results)
+    assert llm.calls == []
+
+
 def test_team_order_gets_zero_to_two_acknowledgements_and_always_ends():
     counts = set()
     for seed in range(40):

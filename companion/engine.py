@@ -35,7 +35,7 @@ from typing import Any, Callable
 
 from address import KIND_TEAM, KIND_UNIT, resolve_address
 from audio import MicrophoneError
-from commands import Command, resolve as resolve_command, resolve_team_order
+from commands import Command, is_group_level, resolve as resolve_command, resolve_team_order
 from config import TalkSettings
 from context_slices import role_from_context, select_context
 from history import PerUnitHistory
@@ -295,6 +295,11 @@ class Engine:
         if address.kind == KIND_UNIT:
             entry = address.entries[0]
             command = resolve_command(address.remove_from(transcript))
+            if command and is_group_level(command.action):
+                # Formations and speed are squad-wide in the game: a named order still moves everyone.
+                log.info("Squad order named to %s: %s", entry.name, command.action)
+                self._team_order(command, roster, job)
+                return
             if command:
                 log.info("Order for %s: %s", entry.name, command.action)
                 self._emit(

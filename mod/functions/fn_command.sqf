@@ -5,7 +5,8 @@
 
       "team"  every living squadmate, stances included. npc is objNull.
       "unit"  the addressed NPC alone: its stance, its fire control, its follow,
-              move and hold. Formations are group-only and are refused.
+              move and hold. Group orders (formation, speed) are refused here;
+              the companion sends them as "team".
       ""      legacy: group orders go to the whole group; a stance goes to the
               addressed NPC, or to every squadmate when npc is objNull.
 
@@ -22,8 +23,8 @@ if (count _men == 0) exitWith { "No squad to order." };
 if (!isNull _npc && {!(_npc in _men)}) exitWith { "Not in your squad." };
 if (_scope == "unit" && {isNull _npc}) exitWith { "No one to give that order to." };
 
-if (_scope == "unit" && {(_action select [0, 9]) == "formation"}) exitWith {
-    "Formations are for the whole team."
+if (_scope == "unit" && {(_action select [0, 9]) == "formation" || {(_action select [0, 5]) == "speed"}}) exitWith {
+    "Group orders are for the whole team."
 };
 
 // The ones a stance order applies to.
@@ -72,6 +73,12 @@ switch (_action) do {
     case "formation_vee": { _grp setFormation "VEE"; };
     case "formation_echelon_left": { _grp setFormation "ECH LEFT"; };
     case "formation_echelon_right": { _grp setFormation "ECH RIGHT"; };
+    case "formation_stag_column": { _grp setFormation "STAG COLUMN"; };
+    case "formation_file": { _grp setFormation "FILE"; };
+    case "formation_diamond": { _grp setFormation "DIAMOND"; };
+    case "speed_limited": { _grp setSpeedMode "LIMITED"; };
+    case "speed_normal": { _grp setSpeedMode "NORMAL"; };
+    case "speed_full": { _grp setSpeedMode "FULL"; };
     case "hold_position": { { doStop _x; } forEach _movers; };
     default { _problem = "Unknown order."; };
 };
