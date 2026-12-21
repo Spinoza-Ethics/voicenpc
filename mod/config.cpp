@@ -28,7 +28,6 @@ class CfgFunctions
             class pttStop {};
             class pttWatch {};
             class pollReply {};
-            class findTarget {};
             class unitName {};
             class notifyError {};
             class relation {};
@@ -40,7 +39,6 @@ class CfgFunctions
             class clearMark {};
             class markPos {};
             class markAi {};
-            class markRef {};
             class markShare {};
             class markReceive {};
             class markName {};

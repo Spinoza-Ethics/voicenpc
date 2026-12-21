@@ -13,12 +13,12 @@ while {true} do {
     if ((_raw select [0, 1]) == "[") then {
         private _parsed = parseSimpleArray _raw;
         _parsed params [["_dik", 58], ["_name", "Caps Lock"], ["_range", 20], ["_markDik", 20], ["_markName", "T"]];
+        // _range is sent for protocol compatibility; the mod no longer picks a talk target by range.
         if (_dik isEqualType 0 && {_dik != (VN_pttKeys select 0)}) then {
             VN_pttKeys = [_dik];
             ["Voicenpc", format ["Talk key is now %1.", _name]] call VN_fnc_chatLine;
         };
         VN_pttName = _name;
-        if (_range isEqualType 0) then { VN_talkRange = _range; };
         if (_markDik isEqualType 0 && {_markDik != (VN_markKeys select 0)}) then {
             VN_markKeys = [_markDik];
             ["Voicenpc", format ["Mark key is now %1.", _markName]] call VN_fnc_chatLine;

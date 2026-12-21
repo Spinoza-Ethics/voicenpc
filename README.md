@@ -21,7 +21,7 @@ You need Arma 3 (Windows, 64-bit), a microphone, and a free [Gemini API key](htt
 Talk
 ----
 
-Stand within 20 m of an AI soldier and look at them. Hold Caps Lock, speak, then let go.
+Hold Caps Lock, say a squadmate's name or give an order, then let go. You do not need to aim at anyone: the crosshair is not used to pick who you talk to. If you say neither a name nor an order, chat asks "Say a squadmate's name or give an order."
 
 - Start speaking within 3 seconds of pressing. If you say nothing in that time, the press resets: chat shows "Didn't catch that. Press and speak again." Let go and press again.
 - Once you have started speaking, you can keep talking for up to 30 seconds. At 30 seconds your words are sent for an answer, as if you had let go.
@@ -49,12 +49,12 @@ Short orders run instantly, without the AI.
 | Weapons | switch weapons (rifle and launcher, said again switches back), switch to pistol, switch to rifle, switch to launcher |
 | Equipment | lasers on, lasers off, flashlights on, flashlights off, silencers on, silencers off, put away |
 
-Squadmates start with an IR laser on their rail. "Put away" removes the rail and muzzle attachments and stops the laser from coming back. Lasers and flashlights share the one rail, so "flashlights on" swaps the laser out. "Put away" alone is an order only when you say nothing else.
+Squadmates start relaxed in AWARE mode with no lasers, flashlights or silencers on their weapons, and they stay quiet (no spoken shouts or call-outs). "Lasers on" or "flashlights on" add them back. "Put away" removes the rail and muzzle attachments and stops the laser from coming back. Lasers and flashlights share the one rail, so "flashlights on" swaps the laser out. "Put away" alone is an order only when you say nothing else.
 
 Marks
 -----
 
-Press T while looking at something to mark it. The squad is told, and a dot appears over it.
+Press T while looking at something to mark it. The squad is told, and a dot appears over it. The T mark is the only thing orders use: the crosshair is not used for anything else.
 
 | Colour | Meaning |
 |---|---|
@@ -63,13 +63,14 @@ Press T while looking at something to mark it. The squad is told, and a dot appe
 | Purple | Civilians |
 | Orange | Objects and ground |
 
-Then say "go there", "look at that", "watch that", "suppress that" or "shoot that".
+Then say "go there", "look at that", "watch that", "suppress that" or "shoot that". With nothing marked, these say "Press T to mark something, then speak." and nobody moves.
 
-Voice marks go on your map:
-- "mark that" marks what the squadmate sees
-- "mark here" marks where you aim
+Voice marks go on your map. Say the word "mark" for every map mark:
+- "mark that" or "mark here" puts a numbered marker on your T mark
 - "delete mark two" removes one
 - "clear the marks" removes them all
+
+"Who is that" and "put that on my map" never place a marker.
 
 Looking and watching
 --------------------
@@ -90,7 +91,8 @@ Troubleshooting
 |---|---|
 | companion is not running | Start `companion.exe` and wait for READY. |
 | mod DLL did not load | Turn BattlEye off and restart Arma 3. |
-| no one close enough to talk to | Walk within 20 m of the soldier. |
+| no squadmate alive to talk to | Your squad needs a living squadmate in your group. |
+| Press T to mark something, then speak. | Press T on the thing or place first, then give the order. |
 | Didn't catch that. | Hold the key the whole time you speak. Check your default microphone in Windows Sound settings. |
 | Didn't catch that. Press and speak again. | Nothing was heard within 3 seconds. Press the key, then speak. |
 | Microphone problem | Windows Settings > Privacy & security > Microphone > allow desktop apps. |
@@ -103,7 +105,7 @@ Good to know
 - Speech is turned into text on your PC. Only that text and a short report of what the NPC can see are sent to Google Gemini.
 - The companion keeps your microphone open while it runs, so Windows may show the mic as in use. Close the companion window to release it.
 - Your key is stored in `config.json` next to `companion.exe`. Do not share it.
-- Settings such as the talk key, mark key, talk range and the talk timers (`speech_wait_s`, `max_hold_s`, `silence_margin_db`) are in `config.json`.
+- Settings such as the talk key, mark key and the talk timers (`speech_wait_s`, `max_hold_s`, `silence_margin_db`) are in `config.json`.
 - Singleplayer only.
 
 Developers: see [DEVELOPER-README.md](DEVELOPER-README.md).

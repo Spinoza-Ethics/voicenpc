@@ -1,6 +1,6 @@
 import pytest
 
-from commands import COMMANDS, is_group_level, resolve, resolve_mark_delete, resolve_team_order
+from commands import COMMANDS, MARK_PLACE_ACTIONS, is_group_level, resolve, resolve_mark_delete, resolve_team_order
 
 
 
@@ -220,10 +220,20 @@ def test_new_orders_map_to_their_action(said, action):
     assert command.action == action
 
 
-@pytest.mark.parametrize("said", ["mark that", "put that on my map", "mark that on the map"])
-def test_mark_requests_are_not_squad_orders_so_the_npc_answers_them(said):
-    # The NPC resolves the target from the conversation and its report (see mark_refs.py).
-    assert resolve(said) is None
+@pytest.mark.parametrize("said", ["who is that", "put that on my map", "is that a mark on the truck", "what is that"])
+def test_talk_without_the_word_mark_is_never_a_mark_order(said):
+    assert resolve(said) is None or resolve(said).action not in MARK_PLACE_ACTIONS, said
+
+
+@pytest.mark.parametrize("said", ["mark that", "mark that on the map", "mark this", "mark that truck"])
+def test_mark_that_places_a_voice_mark_on_the_t_mark(said):
+    assert resolve(said).action == "mark_here", said
+
+
+@pytest.mark.parametrize("said", ["park there"])
+def test_a_fuzzy_match_without_the_word_mark_is_not_a_mark(said):
+    # "park there" is close to "mark there"; the word rule stops that.
+    assert resolve(said) is None, said
 
 
 @pytest.mark.parametrize(
@@ -433,12 +443,13 @@ def test_type_marks_place_a_labelled_voice_mark(said, action):
     assert resolve(said).action == action
 
 
-def test_mark_that_alone_still_goes_to_the_npc_and_type_marks_are_relation_free():
+def test_mark_that_is_a_mark_command_and_type_marks_are_relation_free():
     from engine import RELATION_FREE_ACTIONS
 
-    assert resolve("mark that") is None
+    assert resolve("mark that").action == "mark_here"
     for action in ("mark_enemy", "mark_vehicle", "mark_building", "mark_here"):
         assert action in RELATION_FREE_ACTIONS, f"{action} must run with no squad in range"
+
 
 
 @pytest.mark.parametrize(

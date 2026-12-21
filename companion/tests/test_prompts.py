@@ -75,6 +75,13 @@ def test_rules_cover_the_player_inventory_and_grid():
     assert "grid" in lowered
 
 
+def test_rules_ask_for_we_when_the_player_speaks_to_the_team():
+    lowered = " ".join(BASE_RULES.lower().split())
+    assert "whole team" in lowered
+    assert '"we", "us" or "our"' in lowered
+    assert 'never "i"' in lowered
+
+
 def test_no_profile_means_no_profile_section():
     assert system_instruction("enemy") == f"{BASE_RULES}\n\n{PERSONAS['enemy']}"
 
@@ -93,12 +100,11 @@ def test_rules_tell_the_npc_about_the_name_line_and_the_marked_unit():
     assert "marked" in lowered
 
 
-def test_rules_tell_the_npc_to_tag_the_target_it_marks():
+def test_rules_tell_the_npc_it_cannot_place_map_marks():
     lowered = " ".join(BASE_RULES.lower().split())
-    assert "[mark:x]" in lowered
-    assert "[ref x]" in lowered
-    assert "use only refs written in the block" in lowered
-    assert "say you don't know where it is" in lowered
+    assert "cannot place map marks" in lowered
+    assert "press t on it" in lowered
+    assert "[mark:x]" not in lowered and "[ref x]" not in lowered, "marks are never placed from a reply tag"
 
 
 def test_friendly_persona_acknowledges_only_orders_it_can_carry_out():

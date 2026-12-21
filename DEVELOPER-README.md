@@ -81,7 +81,7 @@ Tests
 | Companion | `cd companion; python -m pytest tests` |
 | DLL (build it first) | `cd dll; python -m pytest tests` |
 | Mod function list and PBO packer | `python -m pytest tools` |
-| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py commands.py roster.py address.py team.py transcript_fix.py mark_refs.py` |
+| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py commands.py roster.py address.py team.py transcript_fix.py` |
 
 Release test checklist
 ----------------------
@@ -116,7 +116,7 @@ Basics
 - [ ] Speech timing: for about 10 identical phrases, note the `speech` and `AI` times in `--verbose` before and after this change. Beam search may add time to `speech`; if it costs more than it gains, set `SAMPLING_GREEDY` in place of `SAMPLING_BEAM_SEARCH` in `_load` in `companion\stt.py`.
 - [ ] Close the companion and press the key. You get "companion is not running".
 - [ ] Turn BattlEye on and restart. Pressing the key says the DLL did not load.
-- [ ] Stand more than `talk_range_m` from everyone, with no AI squadmate alive, and press the key. It says "no one close enough to talk to". With a squadmate alive, the key starts listening and a sentence naming nobody gets "No one to talk to."
+- [ ] With no squadmate alive, press the key. It says "No squadmate alive to talk to.". With a squadmate alive, the key starts listening whatever the crosshair is on (no range check), and a sentence naming nobody gets "Say a squadmate's name or give an order." and nothing is sent to an AI squadmate.
 - [ ] Two NPCs in range: looking at one talks to that one.
 - [ ] `--verbose` shows the situation report is not cut off in a busy mission, and there is no stutter on key release.
 
@@ -143,6 +143,7 @@ Addressing
 - [ ] "Two, follow me" moves only unit 2 (a bare number first). "Two hundred meters north" addresses nobody.
 - [ ] "One and three, hold fire": units 1 and 3 change combat mode, unit 2 does not, and one acknowledgement is heard. "Miller and Sam, move here" names both.
 - [ ] "Team, follow me": everyone follows, with 0 to 2 acknowledgements.
+- [ ] "Team, what do you see?" (a team talk, live Gemini): replies use "we"/"us"/"our" and no "I". "Miller, what do you see?" still answers in "I".
 - [ ] "Tell everyone to crouch" and "hey team, hold fire": the squad obeys, and chat shows "[Team] ..." for the acknowledgements.
 - [ ] "Team, how are you holding up?": one or two different squadmates reply, and the second does not repeat the first.
 - [ ] Unaddressed "crouch" and "follow me" behave as before.
@@ -167,7 +168,9 @@ Orders
 - [ ] Weapon switches: check the unit holds the weapon a few seconds after the order (selectWeapon timing), and that secondaryWeapon is "" for units with no launcher on every faction (unverified).
 
 Squad equipment (lasers, flashlights, silencers)
-- [ ] A new squadmate with a rifle gets a laser on the rail within 5 s of the mission starting, with no voice command. The player's own rifle is not changed.
+- [ ] A fresh mission: every squadmate starts in AWARE (`behaviour` in the debug console, or the stance/alert in the UI), with no IR beams at night, no flashlight, no silencer, and no laser on the rail, within 5 s of the mission starting and with no voice command. The player's own rifle is not changed.
+- [ ] In a firefight the squad makes no spoken shouts or call-outs (`setSpeaker "NoVoice"`). Grunts and pain sounds are still heard (unverified; record the result in `plans\Incomplete-Squad-Start-State-And-Voice.md`).
+- [ ] After the start state, "lasers on" and "flashlights on" still attach an item to the rail, and "silencers on" fits one.
 - [ ] "Flashlights on" swaps the laser for a flashlight on that unit only when scoped to the unit; "flashlights on" to the team swaps all.
 - [ ] "Put away lasers" removes the rail item and turns beams off, and the default does not re-attach after 10 s.
 - [ ] "Silencers on" fits a silencer to the rifle; "silencers off" removes it.
@@ -182,8 +185,8 @@ Watch directions
 - [ ] "Watch north east" and "watch southwest" (one word) both resolve to the right compass point.
 - [ ] "Watch my six" / "watch behind": the unit faces away from the player's body direction.
 - [ ] "Watch left" / "watch right" relative to the player's body.
-- [ ] "Look where I'm looking" with the crosshair on a ridge: the unit watches that point.
-- [ ] "Watch that" still uses the T mark, or the crosshair when nothing is marked.
+- [ ] "Look where I'm looking" uses the camera heading, not the crosshair: the unit watches the point 100 m ahead of the camera (verify the bearing sign in game).
+- [ ] "Watch that" uses the T mark. With nothing marked it says "Press T to mark something, then speak." and nobody turns.
 - [ ] "Miller, watch north" moves only Miller's head. "Watch north" with no name turns the whole team.
 - [ ] "Stop watching" / "eyes front" clears the watch.
 - [ ] Unverified in game: `BIS_fnc_dirTo` sign for the camera direction; `doWatch` holding a 100 m point through combat; head turn for a unit in a vehicle.
@@ -192,15 +195,15 @@ The T mark
 - [ ] Press T on an empty car, a crewed car, a building and a crate. Each is marked, labelled and drawn. "Move to the mark" walks the squad next to it. Pressing T on another thing re-places the mark (there is no toggle-off).
 - [ ] Press T on an enemy. A red dot labelled "Enemy" appears over it. Ask a squadmate "who is that?" and "where is it?". They answer with type, grid, bearing and distance.
 - [ ] T on empty ground: a "Marked point" appears, and "go there" walks the squad to it. The situation report has no MARKED DETAIL line.
-- [ ] With nothing marked, "go there" and "move to the crosshair" walk the squad to the point the crosshair was on when you let go of the talk key. "Say 'move here'" goes to the aim point too.
+- [ ] With nothing marked, "go there", "move here" and "guard here" say "Press T to mark something, then speak." and nobody moves. Looking at a point and saying "move here" does nothing: the crosshair is not used.
 - [ ] T snaps to the object nearest the crosshair ray (not the hit point), within 5 m. A target behind a fence or a tree is picked as the one looked at.
-- [ ] The T mark stays until the next T press or "clear the marks" (there is no timer). A dead marked man or vehicle keeps its mark, and "shoot that" and "watch that" keep using it. "Shoot that" on a dead marked target says "That one is down.". With nothing marked it says "Nothing is marked.".
+- [ ] The T mark stays until the next T press or "clear the marks" (there is no timer). A dead marked man or vehicle keeps its mark, and "shoot that" and "watch that" keep using it. "Shoot that" on a dead marked target says "That one is down.". With nothing marked it says "Press T to mark something, then speak.".
 - [ ] After marking a vehicle, ask a squadmate about it: the MARKED line is used. "What is that?" gives only the general kind and side, not the name or crew count. "Is it empty?" and "is anyone in it?" match (empty, or crewed by N).
 - [ ] Mark a rock or a tree, then ask "which kind is it?". The answer is Rock or Tree (the MARKED DETAIL line). If it says Object, `isKindOf` on terrain objects failed (AgentDirectory.md, Gotchas item 10).
-- [ ] Mark an enemy, then "watch that", "suppress that", "shoot that". Only squadmates who have seen it act. With nothing seen, the reply is "I can't see it.". "Engage" and "shoot" are refused with "Nothing is marked." when no mark exists.
+- [ ] Mark an enemy, then "watch that", "suppress that", "shoot that". Only squadmates who have seen it act. With nothing seen, the reply is "I can't see it.". "Engage" and "shoot" are refused with "Press T to mark something, then speak." when no mark exists.
 - [ ] "Shoot that" on a marked enemy: the shooters are set to fire at will, the enemy is revealed to them, and they keep firing at it (re-issued every second) until it dies, leaves their sight, or a new order replaces it. Only the marked target is shot at.
 - [ ] Mark a squadmate, then say "look at that" (or "look there"). The addressed unit turns to the mark and keeps looking (doWatch) until its next order. A unit that can see it says "Got it, I see it."; one that cannot says "Can't see it.". "Miller, look at that" orders Miller alone, and "team, look at that" orders everyone. Holding the look after the unit enters combat is unverified.
-- [ ] "Look at that" on empty ground: seeing units say "Looking." and nothing is counted. With nothing marked it says "Nothing is marked.".
+- [ ] "Look at that" on empty ground: seeing units say "Looking." and nothing is counted. With nothing marked it says "Press T to mark something, then speak.".
 
 Mark colours and labels
 - [ ] Colours, judged against your side: your own side's men and vehicles blue; civilians purple; any other side (enemy, Independent, anything else) red; objects and empty ground orange. The icon and its label take the colour. An empty car's colour follows its side and is unverified in game.
@@ -208,11 +211,11 @@ Mark colours and labels
 - [ ] A marked man or vehicle is labelled with its classification only (for example "Enemy"), with no unit count.
 
 Voice marks
-- [ ] "Mark that" to a squadmate while an enemy vehicle is in the report (ask "you see anything?" first, so the ENEMY and VEHICLE lines are sent). The NPC says which one, a numbered marker "Mark 1" appears on the map, and chat says "Mark 1 placed, grid ...". Pressing T on the vehicle and saying "mark that" marks the vehicle through the MARKED line.
-- [ ] "Mark that" on an enemy the squad has never seen: the NPC says it does not know where that is, and no marker appears.
-- [ ] "Mark here" (and "mark there", "drop a mark", "mark the spot"): a "Mark N placed, grid ..." line appears and a numbered marker sits at the point the crosshair was on when the key was released, even when the reply is a few seconds late. The marker is on the ground, not in the air (`screenToWorld` height, AgentDirectory.md, Gotchas item 10).
-- [ ] "Mark here" works with no one in talk range and with an enemy in range. "Mark here" and "move here" / "guard here" each do their own job.
-- [ ] "Mark enemy" (also "mark the enemy", "mark enemies", "mark that vehicle", "mark building", "drop a mark on the building"): a "Mark N placed on Enemy, grid ..." line appears and the marker sits where the crosshair was. "Mark that" alone still goes to the NPC.
+- [ ] Press T on a vehicle (the MARKED line is sent), then say "Miller, mark that" (or "mark that" with no name). A numbered marker "Mark 1" appears on the vehicle, and chat says "Mark 1 placed on Truck, grid ...". The NPC does not name any target and says nothing about marks.
+- [ ] "Mark that" with nothing T-marked: it says "Press T to mark something, then speak." and no marker appears. "Who is that" and "put that on my map" place no marker (no "mark" word). "Park there" is not a mark either.
+- [ ] "Mark here" (and "mark there", "drop a mark", "mark the spot"): a "Mark N placed, grid ..." line appears and a numbered marker sits on the T mark (a moving man or vehicle is marked where it is now). With nothing T-marked it says "Press T to mark something, then speak.". The marker is on the ground, not in the air (`screenToWorld` height, AgentDirectory.md, Gotchas item 10).
+- [ ] "Mark here" works with no squadmate named and with an enemy T-marked. "Mark here" and "move here" / "guard here" each do their own job.
+- [ ] "Mark enemy" (also "mark the enemy", "mark enemies", "mark that vehicle", "mark building", "drop a mark on the building"): a "Mark N placed on Enemy, grid ..." line appears and the marker sits on the T mark.
 - [ ] Mark 20 targets by voice without clearing. The 21st says "Marker limit reached. Say clear the marks." "Clear the marks" removes them all, and the T mark too.
 - [ ] "Clear the marks" works when the player is looking at an enemy or a civilian (any unit in range). The RPT file shows `VN mark_clear` diagnostics (`diag_log`) for the root-cause hunt.
 - [ ] "Delete mark two" removes only Mark 2 and says "Mark 2 removed.". "Delete mark 9" with no Mark 9 says "No mark 9.". Remaining marks keep their numbers. After deleting the top mark, the next mark takes its number again (highest plus one).
@@ -239,7 +242,7 @@ Mod to companion, through the DLL.
 
 For a multi-unit order, `<unit id>` is a comma-separated list of net ids.
 
-`<relation>` is `friendly`, `enemy` or `civilian`. `<situation>` is the plain-text report built by `mod\functions\fn_buildContext.sqf`. Only the first four `|` separate fields, so the report may contain pipes. The report sent with `stop` ends with a `ROSTER: <netId>=<name>=<number>;...` line listing the player's AI squad, where `<number>` is the squadmate's place in the group (1, 2, 3...). The companion strips it before the model sees the report. `<id>` is empty when nobody was in talk range (the player is addressing a squadmate by name).
+`<relation>` is `friendly`, `enemy` or `civilian`. `<situation>` is the plain-text report built by `mod\functions\fn_buildContext.sqf`. Only the first four `|` separate fields, so the report may contain pipes. The report sent with `stop` ends with a `ROSTER: <netId>=<name>=<number>;...` line listing the player's AI squad, where `<number>` is the squadmate's place in the group (1, 2, 3...). The companion strips it before the model sees the report. `<id>` is always empty: the talk is not tied to a unit or a range, the player names the squadmate in the words.
 
 Statuses: `pending`, `idle`, `reply`, `empty`, `error`, plus:
 
@@ -249,7 +252,7 @@ Statuses: `pending`, `idle`, `reply`, `empty`, `error`, plus:
 - `need_context`: the player named a squadmate other than the one the mod picked. `<unit id>` is that unit's net id. The mod builds that unit's report, sends it with `context`, and keeps polling.
 - `empty` while a take is open: no speech within `speech_wait_s` (3 s). The companion has dropped the take and `<text>` is "Didn't catch that. Press and speak again.". The mod shows it and stops listening (`mod\functions\fn_pttWatch.sqf`).
 - `cap` while a take is open: speech has run for `max_hold_s` (30 s). The mod runs its normal stop (`VN_fnc_pttStop`), so the take is answered.
-- `reply` with `<action>` `mark_ref`: the NPC named a target for a map mark. `<unit id>` is the reference (`E1`, `V2`, `C1` or `M`) from the report, and `<text>` is what the NPC said with the tag removed. The mod places a local marker on that target (`mod\functions\fn_markRef.sqf`), or replaces the text with a refusal ("That one is gone." or "I can't find that one."). The reference table is rebuilt each time a report is built, so it belongs to the most recent report.
+- `reply` with `<action>` `mark_ref`: removed. A reply is spoken text only and never places a map mark. Map marks come from the command table (`companion\commands.py`) and act on the T mark.
 - `command` with `<action>` `mark_delete`: the player said "delete mark N". `<unit id>` is the mark number N (for example `2`). The mod deletes that voice mark (`VN_fnc_markAi`) and says "Mark N removed.", or "No mark N." when there is none. `<text>` is empty.
 
 One talk can produce several results. `<more>` is `1` when another result of the same talk follows (a team talk has one or two speakers), and the mod keeps polling until `<more>` is `0`. Team results (team orders and team conversation replies) have `<scope>` `team`. Their `<unit>` is the speaking squadmate's name, which the mod does not show. It shows "Team".
@@ -266,7 +269,7 @@ Squad orders (`companion\commands.py`)
 - Orders only match short speech (6 words or fewer) that is not a question. Polite lead-ins ("can you", "please", "tell everyone to") are dropped, and close matches to order phrases are accepted. Speech outside the table goes to the NPC.
 - Orders for the whole squad (formations, speed, behaviour, patrol, secure, guard, hold the line, fall back, dismount) are routed to the team even when named.
 - "Clear the marks", "mark here" and "delete mark N" are for the player's own map work (`fn_markAi.sqf`: voice marks kept in a list, capped at 20). They run with no squad in range and for any relation of the unit in range. "Delete mark N" (digits or "one" to "twenty") is read before the address check, so "delete mark number two" is not read as unit two.
-- "Mark that" is not an order. The NPC answers it and names a target from its report with a `[MARK:<ref>]` tag. `companion\mark_refs.py` and `fn_markRef.sqf` place the marker.
+- "Mark that" is an order, not an NPC answer. `companion\commands.py` maps it to `mark_here`, which the mod places on the T mark. The NPC's reply is spoken text only (`companion\prompts.py` says it cannot place marks). Every voice mark phrase must contain the word "mark" (`commands.MARK_WORD`).
 
 Who is addressed (`companion\address.py`, odds in `companion\team.py`)
 - Ways to address: a lead list of two or more squadmates ("one and three, hold fire", "Miller and Sam, move here"), a squadmate's name, a unit number ("unit 2", "number two", "soldier 3"), a bare unit number first ("two, follow me"), or the team ("team", "squad", "everyone", "everybody", "guys", "all of you") anywhere in the sentence.
@@ -276,14 +279,15 @@ Who is addressed (`companion\address.py`, odds in `companion\team.py`)
 
 Marks
 - Marking with T takes what the crosshair is on: a person, vehicle, building or object. If the crosshair is in the air or on empty ground, it snaps to the object nearest the crosshair ray within `VN_snapRadius` (5 m, `mod\functions\fn_init.sqf`). Otherwise it places a ground mark at the crosshair point. A T press always places a new mark, and the mark has no timer. Orders that use the mark ("shoot that", "move to the mark") use it for as long as it is there.
-- Voice map marks ("mark that") name a target the NPC can see in its report. The situation report tags each known target with `[ref X]` (`mod\functions\fn_buildContext.sqf`: `E` enemy, `V` vehicle, `C` civilian, `M` the T-key mark). The NPC ends its reply with `[MARK:X]`. The companion checks the ref against the refs it sent, and the mod places the marker from its own table. A ref that is unknown or whose target is gone is refused. Known limit: the mod keeps the refs of the most recent report only, so a reply still in flight when a newer report is built resolves against the newer report.
+- The crosshair is used for one thing only: the T press. Every order that needs a place or a thing ("move here", "go there", "watch that", "shoot that", "suppress that", "guard here", "mark that") uses the T mark. Watch directions ("watch north", "watch my six", "look where I'm looking") use the bearing from the player's body or camera at key release (`fn_pttStop.sqf`, `VN_bodyDir`, `VN_lookDir`). With nothing T-marked the order says "Press T to mark something, then speak." and does nothing.
+- Voice map marks ("mark that") are orders, not NPC replies. The situation report carries no reference tags and the NPC never names a target. The mod places the mark on the T mark only.
 - Voice map marks are numbered `Mark N` and kept in a list (`VN_aiMarks`), not read back from the map. A new mark takes the highest number in the list plus one, so deleting the top mark frees its number. Speech-to-text may hear "mark two" as "mark to": say "delete mark two" again, or say the number as a digit.
 - Labels on marks and in the report are classifications (Enemy, Civilian, Friendly, Building, Truck, Car, Tank, Helicopter, Plane, Ship, Vehicle, Object) or a vehicle's config display name, never model file names (`mod\functions\fn_markName.sqf`). The exception is a marked squadmate in the player's group, who is labelled with their name (`mod\functions\fn_mark.sqf`).
 
 Other
 - Chat lines are tagged and wrapped by `mod\functions\fn_chatLine.sqf`: `[Name]` for a squadmate, `[Team]` for team results, `[Voicenpc]` for system notes.
 - Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are in `companion\prompts.py`. Edit them and restart the companion.
-- Talk key, mark key and talk range: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) and `talk_range_m` in `config.json`. The companion offers a new talk key at each start. The mod picks up changes within about 10 s.
+- Talk key and mark key: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) in `config.json`. `talk_range_m` is still sent to the mod in `/config` for protocol compatibility but is no longer used to pick a talk target. The companion offers a new talk key at each start. The mod picks up changes within about 10 s.
 - Speech: `whisper_model` defaults to `base.en` (about 150 MB on the first run). It decodes with beam search (size 5) and is given the squad names and order words as its initial prompt (`companion\stt.py`, `companion\transcript_fix.py`). Set `small.en` in `config.json` for better recognition at the cost of latency on every command. The companion corrects a misheard squadmate name to the nearest roster name.
 - Take timers: `speech_wait_s` (3), `max_hold_s` (30) and `silence_margin_db` (12) in `config.json`, validated in `companion\config.py`. The microphone stream opens once at start (`companion\audio.py`). The noise floor is the quietest block of the first 0.3 s of each take, and speech starts at the first block more than `silence_margin_db` above it. The engine checks the timers in `poll()`, which the mod calls every 0.25 s while the key is held.
 - Gemini background: each NPC uses `profiles.fallback_profile(role)`; the engine makes no profile call. `llm.make_profile` and `ProfileStore` remain in the code and are covered by tests, but nothing in the talk path calls them.

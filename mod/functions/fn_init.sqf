@@ -18,8 +18,7 @@ VN_markedKind = "";
 VN_markedLabel = "";
 VN_markPos = [0, 0, 0];
 VN_snapRadius = 5;         // a T press snaps to an object this close to the crosshair ray
-VN_aimPos = [0, 0, 0];
-// Player facing at key release (fn_pttStop): body direction and camera direction. Used by watch orders.
+// Player facing at key release (fn_pttStop): body direction and camera heading. Used by watch orders.
 VN_bodyDir = 0;
 VN_lookDir = 0;
 
@@ -28,7 +27,6 @@ VN_lookDir = 0;
 VN_markDrawColor = [1, 0.5, 0, 1];
 
 // Defaults until the companion answers. VN_fnc_syncConfig overwrites them.
-VN_talkRange = 20;
 VN_pttName = "Caps Lock";
 VN_markName = "T";
 
@@ -51,11 +49,12 @@ addMissionEventHandler ["EntityKilled", {
     };
 }];
 
-// Squadmates start with a laser on the rail (fn_equip "default"). Checked every 5 s over the
-// player's group, so squadmates who join later get it too. A unit is left alone once its
-// VN_kit is set ("default", "away" or "manual"), so a put-away or a manual order is kept.
-// Each squadmate also gets a one-time combat setup (VN_combat): COMBAT behaviour, no cover
-// or suppression reactions, and the IR laser on. It is set once so later behaviour orders stick.
+// Squadmates start in AWARE with lasers, flashlights and silencers off (fn_equip "default"
+// detaches them). Checked every 5 s over the player's group, so squadmates who join later get
+// it too. A unit is left alone once its VN_kit is set ("default", "away" or "manual"), so a
+// put-away or a manual order is kept. Each squadmate also gets a one-time setup (VN_combat):
+// AWARE behaviour, no cover or suppression reactions, and spoken lines muted (setSpeaker
+// "NoVoice"; grunts and pain are not affected). It is set once so later orders stick.
 [] spawn {
     while {true} do {
         {
@@ -65,11 +64,10 @@ addMissionEventHandler ["EntityKilled", {
                 };
                 if (isNil {_x getVariable "VN_combat"}) then {
                     _x setVariable ["VN_combat", true];
-                    _x setBehaviour "COMBAT";
+                    _x setBehaviour "AWARE";
                     _x disableAI "COVER";       // stops running to cover / bounding
                     _x disableAI "SUPPRESSION"; // stops dropping prone / freezing when shot at
-                    _x enableIRLasers true;
-                    _x action ["IRLaserOn", _x];
+                    _x setSpeaker "NoVoice";    // mutes spoken AI lines (wiki; verify in game)
                 };
             };
         } forEach (units group player);
@@ -80,8 +78,8 @@ addMissionEventHandler ["EntityKilled", {
 [] spawn {
     waitUntil { !isNull (findDisplay 46) };
     private _display = findDisplay 46;
-    diag_log format ["[voicenpc] loaded, talk key %1 (%2), mark key %3 (%4), range %5 m", VN_pttKeys, VN_pttName, VN_markKeys, VN_markName, VN_talkRange];
-    systemChat format ["voicenpc loaded. Hold %1 and talk to someone within %2 m. Press %3 to mark a target.", VN_pttName, VN_talkRange, VN_markName];
+    diag_log format ["[voicenpc] loaded, talk key %1 (%2), mark key %3 (%4)", VN_pttKeys, VN_pttName, VN_markKeys, VN_markName];
+    systemChat format ["voicenpc loaded. Hold %1 and say a squadmate's name or an order. Mark something with %2, then say mark.", VN_pttName, VN_markName];
 
     _display displayAddEventHandler ["KeyDown", {
         params ["_display", "_key"];

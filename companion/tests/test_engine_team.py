@@ -135,9 +135,22 @@ def test_second_speaker_is_told_what_the_first_said_and_not_to_repeat_it():
             assert "TEAM CHAT SO FAR" in second_prompt
             assert replies[0].text in second_prompt
             assert "do not repeat" in second_prompt.lower()
-            assert llm.calls[0]["text"] == "team how are you holding up"
+            assert llm.calls[0]["text"].startswith("team how are you holding up")
             return
     raise AssertionError("no seed gave two speakers")
+
+
+def test_team_talk_tells_the_model_to_speak_as_the_squad():
+    _, _, llm = say("team how are you holding up", seed=0)
+    first_prompt = llm.calls[0]["text"]
+    assert 'Speak as "we", "us" or "our". Do not say "I".' in first_prompt
+    assert first_prompt.startswith("team how are you holding up\n")
+
+
+def test_named_squadmate_talk_does_not_get_the_team_note():
+    _, _, llm = say("Miller, how are you holding up", seed=0)
+    assert llm.calls
+    assert all("TEAM TALK" not in call["text"] for call in llm.calls)
 
 
 def test_team_talk_uses_the_squad_slice_of_the_situation():

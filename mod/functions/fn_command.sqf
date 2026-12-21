@@ -10,12 +10,12 @@
       ""      legacy: group orders go to the whole group; a stance goes to the
               addressed NPC, or to every squadmate when npc is objNull.
 
-    Places: an order that goes to a place (move, go there, patrol, secure, guard,
-    watch, suppress) uses the T-key mark when there is one, else the point the
-    player was aiming at when the key was released (VN_aimPos). "Shoot that" needs
-    something to shoot: with no mark at all it says "Nothing is marked."; a ground
-    mark is a point it can fire at. Watch directions ("watch north", "watch my six")
-    ignore the mark and use their own bearing (VN_bodyDir / VN_lookDir, set at release).
+    Places: the crosshair is not context for any order. An order that goes to a place
+    or a thing (move here, go there, patrol, secure, guard, watch that, suppress,
+    shoot, look at that, mark here) uses the T-key mark only. With nothing T-marked it
+    refuses with "Press T to mark something, then speak." and nothing moves. A ground
+    mark is a point. Watch directions ("watch north", "watch my six") ignore the mark
+    and use their own bearing (VN_bodyDir / VN_lookDir, set at key release).
 
     Orders are only taken for the player's own group. Returns "" on success, or
     a short text for the NPC to say instead of its acknowledgement when the
@@ -65,21 +65,23 @@ private _combat = {
     };
 };
 
-// Where the player was aiming when the key was released, not now: the reply
-// arrives seconds later and the player may have looked away.
-private _aimPos = if (isNil "VN_aimPos") then { [0, 0, 0] } else { VN_aimPos };
-if (_aimPos isEqualTo [0, 0, 0]) then { _aimPos = getPosATL player; };
-
 private _problem = "";
 
-// True when the player has a usable mark (see VN_fnc_hasMark).
+// True when the player has a usable T-key mark (see VN_fnc_hasMark).
 private _hasMark = call VN_fnc_hasMark;
 // The marked object, or objNull for a ground mark or no mark.
 private _markObj = if (_hasMark && {VN_markedKind != "ground"}) then { VN_marked } else { objNull };
-// Where a place order goes: the mark's approach point, else the crosshair point.
-private _placePos = if (_hasMark) then { call VN_fnc_markPos } else { _aimPos };
-// Where a watch or a point-fire goes: the mark's live position, or the mark point, or the crosshair when nothing is marked.
-private _pointPos = if (_hasMark) then { if (isNull _markObj) then { VN_markPos } else { getPosATL _markObj } } else { _aimPos };
+// Where a place order goes: the mark's approach point (VN_fnc_markPos). [0,0,0] when there is no mark.
+private _placePos = if (_hasMark) then { call VN_fnc_markPos } else { [0, 0, 0] };
+// Where a watch, a point-fire or a voice mark goes: the mark's live position, or the mark point. [0,0,0] when there is no mark.
+private _pointPos = if (_hasMark) then { if (isNull _markObj) then { VN_markPos } else { getPosATL _markObj } } else { [0, 0, 0] };
+
+// Orders that need a point or a thing: they act on the T mark only. Refused with no mark, before anything moves.
+private _needsMark = _action in [
+    "move_here", "move_marked", "look_marked", "watch_marked", "suppress_marked", "fire_marked",
+    "patrol_marked", "secure_marked", "guard_here", "mark_here", "mark_enemy", "mark_vehicle", "mark_building"
+];
+if (_needsMark && {!_hasMark}) exitWith { "Press T to mark something, then speak." };
 
 // Watch directions (companion/commands.py watch_*). Compass bearings are absolute; the
 // relative ones use the facing captured at key release (fn_pttStop). Wrapped to 0..359.
@@ -146,24 +148,19 @@ switch (_action) do {
     case "prone": { { _x setUnitPos "DOWN"; } forEach _addressed; };
     case "follow_me";
     case "regroup": { { _x doFollow player; } forEach _movers; };
-    case "move_here": { { _x doMove _aimPos; } forEach _movers; };
+    case "move_here": { { _x doMove _placePos; } forEach _movers; };
     case "move_marked": {
         { _x doMove _placePos; } forEach _movers;
     };
     case "look_marked": {
         // A marked man, vehicle or object is looked at as a thing; a ground mark as a point.
-        if (!_hasMark) then {
-            _problem = "Nothing is marked.";
-        } else {
-            private _lookTo = if (VN_markedKind == "ground") then { VN_markPos } else { VN_marked };
-            // Spawned: the units turn and report over a few seconds, the order returns now.
-            [_addressed, _lookTo] spawn VN_fnc_lookMarked;
-        };
+        private _lookTo = if (VN_markedKind == "ground") then { VN_markPos } else { VN_marked };
+        // Spawned: the units turn and report over a few seconds, the order returns now.
+        [_addressed, _lookTo] spawn VN_fnc_lookMarked;
     };
     case "watch_marked": {
-        // Watch the marked object, else the point (the mark, or the crosshair).
-        private _watchTo = if (isNull _markObj) then { _pointPos } else { _markObj };
-        { _x doWatch _watchTo; } forEach _addressed;
+        // Watch the marked object, else the mark point.
+        { _x doWatch (if (isNull _markObj) then { _pointPos } else { _markObj }); } forEach _addressed;
     };
     // Head-watch toward a bearing. Each unit looks at its own point 100 m away on that bearing.
     case "watch_north";
@@ -185,56 +182,52 @@ switch (_action) do {
     case "watch_cancel": {};
     case "suppress_marked": {
         if (isNull _markObj) then {
-            // A point (a ground mark, or the crosshair when nothing is marked): suppress it.
+            // A ground mark: suppress the point.
             { _x doSuppressiveFire _pointPos; } forEach _addressed;
         } else {
             // Only the squadmates who know about the mark engage it.
             private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
             if (count _seen == 0) then {
-                _problem = "I can't see it.";
+                _problem = if (_scope == "team") then { "We can't see it." } else { "I can't see it." };
             } else {
                 { _x doSuppressiveFire _markObj; } forEach _seen;
             };
         };
     };
     case "fire_marked": {
-        // "Shoot that" needs something to shoot: a marked thing, or a ground mark. The crosshair alone is not enough.
-        if (!_hasMark) then {
-            _problem = "Nothing is marked.";
+        // "Shoot that" needs the T mark: a marked thing, or a ground mark.
+        if (isNull _markObj) then {
+            { _x doSuppressiveFire _pointPos; } forEach _addressed;
         } else {
-            if (isNull _markObj) then {
-                { _x doSuppressiveFire _pointPos; } forEach _addressed;
+            // A dead man or vehicle cannot be shot at: say so instead of acknowledging a shot that never happens.
+            private _dead = (_markObj isKindOf "CAManBase" || {_markObj isKindOf "AllVehicles"}) && {!alive _markObj};
+            if (_dead) then {
+                _problem = "That one is down.";
             } else {
-                // A dead man or vehicle cannot be shot at: say so instead of acknowledging a shot that never happens.
-                private _dead = (_markObj isKindOf "CAManBase" || {_markObj isKindOf "AllVehicles"}) && {!alive _markObj};
-                if (_dead) then {
-                    _problem = "That one is down.";
+                // Shooting is a fire order: the shooters are told to fire at will, and the mark is revealed to them first.
+                { _x reveal [_markObj, 4]; } forEach _addressed;
+                private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
+                if (count _seen == 0) then {
+                    _problem = if (_scope == "team") then { "We can't see it." } else { "I can't see it." };
                 } else {
-                    // Shooting is a fire order: the shooters are told to fire at will, and the mark is revealed to them first.
-                    { _x reveal [_markObj, 4]; } forEach _addressed;
-                    private _seen = _addressed select { (_x knowsAbout _markObj) >= 1 };
-                    if (count _seen == 0) then {
-                        _problem = "I can't see it.";
-                    } else {
-                        ["RED"] call _combat;
-                        private _stamp = diag_tickTime;
-                        VN_fireStamp = _stamp;
-                        // Re-issued every second until the target is dead, out of sight, or a new order replaces this loop.
-                        [_seen, _markObj, _stamp] spawn {
-                            params ["_shooters", "_tgt", "_stamp"];
-                            private _end = time + 60;
-                            private _alive = {
-                                params ["_t"];
-                                !isNull _t && {!(_t isKindOf "AllVehicles" || {_t isKindOf "CAManBase"}) || {alive _t}}
+                    ["RED"] call _combat;
+                    private _stamp = diag_tickTime;
+                    VN_fireStamp = _stamp;
+                    // Re-issued every second until the target is dead, out of sight, or a new order replaces this loop.
+                    [_seen, _markObj, _stamp] spawn {
+                        params ["_shooters", "_tgt", "_stamp"];
+                        private _end = time + 60;
+                        private _alive = {
+                            params ["_t"];
+                            !isNull _t && {!(_t isKindOf "AllVehicles" || {_t isKindOf "CAManBase"}) || {alive _t}}
+                        };
+                        while {VN_fireStamp == _stamp && {[_tgt] call _alive} && {time < _end}} do {
+                            private _inSight = _shooters select {
+                                alive _x && {([_x, "VIEW"] checkVisibility [eyePos _x, eyePos _tgt]) >= 0.5}
                             };
-                            while {VN_fireStamp == _stamp && {[_tgt] call _alive} && {time < _end}} do {
-                                private _inSight = _shooters select {
-                                    alive _x && {([_x, "VIEW"] checkVisibility [eyePos _x, eyePos _tgt]) >= 0.5}
-                                };
-                                if (count _inSight == 0) exitWith {};
-                                { _x doTarget _tgt; _x doFire _tgt; } forEach _inSight;
-                                sleep 1;
-                            };
+                            if (count _inSight == 0) exitWith {};
+                            { _x doTarget _tgt; _x doFire _tgt; } forEach _inSight;
+                            sleep 1;
                         };
                     };
                 };
@@ -243,7 +236,7 @@ switch (_action) do {
     };
     case "patrol_marked": { [_placePos, "CYCLE"] call _setWaypoint; };
     case "secure_marked": { [_placePos, "SAD"] call _setWaypoint; };
-    case "guard_here": { [_aimPos, "GUARD"] call _setWaypoint; };
+    case "guard_here": { [_placePos, "GUARD"] call _setWaypoint; };
     case "reload": { { _x action ["Reload", _x]; } forEach _addressed; };
     case "switch_weapon": {
         // Toggle: holding the rifle with a launcher carried -> the launcher; anything else -> the rifle.
@@ -291,13 +284,13 @@ switch (_action) do {
         _problem = [_npc, _action] call VN_fnc_markAi;
     };
     case "mark_here": {
-        // A voice mark at the point the player was aiming at when the key was released.
-        _problem = [_npc, "mark_at", _aimPos] call VN_fnc_markAi;
+        // A voice mark at the T mark's current position (a moving man or vehicle is marked where it is now).
+        _problem = [_npc, "mark_at", _pointPos] call VN_fnc_markAi;
     };
     // Voice marks with a type word: the same mark, with the type said in chat and sent to the squad.
-    case "mark_enemy": { _problem = [_npc, "mark_at", _aimPos, "Enemy"] call VN_fnc_markAi; };
-    case "mark_vehicle": { _problem = [_npc, "mark_at", _aimPos, "Vehicle"] call VN_fnc_markAi; };
-    case "mark_building": { _problem = [_npc, "mark_at", _aimPos, "Building"] call VN_fnc_markAi; };
+    case "mark_enemy": { _problem = [_npc, "mark_at", _pointPos, "Enemy"] call VN_fnc_markAi; };
+    case "mark_vehicle": { _problem = [_npc, "mark_at", _pointPos, "Vehicle"] call VN_fnc_markAi; };
+    case "mark_building": { _problem = [_npc, "mark_at", _pointPos, "Building"] call VN_fnc_markAi; };
     case "formation_column": { _grp setFormation "COLUMN"; };
     case "formation_line": { _grp setFormation "LINE"; };
     case "formation_wedge": { _grp setFormation "WEDGE"; };

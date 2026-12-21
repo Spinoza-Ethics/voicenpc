@@ -58,6 +58,8 @@ class Command:
 # Voice marks with a type word ("mark enemy"). Each is its own action, so the mod knows the
 # label from the action id alone. The marker stays "Mark N"; the type is said in chat and sent to the squad.
 MARK_PLACE_ACTIONS = frozenset({"mark_here", "mark_enemy", "mark_vehicle", "mark_building"})
+# A voice mark is placed only when the utterance contains this word as a whole word.
+MARK_WORD = "mark"
 
 
 def _type_mark_phrases(noun: str, plural: str) -> tuple[str, ...]:
@@ -224,16 +226,18 @@ COMMANDS: tuple[Command, ...] = (
     Command("retreat_ok", "Falling back if needed.", ("fall back",)),
     Command("leave_vehicle", "Getting out.", ("get out", "dismount")),
     Command("mark_clear", "Marks cleared.", ("clear the marks", "clear marks")),
-    # A voice mark at the crosshair point, numbered by the mod ("mark that" is not here: the NPC answers it).
+    # A voice mark on the T-key mark (fn_command.sqf). It needs the word "mark" in the utterance
+    # (see MARK_WORD), so "who is that" or "put that on my map" never place one. With nothing
+    # T-marked the mod refuses ("Press T to mark something, then speak.").
     Command(
         "mark_here",
         "Marked.",
         (
-            "mark here", "mark there", "mark this spot", "mark this place", "mark over there",
+            "mark that", "mark here", "mark there", "mark this spot", "mark this place", "mark over there",
             "mark the spot", "mark that spot", "mark the position", "mark that position",
             "mark this position", "mark the place", "mark this", "mark the location",
-            "mark that location", "mark this location", "drop a mark", "drop a marker",
-            "place a mark", "put a mark here", "put a mark there",
+            "mark that location", "mark this location", "drop a mark", "place a mark",
+            "put a mark here", "put a mark there",
         ),
     ),
     *MARK_TYPE_COMMANDS,
@@ -408,12 +412,19 @@ def resolve(transcript: str) -> Command | None:
             continue
         if phrase in WHOLE_UTTERANCE_PHRASES and tuple(words) != phrase:
             continue
+        if not _allowed(command, words):
+            continue
         if _contains(words, phrase):
             return command
     for phrase, command, fuzzy in _TABLE:
-        if fuzzy and len(phrase) > 1 and phrase not in WHOLE_UTTERANCE_PHRASES and _near(words, phrase):
+        if fuzzy and len(phrase) > 1 and phrase not in WHOLE_UTTERANCE_PHRASES and _allowed(command, words) and _near(words, phrase):
             return command
     return None
+
+
+def _allowed(command: Command, words: list[str]) -> bool:
+    """A voice mark is placed only when the words say "mark" (see MARK_WORD)."""
+    return command.action not in MARK_PLACE_ACTIONS or MARK_WORD in words
 
 
 def resolve_team_order(text: str) -> Command | None:

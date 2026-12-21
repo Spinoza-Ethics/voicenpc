@@ -6,8 +6,8 @@
     is index 0.
 
     Modes:
-      "default"     laser on the empty rail of each weapon that takes one; beams on.
-                    Never touches a rail item the unit already has.
+      "default"     start state: lasers and flashlights detached from the rail, silencers
+                    removed from the muzzle; beams and light off.
       "laser"       laser on the rail (a flashlight there is removed); beams on.
       "laser_off"   beams off. The laser stays on the rail.
       "light"       flashlight on the rail (a laser there is removed); light on.
@@ -17,7 +17,7 @@
       "away"        rail and muzzle attachments removed; beams and light off.
 
     VN_kit (unit variable) records the state for the default loop in fn_init.sqf:
-      "default"  the default kit was applied.
+      "default"  the start state was applied.
       "away"     the player said put away; the default is never re-applied.
       "manual"   any other order; the default is never re-applied.
       unset      the default has not been applied yet (only "default" leaves it set
@@ -94,15 +94,16 @@ if (count _weapons == 0) then {
         case "default": {
             {
                 _x params ["_kind", "_weapon"];
-                private _cands = compatibleItems _weapon;
-                [_weapon, _cands] call _logCompat;
-                private _rail = (_kind call _items) param [1, ""];
-                if (_rail == "") then {
-                    private _laser = [_cands, _laserWords, _lightWords] call _first;
-                    if (_laser != "") then { [_kind, _laser] call _attach; };
+                private _slots = _kind call _items;
+                private _rail = _slots param [1, ""];
+                if (_rail != "") then { [_kind, _rail] call _detach; };
+                private _muzzle = _slots param [0, ""];
+                if (_muzzle != "" && {count ([[_muzzle], _silencerWords, []] call _named) > 0}) then {
+                    [_kind, _muzzle] call _detach;
                 };
             } forEach _weapons;
-            _unit enableIRLasers true;
+            _unit enableIRLasers false;
+            _unit enableGunLights "ForceOff";
         };
         case "laser": {
             {

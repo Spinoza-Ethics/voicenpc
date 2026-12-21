@@ -4,8 +4,8 @@
     question. The report is built in a spawned script, so the key handler
     returns at once and input never stalls.
 
-    The report is for the unit in talk range (none when the talk is
-    unresolved). A ROSTER line lists the player's AI squadmates as
+    The talk is always unresolved (no unit is picked by the crosshair), so the
+    report has no unit context. A ROSTER line lists the player's AI squadmates as
     "<netId>=<name>=<number>;...", so the companion can tell whom the player
     named, numbered ("unit 2") or addressed as the team. The number is the
     squadmate's place in units group player, counted from 1. A MARKED_UNIT line
@@ -15,11 +15,10 @@
 if (!VN_recording) exitWith {};
 VN_recording = false;
 
-// Remember where the player is aiming now; "move here" goes there.
-VN_aimPos = screenToWorld [0.5, 0.5];
-// Facing at release, for "watch behind / left / right" (body) and "look where I'm looking" (camera).
+// Facing at release, for "watch behind / left / right" (body) and "look where I'm looking"
+// (camera heading, a point 100 m ahead of the camera). The crosshair hit point is not used.
 VN_bodyDir = getDir player;
-VN_lookDir = [player, VN_aimPos] call BIS_fnc_dirTo;
+VN_lookDir = [player, positionCameraToWorld [0, 0, 100]] call BIS_fnc_dirTo;
 
 [VN_target] spawn {
     params ["_npc"];

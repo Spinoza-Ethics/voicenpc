@@ -47,7 +47,6 @@ from config import CaptureSettings, TalkSettings
 from context_slices import role_from_context, select_context
 from history import PerUnitHistory
 from llm import GeminiClient, GeminiError
-from mark_refs import report_refs, split_reply
 from profiles import fallback_profile
 from prompts import normalize_relation
 from roster import KIND_AMBIGUOUS, RosterEntry, parse_marked_unit, parse_roster, strip_roster
@@ -60,7 +59,7 @@ log = logging.getLogger("companion.engine")
 EMPTY_REPLY = "Didn't catch that."
 RESET_REPLY = "Didn't catch that. Press and speak again."
 GENERIC_ERROR = "AI unavailable right now."
-NOBODY_REPLY = "No one to talk to."
+NOBODY_REPLY = "Say a squadmate's name or give an order."
 # Labels always sent in a team talk, whatever the words: every squadmate's situation
 # includes the squad.
 TEAM_LABELS = frozenset({"SQUAD"})
@@ -77,8 +76,6 @@ STATUS_NEED_CONTEXT = "need_context"
 # The take hit max_hold_s while speech was held: the mod must end it with a normal stop.
 STATUS_CAP = "cap"
 
-# Action of a reply that names a target for a map mark; unit_id then holds the ref.
-ACTION_MARK_REF = "mark_ref"
 # Action of a voice mark to delete; unit_id then holds its number.
 ACTION_MARK_DELETE = "mark_delete"
 # Orders that run for any relation of the unit in range (the player's own map work, not a squad order).
@@ -469,7 +466,11 @@ class Engine:
             with self._lock:
                 past = self._history.turns(job.unit_id)
             picked = select_context(job.context, transcript, TEAM_LABELS if team else frozenset())
-            message = transcript + (f"\n{_chat_note(said)}" if said else "")
+            message = transcript
+            if team:
+                message += f"\n{_team_note()}"
+            if said:
+                message += f"\n{_chat_note(said)}"
             reply = self._llm.generate(
                 message,
                 relation=job.relation,
@@ -482,16 +483,18 @@ class Engine:
             return Result(STATUS_ERROR, f"AI error: {exc}", job.name, job.relation, unit_id=job.unit_id, scope=scope)
         t_llm = self._clock() - t1
 
-        # A "[MARK:<ref>]" tag names a target for a map mark; only a ref the NPC was shown counts.
-        text, ref = split_reply(reply, report_refs(picked))
+        # The reply is spoken as is. The NPC cannot place map marks: those come only from the command table.
+        text = reply.strip()
         with self._lock:
             self._history.add(job.unit_id, transcript, text)
         log.info("%s (%s): %s  (speech %.1fs, AI %.1fs)", job.name or "AI", job.relation, text, t_stt, t_llm)
-        if ref:
-            # The mod places the mark from its table of refs; unit_id carries the ref here.
-            return Result(STATUS_REPLY, text, job.name, job.relation, ACTION_MARK_REF, ref, scope)
         return Result(STATUS_REPLY, text, job.name, job.relation, unit_id=job.unit_id, scope=scope)
 
+
+
+def _team_note() -> str:
+    """Tells the model it speaks for the whole squad, so it uses "we" rather than "I"."""
+    return '(TEAM TALK: you answer for the whole squad. Speak as "we", "us" or "our". Do not say "I".)'
 
 
 def _chat_note(said: tuple[tuple[str, str], ...]) -> str:

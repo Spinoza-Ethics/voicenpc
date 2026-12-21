@@ -4,8 +4,6 @@
     new mark, and by "clear the marks" (VN_fnc_command, case mark_clear). A mark is
     never erased by a timer.
 
-    Does not touch VN_markRefs (the snapshot of the last situation report): a reply
-    that arrives after the reset can still mark the object it named.
     Voice-made map markers (VN_fnc_markAi) are separate; "clear the marks" removes
     those too, through VN_fnc_markAi.
 */

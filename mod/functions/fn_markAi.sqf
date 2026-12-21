@@ -4,8 +4,8 @@
       "mark_clear"   delete every voice mark, and any stray vn_mark_ marker on the map
       "mark_delete"  delete the mark numbered "arg" (a string); "No mark N." if there is none
       "mark_at"      place a numbered local marker at the position "at". "arg" is an optional
-                     label (Enemy, Vehicle, Building) said in chat. Used by VN_fnc_markRef (the NPC's
-                     [MARK:ref]) and by the voice placements ("mark here", "mark enemy", ...).
+                     label (Enemy, Vehicle, Building) said in chat. Used by the voice placements
+                     ("mark here", "mark enemy", ...), which pass the T mark's position.
                      The new mark is also sent to the squad and nearby players (VN_fnc_markShare).
 
     Marks are kept in VN_aiMarks, a list of [number, marker name] pairs: a pair is added when

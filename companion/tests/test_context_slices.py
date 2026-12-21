@@ -148,18 +148,18 @@ def test_a_report_without_a_you_line_is_still_empty_even_with_a_name():
     assert select_context("NAME: Miller\nMARKED: x", "hi") == ""
 
 
-# -- map marks: the mark words send the lines that carry a [ref X] tag ----------
+# -- map mark words send the enemy, vehicle and civilian lines (the NPC answers from them) ----------
 
-def test_mark_words_send_the_enemy_vehicle_and_civilian_lines_that_carry_refs():
-    report = REPORT + "\nCIVILIANS: Civilian, north, grid 036-111, stance up. [ref C1]"
+def test_mark_words_send_the_enemy_vehicle_and_civilian_lines():
+    report = REPORT + "\nCIVILIANS: Civilian, north, grid 036-111, stance up."
     for words in ("mark that", "put that on my map", "mark the truck"):
         got = labels(select_context(report, words))
         assert "ENEMY" in got and "CIVILIANS" in got, words
     assert "VEHICLE" in labels(select_context(REPORT, "mark that"))
 
 
-def test_marked_line_is_always_sent_with_its_ref():
-    report = REPORT + "\nMARKED: the player marked Enemy, spotted by you. [ref M]"
+def test_marked_line_is_always_sent():
+    report = REPORT + "\nMARKED: the player marked Enemy, spotted by you."
     assert "MARKED" in labels(select_context(report, "hi there"))
 
 
@@ -167,7 +167,7 @@ def test_marked_line_is_always_sent_with_its_ref():
 
 REPORT_WITH_DETAIL = (
     REPORT
-    + "\nMARKED: the player marked a Truck (Friendly), 40 m north, grid 036-111, altitude difference 0 m, in the open. [ref M]"
+    + "\nMARKED: the player marked a Truck (Friendly), 40 m north, grid 036-111, altitude difference 0 m, in the open."
     + "\nMARKED DETAIL: the marked vehicle is Hunter, empty, speed 0 km/h, damage 0 percent."
 )
 

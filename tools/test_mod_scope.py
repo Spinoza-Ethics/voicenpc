@@ -198,32 +198,18 @@ def test_situation_report_uses_classifications_not_display_names():
     assert "VN_fnc_markName" in context and "_sideClass" in context
 
 
-def test_report_tags_targets_with_refs_and_stores_them_for_the_reply():
+def test_report_carries_no_reference_tags_and_no_mark_table():
     context = _read("fn_buildContext.sqf")
-    assert "VN_markRefs = createHashMap" in context
-    assert '[ref " + _id + "]' in context or '" [ref " + _id + "]"' in context
-    assert '["E", _t] call _newRef' in context and '["C", _c] call _newRef' in context
-    assert '["V", _x] call _newRef' in context
-    assert 'VN_markRefs set ["M"' in context
-    # Heard-only enemies are not markable, so they never get a ref.
-    assert "_kn < 1" in context and "_tag = \"\"" in context
-    # Refs are for friendly NPCs only.
-    assert '_relation != "friendly"' in context
+    assert "[ref" not in context, "the report never tags targets for a reply to name"
+    assert "VN_markRefs" not in context and "_newRef" not in context
+    assert "MARKED: the player marked" in context, "the MARKED line keeps its wording"
 
 
-def test_mark_ref_places_a_mark_on_the_stored_target_and_refuses_the_gone_and_unknown():
-    ref = _read("fn_markRef.sqf")
-    assert "VN_markRefs" in ref and "I can't find that one." in ref
-    assert "That one is gone." in ref
-    assert "isKindOf \"AllVehicles\"" in ref and "alive _obj" in ref
-    assert "[objNull, \"mark_at\", _pos, _label] call VN_fnc_markAi" in ref
-    assert "isNil \"VN_markRefs\"" in ref, "a reply before any report must refuse, not raise an error"
-    assert "VN_markRefs set [_id, [_obj, getPosATL _obj, false, " in _read("fn_buildContext.sqf"), "refs carry their label"
-
-
-def test_poll_reply_places_a_mark_for_a_mark_ref_reply():
+def test_no_reply_can_place_a_map_mark():
+    assert not (FUNCTIONS / "fn_markRef.sqf").exists(), "fn_markRef.sqf is removed with the LLM mark path"
     poll = _read("fn_pollReply.sqf")
-    assert re.search(r'if \(_action == "mark_ref"\) then \{\s*private _markProblem = \[_unitId\] call VN_fnc_markRef;', poll)
+    assert "mark_ref" not in poll and "VN_fnc_markRef" not in poll
+    assert "VN_fnc_markRef" not in (MOD / "config.cpp").read_text()
 
 
 def test_mark_ai_places_at_a_given_position_and_keeps_the_cap():
@@ -232,28 +218,33 @@ def test_mark_ai_places_at_a_given_position_and_keeps_the_cap():
     assert "count VN_aiMarks >= 20" in mark_ai and "Marker limit reached. Say clear the marks." in mark_ai
 
 
-def test_mark_here_is_a_mark_at_the_aim_point_and_needs_no_squad():
+def test_mark_here_is_a_mark_at_the_t_mark_and_needs_no_squad():
     handler = _read("fn_command.sqf")
     assert 'private _isMarkAction = _action in ["mark_clear", "mark_here", "mark_enemy", "mark_vehicle", "mark_building"];' in handler
     mark_here = handler[handler.index('case "mark_here"'):handler.index('case "formation_column"')]
-    assert '[_npc, "mark_at", _aimPos] call VN_fnc_markAi' in mark_here, "mark here uses the crosshair point captured at key release"
+    assert '[_npc, "mark_at", _pointPos] call VN_fnc_markAi' in mark_here, "mark here uses the T mark's position"
+    assert "_aimPos" not in handler, "the crosshair point is not used by any order"
 
 
-
-
-def test_place_orders_fall_back_to_the_crosshair_but_shoot_that_needs_a_mark():
+def test_orders_that_need_a_place_or_a_thing_refuse_without_the_t_mark():
     handler = _read("fn_command.sqf")
-    assert "_placePos = if (_hasMark) then { call VN_fnc_markPos } else { _aimPos }" in handler
+    assert "Press T to mark something, then speak." in handler
+    needs = handler[handler.index("private _needsMark"):handler.index("if (_needsMark && {!_hasMark})")]
+    for action in ("move_here", "move_marked", "watch_marked", "suppress_marked", "fire_marked", "guard_here", "mark_here"):
+        assert f'"{action}"' in needs, action
+    assert '"Nothing is marked."' not in handler
+    assert "_placePos = if (_hasMark) then { call VN_fnc_markPos }" in handler
     assert 'case "move_marked": {\n        { _x doMove _placePos; } forEach _movers;' in handler
     assert 'case "suppress_marked": {\n        if (isNull _markObj) then {' in handler
-    fire = handler[handler.index('case "fire_marked"'):handler.index('case "patrol_marked"')]
-    assert '_problem = "Nothing is marked.";' in fire, "shoot that refuses with no mark at all"
+    assert "Press T to mark something" in handler and "_needsMark" in handler
 
 
-def test_start_of_talk_does_not_name_the_looked_at_unit():
+def test_start_of_talk_does_not_pick_a_unit_by_crosshair_or_range():
     ptt = _read("fn_pttStart.sqf")
     assert "Talking to" not in ptt
-    assert '"Listening."' in ptt
+    assert "findTarget" not in ptt and "VN_talkRange" not in ptt
+    assert "Listening." in ptt
+    assert "No squadmate alive to talk to." in ptt
 
 
 def test_ask_results_are_tagged_voicenpc_not_the_addressee():
@@ -408,7 +399,8 @@ def test_type_marks_pass_their_label_and_the_config_allows_the_receive_function(
 def test_watch_directions_capture_facing_at_release_and_use_one_bearing_map():
     stop = _read("fn_pttStop.sqf")
     assert "VN_bodyDir = getDir player;" in stop
-    assert "VN_lookDir = [player, VN_aimPos] call BIS_fnc_dirTo;" in stop
+    assert "VN_lookDir = [player, positionCameraToWorld [0, 0, 100]] call BIS_fnc_dirTo;" in stop
+    assert "VN_aimPos" not in stop and "screenToWorld" not in stop, "the crosshair hit point is not used"
     handler = _read("fn_command.sqf")
     assert '["watch_north", 0]' in handler and '["watch_behind", _body + 180]' in handler
     assert '["watch_left", _body - 90]' in handler and '["watch_right", _body + 90]' in handler

@@ -15,8 +15,7 @@
       ["<status>","<text>","<relation>","<unit name>","<action>","<unit net id>","<scope>","<more>"]
     Statuses:
       pending       keep waiting
-      reply, empty, error   show the text as the unit; a reply with action "mark_ref" also places
-                    the map mark for the ref in the unit id field (VN_fnc_markRef)
+      reply, empty, error   show the text as the unit
       ask           show the text as "Voicenpc" (a question from the NPC system, e.g. "Which Miller?")
       command       run the squad order <action> once, for the scope ("team", "unit" or ""),
                     then show each acknowledgement; empty text shows nothing. A "mark_delete"
@@ -122,11 +121,7 @@ while {!_done && time < _deadline} do {
             case "reply";
             case "empty";
             case "error": {
-                // A reply that names a target for a map mark: place it. A refusal replaces the reply text.
-                if (_action == "mark_ref") then {
-                    private _markProblem = [_unitId] call VN_fnc_markRef;
-                    if (_markProblem != "") then { _text = _markProblem; };
-                };
+                // The reply is shown as the unit's own words. A reply never places a map mark.
                 [_who, _text] call VN_fnc_chatLine;
                 if (_last) then { _done = true; };
             };

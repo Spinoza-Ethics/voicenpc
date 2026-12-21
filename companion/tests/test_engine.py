@@ -554,7 +554,7 @@ def test_with_no_target_and_no_name_there_is_no_one_to_talk_to():
     llm = FakeLLM()
     eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="what do you see"))
     res = talk(eng, said_by_unit="", name="")
-    assert (res.status, res.text) == ("nobody", "No one to talk to.")
+    assert (res.status, res.text) == ("nobody", "Say a squadmate's name or give an order.")
     assert llm.calls == []
 
 
@@ -594,41 +594,53 @@ def test_without_a_roster_whisper_gets_no_prompt_and_nothing_is_corrected():
     assert (res.status, res.action) == ("command", "hold_fire")
 
 
-# -- NPC-resolved map marks -------------------------------------------------------
+# -- map marks come only from the command table, never from the NPC's reply ----------
 
 MARK_REPORT = "\n".join(
     [
         "YOU: Bravo 2, rifleman.",
-        "VEHICLE: Truck (Enemy), crew 2, north east, 300 m. [ref V1]",
-        "MARKED: the player marked Enemy, spotted by you. [ref M]",
+        "VEHICLE: Truck (Enemy), crew 2, north east, 300 m.",
+        "MARKED: the player marked Enemy, spotted by you.",
     ]
 )
 
 
-def test_a_reply_naming_a_ref_in_the_report_becomes_a_mark_result():
-    eng = make_engine(llm=FakeLLM(reply="Truck, north east, 300 m. [MARK:V1]"), transcriber=FakeTranscriber(text="mark that"))
+def test_who_is_that_with_an_npc_reply_naming_a_target_places_no_mark():
+    eng = make_engine(llm=FakeLLM(reply="Truck over there. [MARK:E7]"), transcriber=FakeTranscriber(text="who is that"))
     eng.start("id1", "Bravo 2")
     eng.stop("id1", "Bravo 2", "friendly", MARK_REPORT)
     res = wait_done(eng)
-    assert (res.status, res.text, res.action, res.unit_id) == ("reply", "Truck, north east, 300 m.", "mark_ref", "V1")
+    assert res.status == "reply"
+    assert res.action == "", "the NPC's reply never places a mark"
 
 
-def test_a_ref_the_report_does_not_offer_is_not_marked():
-    eng = make_engine(llm=FakeLLM(reply="Over there. [MARK:E7]"), transcriber=FakeTranscriber(text="mark that"))
-    eng.start("id1", "Bravo 2")
-    eng.stop("id1", "Bravo 2", "friendly", MARK_REPORT)
+def test_mark_that_with_no_name_and_no_mark_in_the_reply_is_a_command_for_the_mod():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="mark that"))
+    eng.start("", "")
+    eng.stop("", "", "friendly", MARK_REPORT)
     res = wait_done(eng)
-    assert (res.status, res.text, res.action) == ("reply", "Over there.", "")
-    assert res.unit_id == "id1"
+    assert (res.status, res.action) == ("command", "mark_here")
+    assert llm.calls == []
 
 
-def test_the_mark_tag_is_not_kept_in_history():
+def test_talk_with_no_name_and_no_order_asks_for_a_name_and_sends_nothing_to_the_ai():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="who is that"))
+    eng.start("", "")
+    eng.stop("", "", "friendly", MARK_REPORT)
+    res = wait_done(eng)
+    assert (res.status, res.text) == ("nobody", "Say a squadmate's name or give an order.")
+    assert llm.calls == []
+
+
+def test_the_npc_reply_is_kept_as_spoken_text_in_history():
     history = PerUnitHistory(5)
-    eng = make_engine(llm=FakeLLM(reply="Truck there. [MARK:V1]"), transcriber=FakeTranscriber(text="mark that"), history=history)
+    eng = make_engine(llm=FakeLLM(reply="Truck there."), transcriber=FakeTranscriber(text="who is that"), history=history)
     eng.start("id1", "Bravo 2")
     eng.stop("id1", "Bravo 2", "friendly", MARK_REPORT)
     wait_done(eng)
-    assert "[MARK" not in repr(history.turns("id1"))
+    assert "Truck there." in repr(history.turns("id1"))
 
 
 # -- section 1 and 4: mark orders for any relation, several units in one order ---------
