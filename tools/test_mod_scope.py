@@ -289,6 +289,8 @@ def test_poll_reply_splits_a_multi_unit_order_into_the_addressed_units():
     assert 'splitString ","' in poll and "objectFromNetId _x" in poll
     assert "VN_fnc_command\" call" not in poll
     assert "[_target, _action, _scope, _picked] call VN_fnc_command" in poll
+    # A command function that failed to compile returns nil: the result must be guarded.
+    assert 'isNil "_res"' in poll
 
 
 def test_command_takes_the_picked_units_and_only_squadmates_count():
@@ -300,7 +302,7 @@ def test_command_takes_the_picked_units_and_only_squadmates_count():
 def test_every_team_colour_action_assigns_or_clears_per_unit():
     handler = _read("fn_command.sqf")
     assert 'case "team_red": { { _x assignTeam "RED"; } forEach _movers; };' in handler
-    assert 'case "team_clear": { { _x unassignTeam; } forEach _movers; };' in handler
+    assert 'case "team_clear": { { unassignTeam _x; } forEach _movers; };' in handler
     for colour in ("MAIN", "GREEN", "BLUE", "YELLOW"):
         assert f'assignTeam "{colour}"' in handler
 

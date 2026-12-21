@@ -96,7 +96,9 @@ while {!_done && time < _deadline} do {
                         ((_unitId splitString ",") apply { objectFromNetId _x }) select { !isNull _x }
                     } else { [] };
                     if (count _picked > 0) then { _target = _picked select 0; };
-                    _problem = [_target, _action, _scope, _picked] call VN_fnc_command;
+                    // Nil-safe: a command function that failed to compile returns nothing.
+                    private _res = [_target, _action, _scope, _picked] call VN_fnc_command;
+                    _problem = if (isNil "_res") then { "" } else { _res };
                     // A failure is said once, by the first speaker, in place of the acknowledgement.
                     if (_problem != "") then { _text = _problem; };
                 } else {

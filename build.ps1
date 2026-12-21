@@ -1,16 +1,13 @@
 # Builds the player release.
 #
-#   powershell -ExecutionPolicy Bypass -File build.ps1              tests + build + zip, then asks about a GitHub Release
+#   powershell -ExecutionPolicy Bypass -File build.ps1              tests + build + zip, then requests a GitHub Release
 #   powershell -ExecutionPolicy Bypass -File build.ps1 -SkipTests   build + zip only
 #   powershell -ExecutionPolicy Bypass -File build.ps1 -NoBump      rebuild the same version number
-#   powershell -ExecutionPolicy Bypass -File build.ps1 -PublishRelease   answer Yes to the release question without asking
-#   powershell -ExecutionPolicy Bypass -File build.ps1 -NoRelease        answer No to the release question without asking
 #
 # Every build bumps VERSION first: 1.0 -> 1.1 -> ... -> 1.9 -> 2.0.
 #
-# The release question: Yes means a GitHub Release v<version> is created when
-# main is pushed (tools\release_on_push.ps1). No means pushing creates none.
-# Without a terminal (redirected input), the answer defaults to No.
+# Every build requests a GitHub Release v<version> to be created when main is
+# pushed (tools\release_on_push.ps1). Pushing is done manually by you.
 #
 # Output:
 #   dist\voicenpc\                 the release folder (the Arma launcher can point at @voicenpc inside it)
@@ -18,11 +15,10 @@
 #
 # The release never contains config.json, so your API key is never shipped.
 
-param([switch]$SkipTests, [switch]$NoBump, [switch]$PublishRelease, [switch]$NoRelease)
+param([switch]$SkipTests, [switch]$NoBump)
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-if ($PublishRelease -and $NoRelease) { throw "Use either -PublishRelease or -NoRelease, not both." }
 $bumpArgs = @()
 if ($NoBump) { $bumpArgs += "--no-bump" }
 $version = (& python (Join-Path $root "tools\bump_version.py") @bumpArgs).Trim()
@@ -120,25 +116,8 @@ foreach ($f in $files) {
 Write-Host "No key found."
 
 Step "GitHub Release for v$version"
-$releaseTool = Join-Path $root "tools\release_marker.py"
-if ($PublishRelease) {
-    $publish = $true
-} elseif ($NoRelease) {
-    $publish = $false
-} elseif ([Console]::IsInputRedirected) {
-    $publish = $false
-    Write-Host "No terminal to ask in; defaulting to No (use -PublishRelease to publish)."
-} else {
-    $answer = Read-Host "Publish GitHub Release v$version when main is pushed? [y/N]"
-    $publish = $answer.Trim() -match '^(y|yes)$'
-}
-if ($publish) {
-    python $releaseTool set $version; Check "Recording the release request"
-    Write-Host "Release v$version will be published when main is pushed."
-} else {
-    python $releaseTool clear; Check "Clearing the release request"
-    Write-Host "No release for v$version. Pushing will not create one."
-}
+python (Join-Path $root "tools\release_marker.py") set $version; Check "Recording the release request"
+Write-Host "Release v$version will be published when main is pushed."
 
 Step "Done: voicenpc v$version"
 Write-Host "Give players:   $zip"

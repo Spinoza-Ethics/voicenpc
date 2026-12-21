@@ -18,6 +18,15 @@ CORE_LABEL = "YOU"
 # Always sent: who the NPC is, the thing the player marked and what the player is carrying.
 ALWAYS_LABELS = frozenset({CORE_LABEL, "NAME", "MARKED", "PLAYER INVENTORY"})
 FULL_PHRASES = ("full report", "sitrep", "everything")
+# Questions asking what to do. They need the whole picture (terrain, enemies, squad, ammo),
+# so the full report is sent and the advice rules are used in llm.py.
+ADVICE_PHRASES = (
+    "what should we do", "what should i do", "what do we do", "what do i do", "what now", "what next",
+    "what's next", "whats next", "what's the play", "whats the play", "what's our play", "what would you do",
+    "best approach", "best route", "best way", "best move", "best option", "best play",
+    "how should we", "how should i", "how do we", "how do i", "approach this", "our options",
+    "what are our options", "tactic", "advice", "recommend", "suggest",
+)
 
 TRIGGERS: dict[str, frozenset[str]] = {
     "TIME": frozenset({"time", "date", "hour", "clock", "weather", "rain", "fog", "wind", "sunset", "night", "day"}),
@@ -54,10 +63,17 @@ def _lines(report: str) -> list[str]:
     return [line for line in report.splitlines() if line.strip()]
 
 
+def is_advice(player_text: str) -> bool:
+    """True when the player asks what to do, the best approach or route, or for advice."""
+    text = " ".join(player_text.lower().split())
+    return any(phrase in text for phrase in ADVICE_PHRASES)
+
+
 def select_context(report: str, player_text: str, always: frozenset[str] = frozenset()) -> str:
     """Return the report lines that answer what the player said.
 
     `always` adds labels to the picked lines whatever the words (team talk adds SQUAD).
+    Advice questions and full-report requests get every line.
     Returns "" when the report has no YOU line (the caller sends "unknown").
     """
     lines = _lines(report)
@@ -66,7 +82,7 @@ def select_context(report: str, player_text: str, always: frozenset[str] = froze
         return ""
 
     text = " ".join(player_text.lower().split())
-    if any(phrase in text for phrase in FULL_PHRASES):
+    if any(phrase in text for phrase in FULL_PHRASES) or is_advice(text):
         return "\n".join(lines)
 
     words = set(_WORD.findall(text))

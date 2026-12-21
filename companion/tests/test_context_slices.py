@@ -1,4 +1,4 @@
-from context_slices import ROLE_CIVILIAN, ROLE_SOLDIER, role_from_context, select_context
+from context_slices import ROLE_CIVILIAN, ROLE_SOLDIER, is_advice, role_from_context, select_context
 
 REPORT = "\n".join(
     [
@@ -161,3 +161,17 @@ def test_mark_words_send_the_enemy_vehicle_and_civilian_lines_that_carry_refs():
 def test_marked_line_is_always_sent_with_its_ref():
     report = REPORT + "\nMARKED: the player marked Enemy, spotted by you. [ref M]"
     assert "MARKED" in labels(select_context(report, "hi there"))
+
+
+# -- advice: asking what to do sends the whole picture --------------------------
+
+def test_advice_questions_send_the_full_report():
+    for question in ["what should we do?", "what's the best approach", "what's the best route to the treeline",
+                     "how should we handle this", "what would you do", "any advice?", "what's next"]:
+        assert is_advice(question), question
+        assert labels(select_context(REPORT, question)) == labels(REPORT), question
+
+
+def test_ordinary_questions_are_not_advice():
+    for question in ["what's the time", "got any ammo?", "are you hurt?", "hi there", "move to the road"]:
+        assert not is_advice(question), question

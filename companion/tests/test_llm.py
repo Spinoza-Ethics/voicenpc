@@ -3,7 +3,17 @@ import json
 import pytest
 
 from history import Turn
-from llm import HARD_REPLY_CHARS, GeminiClient, GeminiError, check_key
+from llm import (
+    ADVICE_HARD_CHARS,
+    ADVICE_MAX_OUTPUT_TOKENS,
+    HARD_REPLY_CHARS,
+    MAX_OUTPUT_TOKENS,
+    GeminiClient,
+    GeminiError,
+    check_key,
+    fit_reply,
+)
+
 from prompts import BASE_RULES, system_instruction
 
 KEY = "AIzaSECRETKEY1234"
@@ -68,6 +78,50 @@ def test_missing_context_is_marked_unknown():
     t = Recorder()
     make(t).generate("hi")
     assert "SITUATION:\nunknown" in t.calls[0][2]["contents"][-1]["parts"][0]["text"]
+
+
+def test_advice_question_uses_the_advice_rules_and_bigger_budget():
+    t = Recorder(body=ok_body("Fire team one, hold the ditch. Fire team two, move north east to the treeline."))
+    make(t).generate("what should we do?", relation="friendly", context="ENEMY: x")
+    body = t.calls[0][2]
+    assert body["systemInstruction"]["parts"][0]["text"] == system_instruction("friendly", advice=True)
+    assert body["generationConfig"]["maxOutputTokens"] == ADVICE_MAX_OUTPUT_TOKENS
+    assert "Direction discipline" in body["systemInstruction"]["parts"][0]["text"]
+
+
+def test_plain_question_keeps_the_short_reply_rules():
+    t = Recorder()
+    make(t).generate("what's the time", relation="friendly", context="TIME: 14:05")
+    body = t.calls[0][2]
+    assert body["systemInstruction"]["parts"][0]["text"] == system_instruction("friendly")
+    assert body["generationConfig"]["maxOutputTokens"] == MAX_OUTPUT_TOKENS
+
+
+def test_advice_is_only_for_friendly_squadmates():
+    t = Recorder()
+    make(t).generate("what should we do?", relation="enemy")
+    assert t.calls[0][2]["systemInstruction"]["parts"][0]["text"] == system_instruction("enemy")
+
+
+def test_chat_note_from_another_squadmate_does_not_trigger_advice():
+    t = Recorder()
+    make(t).generate("what's the time\nTEAM CHAT SO FAR: Miller: I would recommend cover.", relation="friendly")
+    assert t.calls[0][2]["generationConfig"]["maxOutputTokens"] == MAX_OUTPUT_TOKENS
+
+
+def test_advice_reply_allows_a_short_plan_but_stays_whole_sentences():
+    long_plan = "Fire team one, suppress the treeline at 300 meters north. " * 8
+    t = Recorder(body=ok_body(long_plan))
+    reply = make(t).generate("what's the best approach?", relation="friendly")
+    assert len(reply) <= ADVICE_HARD_CHARS
+    assert reply.endswith(".")
+
+
+def test_fit_reply_keeps_short_text_and_cuts_long_text_at_a_sentence():
+    assert fit_reply("Copy that.") == "Copy that."
+    cut = fit_reply("One sentence here. " + "word " * 100, 40, 80)
+    assert cut == "One sentence here."
+
 
 
 def test_generation_is_capped_and_mildly_creative():

@@ -94,7 +94,7 @@ Do this on the built zip before sharing it, ideally on a PC (or Windows user acc
 - [ ] "Miller, follow me" moves only Miller.
 - [ ] "Two, follow me" moves only unit 2 (a bare number first). "Two hundred meters north" addresses nobody.
 - [ ] "One and three, hold fire": units 1 and 3 change combat mode, unit 2 does not; one acknowledgement is heard. "Miller and Sam, move here" names both.
-- [ ] "Assign red" to one unit, then "everyone blue": the unit's team colour changes (per unit; a squad order "everyone red" sets the whole squad). "Unassign" clears it. Check the colour shows in other clients: `assignTeam` may need a `remoteExec` in multiplayer (unverified). `unassignTeam` syntax is unverified too.
+- [ ] "Assign red" to one unit, then "everyone blue": the unit's team colour changes (per unit; a squad order "everyone red" sets the whole squad). "Unassign" clears it. Check the colour shows in other clients: `assignTeam` may need a `remoteExec` in multiplayer (unverified). `unassignTeam _unit` is a unary command (confirmed from the RPT).
 - [ ] "What team are you on?": the NPC answers from the TEAM line of its report.
 - [ ] "Use a med kit" or "go fetch ammo": the NPC says "I can't do that." (not "Copy."). Real orders still get "Copy." or "Moving.". If the model still says "Copy." to an impossible order, the canned-line fallback is the next step.
 - [ ] "Clear the marks" works when the player is looking at an enemy or a civilian (any unit in range). Check the companion log shows `VN mark_clear` diagnostics in the RPT file (`diag_log`) for the root-cause hunt.

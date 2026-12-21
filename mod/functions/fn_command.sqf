@@ -213,7 +213,7 @@ switch (_action) do {
     case "team_green": { { _x assignTeam "GREEN"; } forEach _movers; };
     case "team_blue": { { _x assignTeam "BLUE"; } forEach _movers; };
     case "team_yellow": { { _x assignTeam "YELLOW"; } forEach _movers; };
-    case "team_clear": { { _x unassignTeam; } forEach _movers; };
+    case "team_clear": { { unassignTeam _x; } forEach _movers; };
     default { _problem = "Unknown order."; };
 };
 

@@ -14,7 +14,8 @@ import urllib.request
 from typing import Callable, Sequence
 
 from history import Turn
-from prompts import system_instruction
+from context_slices import is_advice
+from prompts import normalize_relation, system_instruction
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 TIMEOUT_SECONDS = 30
@@ -23,6 +24,10 @@ TIMEOUT_SECONDS = 30
 TARGET_REPLY_CHARS = 240
 HARD_REPLY_CHARS = 320
 MAX_OUTPUT_TOKENS = 120
+# Tactical advice (ADVICE_RULES) gets room for a short plan, still spoken-length.
+ADVICE_TARGET_CHARS = 400
+ADVICE_HARD_CHARS = 520
+ADVICE_MAX_OUTPUT_TOKENS = 200
 TEMPERATURE = 0.6
 PROFILE_MAX_TOKENS = 90
 PROFILE_RULES = (
@@ -33,21 +38,21 @@ PROFILE_RULES = (
 _SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 
 
-def fit_reply(text: str) -> str:
+def fit_reply(text: str, target: int = TARGET_REPLY_CHARS, hard: int = HARD_REPLY_CHARS) -> str:
     """Shorten a reply to a finished sentence, never cutting mid-word.
 
-    Prefers the last sentence end within TARGET_REPLY_CHARS, then the last one
-    within HARD_REPLY_CHARS, then the last word boundary within the hard limit.
+    Prefers the last sentence end within `target`, then the last one within `hard`,
+    then the last word boundary within the hard limit.
     """
     text = " ".join(text.split())
-    if len(text) <= TARGET_REPLY_CHARS:
+    if len(text) <= target:
         return text
     ends = [m.end() for m in _SENTENCE_END.finditer(text)]
-    for limit in (TARGET_REPLY_CHARS, HARD_REPLY_CHARS):
+    for limit in (target, hard):
         fitting = [e for e in ends if e <= limit]
         if fitting:
             return text[: fitting[-1]]
-    window = text[:HARD_REPLY_CHARS]
+    window = text[:hard]
     cut = window.rfind(" ")
     return window[:cut] if cut > 0 else window
 
@@ -126,7 +131,13 @@ class GeminiClient:
         return f"{API_BASE}/{self._model}:generateContent"
 
     def build_body(
-        self, user_text: str, relation: str, context: str, history: Sequence[Turn], profile: str = ""
+        self,
+        user_text: str,
+        relation: str,
+        context: str,
+        history: Sequence[Turn],
+        profile: str = "",
+        advice: bool = False,
     ) -> dict:
         contents: list[dict] = []
         for turn in history:
@@ -135,10 +146,11 @@ class GeminiClient:
         situation = context.strip() or "unknown"
         message = f"SITUATION:\n{situation}\n\nPLAYER SAYS: {user_text}"
         contents.append({"role": "user", "parts": [{"text": message}]})
+        max_tokens = ADVICE_MAX_OUTPUT_TOKENS if advice else MAX_OUTPUT_TOKENS
         return {
-            "systemInstruction": {"parts": [{"text": system_instruction(relation, profile)}]},
+            "systemInstruction": {"parts": [{"text": system_instruction(relation, profile, advice)}]},
             "contents": contents,
-            "generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": MAX_OUTPUT_TOKENS},
+            "generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": max_tokens},
         }
 
     def generate(
@@ -149,7 +161,12 @@ class GeminiClient:
         history: Sequence[Turn] = (),
         profile: str = "",
     ) -> str:
-        body = self.build_body(user_text, relation, context, history, profile)
+        # Only the first line is the player's words; later lines are other squadmates' replies.
+        first_line = user_text.split("\n", 1)[0]
+        advice = normalize_relation(relation) == "friendly" and is_advice(first_line)
+        body = self.build_body(user_text, relation, context, history, profile, advice=advice)
+        if advice:
+            return fit_reply(self._post(body), ADVICE_TARGET_CHARS, ADVICE_HARD_CHARS)
         return fit_reply(self._post(body))
 
     def make_profile(self, name: str, relation: str, role: str) -> str:
