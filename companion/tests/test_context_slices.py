@@ -163,6 +163,30 @@ def test_marked_line_is_always_sent_with_its_ref():
     assert "MARKED" in labels(select_context(report, "hi there"))
 
 
+# -- marked detail: only when the player asks which kind, its name, or whether it is occupied ---
+
+REPORT_WITH_DETAIL = (
+    REPORT
+    + "\nMARKED: the player marked a Truck (Friendly), 40 m north, grid 036-111, altitude difference 0 m, in the open. [ref M]"
+    + "\nMARKED DETAIL: the marked vehicle is Hunter, empty, speed 0 km/h, damage 0 percent."
+)
+
+
+def test_marked_detail_is_not_always_sent_and_the_general_line_still_is():
+    got = labels(select_context(REPORT_WITH_DETAIL, "what is that"))
+    assert "MARKED" in got and "MARKED DETAIL" not in got
+
+
+def test_marked_detail_is_sent_for_a_kind_or_occupancy_question():
+    for question in ["which kind of rock is it", "is it empty", "is someone in it", "what's it called", "is it crewed"]:
+        assert "MARKED DETAIL" in labels(select_context(REPORT_WITH_DETAIL, question)), question
+
+
+def test_marked_detail_never_carries_a_ref_tag():
+    detail = [line for line in REPORT_WITH_DETAIL.splitlines() if line.startswith("MARKED DETAIL:")]
+    assert detail and "[ref" not in detail[0]
+
+
 # -- advice: asking what to do sends the whole picture --------------------------
 
 def test_advice_questions_send_the_full_report():

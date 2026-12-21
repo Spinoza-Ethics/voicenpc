@@ -1,6 +1,6 @@
 import pytest
 
-from commands import COMMANDS, is_group_level, resolve, resolve_team_order
+from commands import COMMANDS, is_group_level, resolve, resolve_mark_delete, resolve_team_order
 
 
 
@@ -220,10 +220,62 @@ def test_new_orders_map_to_their_action(said, action):
     assert command.action == action
 
 
-@pytest.mark.parametrize("said", ["mark that", "mark here", "mark the spot", "put that on my map", "mark that on the map"])
+@pytest.mark.parametrize("said", ["mark that", "put that on my map", "mark that on the map"])
 def test_mark_requests_are_not_squad_orders_so_the_npc_answers_them(said):
     # The NPC resolves the target from the conversation and its report (see mark_refs.py).
     assert resolve(said) is None
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "mark here", "mark there", "mark this spot", "mark this place", "mark over there",
+        "mark the spot", "mark that spot", "mark the position", "mark that position", "drop a mark",
+        "put a mark here", "place a mark", "mark the location",
+    ],
+)
+def test_mark_here_phrases_place_a_voice_mark(said):
+    assert resolve(said).action == "mark_here"
+
+
+def test_mark_here_does_not_take_the_move_or_guard_phrases():
+    assert resolve("move here").action == "move_here"
+    assert resolve("go here").action == "move_here"
+    assert resolve("guard here").action == "guard_here"
+
+
+def test_did_you_miss_me_is_not_a_command():
+    assert resolve("did you miss me") is None
+
+
+@pytest.mark.parametrize(
+    "said, number",
+    [
+        ("delete mark two", 2),
+        ("delete mark 2", 2),
+        ("remove mark two", 2),
+        ("clear mark seven", 7),
+        ("delete the mark five", 5),
+        ("delete mark number twelve", 12),
+        ("please delete mark 20", 20),
+        ("delete mark 25", 25),
+    ],
+)
+def test_delete_mark_reads_the_number(said, number):
+    assert resolve_mark_delete(said) == number
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "clear the marks", "clear marks", "delete mark", "delete mark zero", "delete mark 0",
+        "did you delete mark two", "delete mark twenty one", "delete mark two hundred", "mark two",
+        "delete the truck",
+    ],
+)
+def test_not_a_delete_mark_request(said):
+    assert resolve_mark_delete(said) is None
+
 
 
 @pytest.mark.parametrize(
@@ -298,3 +350,29 @@ def test_a_bare_colour_said_to_the_whole_team_is_a_colour_order():
     assert resolve_team_order("red").action == "team_red"
     assert resolve_team_order("to red").action == "team_red"
     assert resolve_team_order("crouch").action == "crouch"
+
+
+@pytest.mark.parametrize(
+    ("said", "action"),
+    [
+        ("mark enemy", "mark_enemy"),
+        ("mark the enemy", "mark_enemy"),
+        ("mark enemies", "mark_enemy"),
+        ("mark that enemy over there", "mark_enemy"),
+        ("mark vehicle", "mark_vehicle"),
+        ("mark a vehicle", "mark_vehicle"),
+        ("mark that vehicle", "mark_vehicle"),
+        ("mark building", "mark_building"),
+        ("drop a mark on the building", "mark_building"),
+    ],
+)
+def test_type_marks_place_a_labelled_voice_mark(said, action):
+    assert resolve(said).action == action
+
+
+def test_mark_that_alone_still_goes_to_the_npc_and_type_marks_are_relation_free():
+    from engine import RELATION_FREE_ACTIONS
+
+    assert resolve("mark that") is None
+    for action in ("mark_enemy", "mark_vehicle", "mark_building", "mark_here"):
+        assert action in RELATION_FREE_ACTIONS, f"{action} must run with no squad in range"

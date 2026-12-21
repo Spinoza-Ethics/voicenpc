@@ -35,7 +35,7 @@ from typing import Any, Callable
 
 from address import KIND_TEAM, KIND_UNIT, resolve_address
 from audio import MicrophoneError
-from commands import Command, is_group_level, resolve as resolve_command, resolve_team_order
+from commands import MARK_PLACE_ACTIONS, Command, is_group_level, resolve as resolve_command, resolve_mark_delete, resolve_team_order
 from config import TalkSettings
 from context_slices import role_from_context, select_context
 from history import PerUnitHistory
@@ -69,8 +69,10 @@ STATUS_NEED_CONTEXT = "need_context"
 
 # Action of a reply that names a target for a map mark; unit_id then holds the ref.
 ACTION_MARK_REF = "mark_ref"
+# Action of a voice mark to delete; unit_id then holds its number.
+ACTION_MARK_DELETE = "mark_delete"
 # Orders that run for any relation of the unit in range (the player's own map work, not a squad order).
-RELATION_FREE_ACTIONS = frozenset({"mark_clear"})
+RELATION_FREE_ACTIONS = frozenset({"mark_clear", ACTION_MARK_DELETE}) | MARK_PLACE_ACTIONS
 
 SCOPE_UNIT = "unit"
 SCOPE_TEAM = "team"
@@ -295,6 +297,15 @@ class Engine:
         roster = parse_roster(job.context)
         marked_unit_id = parse_marked_unit(job.context)
         job = replace(job, context=strip_roster(job.context))
+
+        # "delete mark number two" must not be read as unit two: the mark check comes before the address check.
+        # Deleting a mark needs no squad and no relation check (see RELATION_FREE_ACTIONS).
+        mark_no = resolve_mark_delete(transcript)
+        if mark_no is not None:
+            log.info("Delete voice mark %d", mark_no)
+            self._emit(Result(STATUS_COMMAND, "", job.name, job.relation, ACTION_MARK_DELETE, str(mark_no)), final=True)
+            return
+
         address = resolve_address(transcript, roster, marked_unit_id)
 
         if address.kind == KIND_AMBIGUOUS:

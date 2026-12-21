@@ -30,7 +30,7 @@ params ["_npc", "_action", ["_scope", ""], ["_picked", []]];
 VN_fireStamp = -1;
 
 // Marks are the player's own map work, not a squad order: they need no squad.
-private _isMarkAction = _action == "mark_clear";
+private _isMarkAction = _action in ["mark_clear", "mark_here", "mark_enemy", "mark_vehicle", "mark_building"];
 diag_log format ["VN command: action=%1 scope=%2 npc=%3 markers=%4", _action, _scope, _npc, count allMapMarkers];
 
 private _grp = group player;
@@ -194,6 +194,14 @@ switch (_action) do {
         call VN_fnc_clearMark;
         _problem = [_npc, _action] call VN_fnc_markAi;
     };
+    case "mark_here": {
+        // A voice mark at the point the player was aiming at when the key was released.
+        _problem = [_npc, "mark_at", _aimPos] call VN_fnc_markAi;
+    };
+    // Voice marks with a type word: the same mark, with the type said in chat and sent to the squad.
+    case "mark_enemy": { _problem = [_npc, "mark_at", _aimPos, "Enemy"] call VN_fnc_markAi; };
+    case "mark_vehicle": { _problem = [_npc, "mark_at", _aimPos, "Vehicle"] call VN_fnc_markAi; };
+    case "mark_building": { _problem = [_npc, "mark_at", _aimPos, "Building"] call VN_fnc_markAi; };
     case "formation_column": { _grp setFormation "COLUMN"; };
     case "formation_line": { _grp setFormation "LINE"; };
     case "formation_wedge": { _grp setFormation "WEDGE"; };

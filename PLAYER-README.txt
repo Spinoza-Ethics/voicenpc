@@ -45,7 +45,7 @@ PLAY (every time)
 3. Start a singleplayer mission or the Editor (press Preview).
 
 4. Walk within 20 m of an AI soldier and look at them (or stand right
-   next to them). Hold the talk key (Right Shift by default), speak,
+   next to them). Hold the talk key (Caps Lock by default), speak,
    then let go. Everyone answers in the chat with their own name.
 
    Talk to a squadmate by name from any distance: "Miller, what do

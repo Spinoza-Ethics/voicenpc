@@ -150,9 +150,9 @@ def test_no_key_pressed_keeps_the_default_and_leaves_file_alone(tmp_path, capsys
         path, cfg, pressed=lambda: False,
         capture=lambda: pytest.fail("must not capture"), wait=5, sleep=t.sleep, clock=t.clock,
     )
-    assert out.ptt_key == 54
+    assert out.ptt_key == 58
     assert json.loads(path.read_text(encoding="utf-8")) == {"gemini_api_key": "AIzaGOODKEY"}
-    assert "Talk key: Right Shift" in capsys.readouterr().err
+    assert "Talk key: Caps Lock" in capsys.readouterr().err
 
 
 def test_pressed_key_is_saved_and_the_api_key_is_kept(tmp_path, capsys):
@@ -180,7 +180,7 @@ def test_cancelled_capture_changes_nothing(tmp_path):
         path, cfg, pressed=lambda: next(presses, False), capture=lambda: None,
         wait=5, sleep=t.sleep, clock=t.clock,
     )
-    assert out.ptt_key == 54
+    assert out.ptt_key == 58
     assert "ptt_key" not in json.loads(path.read_text(encoding="utf-8"))
 
 

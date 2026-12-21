@@ -68,7 +68,12 @@ if (!isNull _target) then {
     };
 };
 private _pos = if (isNull _target) then { _hitPos } else { getPosATL _target };
-private _label = if (_kind == "ground") then { "Marked point" } else { [_target, _kind] call VN_fnc_markName };
+// A squadmate (in the player's group) is labelled by name; everything else by classification.
+private _label = if (_kind == "ground") then {
+    "Marked point"
+} else {
+    if (_kind == "man" && {group _target == group player}) then { name _target } else { [_target, _kind] call VN_fnc_markName }
+};
 
 // Forget the old mark before storing the new one.
 call VN_fnc_clearMark;

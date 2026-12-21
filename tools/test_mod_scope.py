@@ -153,14 +153,41 @@ def test_marked_names_never_come_from_a_model_file():
 
 def test_labels_are_classifications_and_vehicles_use_their_config_display_name():
     names = _read("fn_markName.sqf")
-    for label in ('"Enemy"', '"Civilian"', '"Friendly"', '"Truck"', '"Car"', '"Tank"', '"Helicopter"', '"Plane"', '"Ship"'):
+    kinds = _read("fn_vehicleKind.sqf")
+    for label in ('"Enemy"', '"Civilian"', '"Friendly"'):
         assert label in names, f"fn_markName.sqf must return {label}"
+    for label in ('"Truck"', '"Car"', '"Tank"', '"Helicopter"', '"Plane"', '"Ship"'):
+        assert label in kinds, f"fn_vehicleKind.sqf must return {label}"
     assert "f_biscus" not in names and "Bush" not in names, "the classname table was removed"
     body = names[names.index("params"):]
     assert "VN_fnc_unitName" not in body
     assert 'getText (configOf _obj >> "displayName")' in body, "a vehicle is named by its config displayName"
-    assert names.index('"Truck"') < names.index('"Car"'), "Truck is a Car in the config tree: test it first"
-    assert body.index('"displayName"') < body.index('"Truck"'), "the display name is tried before the kind word"
+    assert "VN_fnc_vehicleKind" in body, "the kind word comes from the shared function"
+    assert body.index('"displayName"') < body.index("VN_fnc_vehicleKind"), "the display name is tried before the kind word"
+    assert kinds.index('"Truck"') < kinds.index('"Car"'), "Truck is a Car in the config tree: test it first"
+
+
+def test_marked_detail_line_is_sent_and_matches_the_companion_trigger():
+    context = _read("fn_buildContext.sqf")
+    assert "MARKED DETAIL:" in context
+    detail = context[context.index("MARKED DETAIL:"):]
+    assert "[ref" not in detail[: detail.index("\n")], "the detail line never carries a ref tag"
+    triggers = (Path(__file__).resolve().parent.parent / "companion" / "context_slices.py").read_text()
+    assert '"MARKED DETAIL"' in triggers, "context_slices.TRIGGERS must have the MARKED DETAIL key"
+
+
+def test_general_marked_line_uses_the_kind_word_not_the_display_name():
+    context = _read("fn_buildContext.sqf")
+    general = context[context.index('"MARKED: the player marked a %1 (%2)'):context.index("private _mCrew")]
+    assert "VN_fnc_vehicleKind" in general and "VN_markedLabel" not in general
+    assert "crewed by" not in general, "crew moved to the DETAIL line"
+
+
+def test_new_mark_functions_are_registered_in_the_config():
+    config = (MOD / "config.cpp").read_text()
+    for name in ("vehicleKind", "objectFamily", "markName"):
+        assert f"class {name} {{}};" in config, f"{name} must be registered in CfgFunctions"
+    assert _read("fn_vehicleKind.sqf") and _read("fn_objectFamily.sqf")
 
 
 def test_situation_report_uses_classifications_not_display_names():
@@ -202,12 +229,15 @@ def test_poll_reply_places_a_mark_for_a_mark_ref_reply():
 def test_mark_ai_places_at_a_given_position_and_keeps_the_cap():
     mark_ai = _read("fn_markAi.sqf")
     assert '"mark_at"' in mark_ai and "_at" in mark_ai
-    assert ">= 20" in mark_ai and "Marker limit reached. Say clear the marks." in mark_ai
+    assert "count VN_aiMarks >= 20" in mark_ai and "Marker limit reached. Say clear the marks." in mark_ai
 
 
-def test_mark_here_is_gone_from_the_mod_and_the_companion_table():
-    assert '"mark_here"' not in _read("fn_command.sqf")
-    assert '"mark_here"' not in _read("fn_markAi.sqf")
+def test_mark_here_is_a_mark_at_the_aim_point_and_needs_no_squad():
+    handler = _read("fn_command.sqf")
+    assert 'private _isMarkAction = _action in ["mark_clear", "mark_here", "mark_enemy", "mark_vehicle", "mark_building"];' in handler
+    mark_here = handler[handler.index('case "mark_here"'):handler.index('case "formation_column"')]
+    assert '[_npc, "mark_at", _aimPos] call VN_fnc_markAi' in mark_here, "mark here uses the crosshair point captured at key release"
+
 
 
 
@@ -246,13 +276,25 @@ def test_move_marked_approaches_objects_rather_than_entering_them():
     assert "VN_fnc_markPos" in _read("fn_command.sqf")
 
 
-def test_ai_marks_are_numbered_from_the_map_and_capped():
+def test_ai_marks_are_kept_in_a_list_numbered_from_the_top_and_capped():
     mark_ai = _read("fn_markAi.sqf")
     assert '"vn_mark_"' in mark_ai, "AI markers must use the vn_mark_ prefix"
-    assert "_top max" in mark_ai, "the next number is the highest one on the map plus one"
-    assert ">= 20" in mark_ai and "Marker limit reached. Say clear the marks." in mark_ai
+    assert "VN_aiMarks pushBack" in mark_ai, "a mark is recorded when it is made"
+    assert "VN_aiMarks - _found" in mark_ai, "a deleted mark is removed from the record"
+    assert "_top max" in mark_ai, "the next number is the highest one in the list plus one"
+    assert "count VN_aiMarks >= 20" in mark_ai and "Marker limit reached. Say clear the marks." in mark_ai
     assert "deleteMarkerLocal" in mark_ai and "createMarkerLocal" in mark_ai
     assert '"hd_dot"' in mark_ai and '"ColorBlue"' in mark_ai
+
+
+def test_clear_the_marks_empties_the_list_and_delete_refuses_a_missing_number():
+    mark_ai = _read("fn_markAi.sqf")
+    clear = mark_ai[mark_ai.index('if (_action == "mark_clear")'):mark_ai.index('if (_action == "mark_delete")')]
+    assert "deleteMarkerLocal (_x select 1)" in clear and "VN_aiMarks = [];" in clear
+    assert 'format ["No mark %1.", _arg]' in mark_ai
+    poll = _read("fn_pollReply.sqf")
+    assert re.search(r'if \(_action == "mark_delete"\) then \{\s*(?://[^\n]*\n\s*)?_problem = \[objNull, _action, \[\], _unitId\] call VN_fnc_markAi;', poll)
+
 
 
 def test_marks_and_ai_marks_are_routed_through_the_command_handler_without_a_squad():
@@ -310,3 +352,32 @@ def test_every_team_colour_action_assigns_or_clears_per_unit():
 def test_the_situation_report_says_the_units_team_colour():
     context = _read("fn_buildContext.sqf")
     assert 'assignedTeam _npc' in context and '"TEAM: ' in context
+
+
+def test_voice_marks_are_shared_with_the_squad_and_nearby_players():
+    mark_ai = _read("fn_markAi.sqf")
+    assert "[_at, _n, _arg] call VN_fnc_markShare;" in mark_ai
+    share = _read("fn_markShare.sqf")
+    assert "VN_shareRadius = 300" in share
+    assert "group _x == group player" in share and "distance2D _pos <= VN_shareRadius" in share
+    assert 'remoteExec ["VN_fnc_markReceive", _recipients]' in share
+    for word in ("grid", "nearestLocation", "getTerrainHeightASL", "built-up", "wooded", "open"):
+        assert word in share, f"shared details must include {word}"
+    receive = _read("fn_markReceive.sqf")
+    assert "VN_sharedMarks" in receive and "createMarkerLocal" in receive
+    assert "VN_aiMarks pushBack" not in receive, "received copies are not counted against the sender's cap"
+
+
+def test_clear_the_marks_also_removes_received_copies():
+    mark_ai = _read("fn_markAi.sqf")
+    clear = mark_ai[mark_ai.index('if (_action == "mark_clear")'):mark_ai.index('if (_action == "mark_delete")')]
+    assert "VN_sharedMarks" in clear
+
+
+def test_type_marks_pass_their_label_and_the_config_allows_the_receive_function():
+    handler = _read("fn_command.sqf")
+    for label in ("Enemy", "Vehicle", "Building"):
+        assert f'"{label}"] call VN_fnc_markAi' in handler
+    config = _read("../config.cpp")
+    assert "class CfgRemoteExec" in config and "class VN_fnc_markReceive" in config
+    assert "class markShare {};" in config and "class markReceive {};" in config

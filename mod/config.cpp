@@ -40,11 +40,30 @@ class CfgFunctions
             class markPos {};
             class markAi {};
             class markRef {};
+            class markShare {};
+            class markReceive {};
             class markName {};
+            class vehicleKind {};
+            class objectFamily {};
             class hasMark {};
             class chatLine {};
             class drawMarks {};
             class lookMarked {};
+        };
+    };
+};
+
+class CfgRemoteExec
+{
+    // Only the functions named here may be run on this machine by remoteExec (voice mark sharing).
+    class Functions
+    {
+        mode = 1;
+        jip = 0;
+        class VN_fnc_markReceive
+        {
+            allowedTargets = 0;
+            jip = 0;
         };
     };
 };

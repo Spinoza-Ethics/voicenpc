@@ -12,7 +12,7 @@ while {true} do {
     private _raw = "vocal_bridge" callExtension "config";
     if ((_raw select [0, 1]) == "[") then {
         private _parsed = parseSimpleArray _raw;
-        _parsed params [["_dik", 54], ["_name", "Right Shift"], ["_range", 20], ["_markDik", 20], ["_markName", "T"]];
+        _parsed params [["_dik", 58], ["_name", "Caps Lock"], ["_range", 20], ["_markDik", 20], ["_markName", "T"]];
         if (_dik isEqualType 0 && {_dik != (VN_pttKeys select 0)}) then {
             VN_pttKeys = [_dik];
             ["Voicenpc", format ["Talk key is now %1.", _name]] call VN_fnc_chatLine;

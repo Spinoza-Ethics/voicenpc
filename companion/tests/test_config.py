@@ -90,9 +90,9 @@ def test_load_config_invalid_json(tmp_path):
 # -- talk key and range -------------------------------------------------------
 
 
-def test_talk_defaults_are_right_shift_and_20_metres():
+def test_talk_defaults_are_caps_lock_and_20_metres():
     cfg = parse_config({"gemini_api_key": "k"})
-    assert cfg.talk_settings() == TalkSettings(key=54, key_name="Right Shift", range_m=20)
+    assert cfg.talk_settings() == TalkSettings(key=58, key_name="Caps Lock", range_m=20)
 
 
 def test_talk_settings_come_from_the_file():
@@ -125,7 +125,7 @@ def test_old_persona_field_is_ignored():
 
 def test_redacted_shows_talk_settings_but_no_persona():
     shown = parse_config(GOOD).redacted()
-    assert shown["ptt_key_name"] == "Right Shift"
+    assert shown["ptt_key_name"] == "Caps Lock"
     assert shown["talk_range_m"] == 20
     assert "persona" not in shown
 

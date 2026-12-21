@@ -19,7 +19,9 @@
                     the map mark for the ref in the unit id field (VN_fnc_markRef)
       ask           show the text as "Voicenpc" (a question from the NPC system, e.g. "Which Miller?")
       command       run the squad order <action> once, for the scope ("team", "unit" or ""),
-                    then show each acknowledgement; empty text shows nothing
+                    then show each acknowledgement; empty text shows nothing. A "mark_delete"
+                    command deletes the voice mark numbered in the unit id field instead
+                    (VN_fnc_markAi)
       nobody        nobody was addressed
       need_context  the player named a squadmate: build that unit's report, post it back, keep waiting
       idle          nothing to wait for; stop
@@ -96,9 +98,14 @@ while {!_done && time < _deadline} do {
                         ((_unitId splitString ",") apply { objectFromNetId _x }) select { !isNull _x }
                     } else { [] };
                     if (count _picked > 0) then { _target = _picked select 0; };
-                    // Nil-safe: a command function that failed to compile returns nothing.
-                    private _res = [_target, _action, _scope, _picked] call VN_fnc_command;
-                    _problem = if (isNil "_res") then { "" } else { _res };
+                    if (_action == "mark_delete") then {
+                        // The mark number is in the unit id field. VN_fnc_markAi says the outcome itself.
+                        _problem = [objNull, _action, [], _unitId] call VN_fnc_markAi;
+                    } else {
+                        // Nil-safe: a command function that failed to compile returns nothing.
+                        private _res = [_target, _action, _scope, _picked] call VN_fnc_command;
+                        _problem = if (isNil "_res") then { "" } else { _res };
+                    };
                     // A failure is said once, by the first speaker, in place of the acknowledgement.
                     if (_problem != "") then { _text = _problem; };
                 } else {

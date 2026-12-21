@@ -26,11 +26,11 @@ VN_markDrawColor = [1, 0.5, 0, 1];
 
 // Defaults until the companion answers. VN_fnc_syncConfig overwrites them.
 VN_talkRange = 20;
-VN_pttName = "Right Shift";
+VN_pttName = "Caps Lock";
 VN_markName = "T";
 
-// Push-to-talk key: DIK code. 54 = Right Shift.
-if (isNil "VN_pttKeys") then { VN_pttKeys = [54]; };
+// Push-to-talk key: DIK code. 58 = Caps Lock.
+if (isNil "VN_pttKeys") then { VN_pttKeys = [58]; };
 // Mark key: DIK code. 20 = T.
 if (isNil "VN_markKeys") then { VN_markKeys = [20]; };
 

@@ -14,8 +14,13 @@
     - Directions are compass points plus a clock position, where 12 o'clock is
       the player's facing. Distances come from the NPC.
     - The text is capped at 8000 characters.
-    - Targets are labelled by classification only (Enemy, Civilian, Friendly, a
-      vehicle kind, Object), never by name or displayName (VN_fnc_markName).
+    - Targets are labelled by classification (VN_fnc_markName: Enemy, Civilian, Friendly,
+      a vehicle kind, Building, Object). Only the ENEMY, VEHICLE and MARKED DETAIL lines may
+      carry a vehicle's config displayName. The general MARKED line never does: it uses the
+      kind word from VN_fnc_vehicleKind and the side. MARKED DETAIL (friendly only, asked for
+      by the player's words, see companion/context_slices.py) gives the displayName, crew,
+      speed and damage of a marked vehicle, or the family word of a marked object
+      (VN_fnc_objectFamily). Its line never carries a [ref] tag.
 
     Reference tags (friendly NPCs only, so the NPC can name a target for a map mark):
     a listed target the NPC knows about (knowsAbout >= 1) ends its line with " [ref X]".
@@ -260,13 +265,16 @@ if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind != "groun
         // Vehicles and objects: no eye position, so cover is checked to the top of the object's centre.
         private _mCover = if (count (lineIntersectsSurfaces [eyePos _npc, (ATLToASL _mp) vectorAdd [0, 0, 1.5], _npc, _m, true, 1]) > 0) then { "behind cover" } else { "in the open" };
         if (VN_markedKind == "vehicle") then {
+            // General line only: kind word and side. Name, crew, speed and damage go on MARKED DETAIL.
+            [(format ["MARKED: the player marked a %1 (%2), %3 from you, grid %4, altitude difference %5 m, %6.",
+                [_m] call VN_fnc_vehicleKind, [side _m] call _sideClass,
+                _mDir, _mGrid, _mAlt, _mCover]) + " [ref M]"] call _add;
             private _mCrew = if (count crew _m == 0) then { "empty" } else { "crewed by " + str (count crew _m) };
-            [(format ["MARKED: the player marked a %1 (%2), %3, speed %4 km/h, damage %5 percent, %6 from you, grid %7, altitude difference %8 m, %9.",
-                VN_markedLabel, [side _m] call _sideClass, _mCrew, round (speed _m), round (damage _m * 100),
-                _mDir, _mGrid, _mAlt, _mCover]) + " [ref M]"] call _add;
+            ["MARKED DETAIL: the marked vehicle is " + VN_markedLabel + ", " + _mCrew + ", speed " + str (round (speed _m)) + " km/h, damage " + str (round (damage _m * 100)) + " percent."] call _add;
         } else {
-            [(format ["MARKED: the player marked an object, %1 from you, grid %2, altitude difference %3 m, %4.",
-                _mDir, _mGrid, _mAlt, _mCover]) + " [ref M]"] call _add;
+            [(format ["MARKED: the player marked an object (%1), %2 from you, grid %3, altitude difference %4 m, %5.",
+                VN_markedLabel, _mDir, _mGrid, _mAlt, _mCover]) + " [ref M]"] call _add;
+            ["MARKED DETAIL: the marked object is classed as " + ([_m] call VN_fnc_objectFamily) + "."] call _add;
         };
     };
 };

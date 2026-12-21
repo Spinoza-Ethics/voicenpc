@@ -541,6 +541,42 @@ def test_a_lead_list_order_names_every_unit_with_one_acknowledgement():
     assert eng.poll().status == "idle", "one command result, nothing else queued"
 
 
+def test_mark_here_runs_with_no_unit_in_range():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="mark here"))
+    eng.start("", "")
+    eng.stop("", "", "friendly", "")
+    res = wait_done(eng)
+    assert (res.status, res.action) == ("command", "mark_here")
+    assert llm.calls == []
+
+
+def test_mark_here_runs_for_a_hostile_unit_in_range():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="mark here"))
+    res = talk(eng, relation="enemy")
+    assert (res.status, res.action) == ("command", "mark_here")
+    assert llm.calls == []
+
+
+def test_delete_mark_sends_the_number_in_unit_id_with_no_unit_in_range():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="delete mark two"))
+    eng.start("", "")
+    eng.stop("", "", "friendly", "")
+    res = wait_done(eng)
+    assert (res.status, res.action, res.unit_id) == ("command", "mark_delete", "2")
+    assert llm.calls == []
+
+
+def test_delete_mark_number_is_not_read_as_unit_two():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="delete mark number two"))
+    res = talk(eng, context=NUMBERED_ROSTER)
+    assert (res.status, res.action, res.unit_id) == ("command", "mark_delete", "2")
+    assert llm.calls == []
+
+
 def test_a_lead_list_talk_goes_to_the_first_unit_named():
     llm = FakeLLM()
     eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Sam and Pete, what do you see"))

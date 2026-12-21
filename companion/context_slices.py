@@ -45,6 +45,13 @@ TRIGGERS: dict[str, frozenset[str]] = {
         {"civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "people", "mark", "marker", "map"}
     ),
     "VEHICLE": frozenset({"vehicle", "truck", "tank", "chopper", "heli", "car", "ride", "mark", "marker", "map"}),
+    # Detail on the T-key mark: sent only when asked which kind, what it is called, or whether it is occupied.
+    # Not in ALWAYS_LABELS, and "what is that" deliberately does not match (the general MARKED line answers it).
+    "MARKED DETAIL": frozenset(
+        {"which", "kind", "type", "sort", "called", "name", "model", "empty", "occupied", "crew", "crewed", "inside",
+         "anybody", "someone", "rock", "stone", "tree", "bush", "wall", "fence", "barrel", "crate", "truck", "car", "tank",
+         "vehicle", "chopper", "heli", "plane", "ship", "speed", "damage"}
+    ),
     "PLAYER": frozenset(
         {"hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding", "grid", "coordinates", "coords"}
     ),

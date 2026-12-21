@@ -91,7 +91,7 @@ def test_round_trip_through_echo_companion(companion):
 
 def test_config_returns_talk_key_range_and_mark_key(companion):
     _, fn = load()
-    assert call(fn, "config") == '[54,"Right Shift",20,20,"T"]'
+    assert call(fn, "config") == '[58,"Caps Lock",20,20,"T"]'
 
 
 def test_context_is_forwarded_to_the_companion(companion):

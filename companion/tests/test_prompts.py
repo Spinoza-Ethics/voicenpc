@@ -107,3 +107,9 @@ def test_friendly_persona_acknowledges_only_orders_it_can_carry_out():
     assert "\"Copy.\"" in persona, "real orders still get the short acknowledgement"
     assert "I can't do that." in persona, "an impossible order is refused, not acknowledged"
     assert "med kit" in persona and "fetch ammo" in persona
+
+
+def test_rules_use_marked_detail_only_when_asked_which_kind_or_occupancy():
+    lowered = BASE_RULES.lower()
+    assert "marked detail" in lowered
+    assert "which kind" in lowered and "empty or occupied" in lowered

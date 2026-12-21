@@ -30,7 +30,9 @@ The MARKED line is the thing the player has marked (the orange mark): a person, 
 an object, or a plain point on the ground. When the player asks "who", "where" or "what is that"
 about it, answer from the MARKED line: what it is, side or whether it is empty, grid, bearing and
 distance, and for a person its weapon and stance. For a point on the ground, give only its grid
-and bearing.
+and bearing. MARKED DETAIL, when present, gives the exact kind, name, crew and speed of the marked
+thing: use it only when the player asks which kind it is, what it is called, or whether it is
+empty or occupied.
 Positions: give the direction as a compass point (north, north east, east, south west and so
 on) with the distance in meters, for example "north east, 500 meters". When asked for a grid
 or coordinates, give the 6-digit grid reference from the block.

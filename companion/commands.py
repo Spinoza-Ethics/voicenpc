@@ -50,6 +50,27 @@ class Command:
     phrases: tuple[str, ...]
 
 
+# Voice marks with a type word ("mark enemy"). Each is its own action, so the mod knows the
+# label from the action id alone. The marker stays "Mark N"; the type is said in chat and sent to the squad.
+MARK_PLACE_ACTIONS = frozenset({"mark_here", "mark_enemy", "mark_vehicle", "mark_building"})
+
+
+def _type_mark_phrases(noun: str, plural: str) -> tuple[str, ...]:
+    return (
+        f"mark {noun}", f"mark the {noun}", f"mark this {noun}", f"mark that {noun}", f"mark a {noun}",
+        f"mark {noun} here", f"mark the {noun} here", f"mark {noun} there", f"mark the {noun} there",
+        f"mark {noun} over there", f"mark the {noun} over there", f"mark {plural}",
+        f"drop a mark on the {noun}", f"drop a mark on {noun}", f"place a mark on the {noun}",
+        f"put a mark on the {noun}",
+    )
+
+
+MARK_TYPE_COMMANDS: tuple[Command, ...] = (
+    Command("mark_enemy", "Enemy marked.", _type_mark_phrases("enemy", "enemies")),
+    Command("mark_vehicle", "Vehicle marked.", _type_mark_phrases("vehicle", "vehicles")),
+    Command("mark_building", "Building marked.", _type_mark_phrases("building", "buildings")),
+)
+
 COMMANDS: tuple[Command, ...] = (
     Command("hold_fire", "Holding fire.", ("hold fire", "hold your fire", "cease fire", "stop firing", "weapons hold")),
     Command("open_fire", "Opening fire.", ("fire", "open fire", "fire at will", "weapons free", "lock and load")),
@@ -89,6 +110,19 @@ COMMANDS: tuple[Command, ...] = (
     Command("retreat_ok", "Falling back if needed.", ("fall back",)),
     Command("leave_vehicle", "Getting out.", ("get out", "dismount")),
     Command("mark_clear", "Marks cleared.", ("clear the marks", "clear marks")),
+    # A voice mark at the crosshair point, numbered by the mod ("mark that" is not here: the NPC answers it).
+    Command(
+        "mark_here",
+        "Marked.",
+        (
+            "mark here", "mark there", "mark this spot", "mark this place", "mark over there",
+            "mark the spot", "mark that spot", "mark the position", "mark that position",
+            "mark this position", "mark the place", "mark this", "mark the location",
+            "mark that location", "mark this location", "drop a mark", "drop a marker",
+            "place a mark", "put a mark here", "put a mark there",
+        ),
+    ),
+    *MARK_TYPE_COMMANDS,
     # Team colours: per unit (a named unit or a multi-select) or the whole squad ("everyone red").
     # Phrases avoid the word "team", which is an address word.
     Command("team_main", "Back to white.", ("assign white", "join white", "default colour")),
@@ -98,7 +132,6 @@ COMMANDS: tuple[Command, ...] = (
     Command("team_yellow", "Yellow team.", ("assign yellow", "join yellow")),
     Command("team_clear", "No team colour.", ("unassign", "reset colour", "no colour")),
 )
-
 # Orders that apply to the whole squad, never to one unit. A named order of this kind
 # ("Miller, column") is routed to the team, because the game has no per-unit formation or speed.
 GROUP_LEVEL_PREFIXES = ("formation_", "speed_", "behaviour_")
@@ -189,3 +222,40 @@ def resolve_team_order(text: str) -> Command | None:
     if len(words) == 1 and words[0] in TEAM_COLOURS:
         return resolve(f"assign {words[0]}")
     return resolve(" ".join(words))
+
+
+# Verbs that delete one voice mark, and the words that may sit between them and the number.
+MARK_DELETE_VERBS = frozenset({"delete", "remove", "clear"})
+MARK_NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+    "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20,
+}
+# Digits are kept here (unlike _WORD), so "delete mark 2" reads the number.
+_WORD_OR_DIGITS = re.compile(r"[a-z]+|\d+")
+
+
+def resolve_mark_delete(transcript: str) -> int | None:
+    """The voice mark number to delete ("delete mark two", "remove mark 7"), or None.
+
+    Accepts digits of any size, and number words one to twenty. Numbers can pass twenty
+    once earlier marks are deleted, but "twenty one" is not read as one number.
+    """
+    words = strip_fillers(_WORD_OR_DIGITS.findall(transcript.lower()))
+    if not words or words[0] not in MARK_DELETE_VERBS:
+        return None
+    rest = words[1:]
+    if rest[:1] == ["the"]:
+        rest = rest[1:]
+    if rest[:1] not in (["mark"], ["marks"]):
+        return None
+    rest = rest[1:]
+    if rest[:1] == ["number"]:
+        rest = rest[1:]
+    if len(rest) != 1:
+        return None
+    token = rest[0]
+    if token.isdigit():
+        value = int(token)
+        return value if value > 0 else None
+    return MARK_NUMBER_WORDS.get(token)
