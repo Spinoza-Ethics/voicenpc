@@ -344,6 +344,69 @@ def test_team_colour_orders_are_per_unit_not_group_level():
     assert not is_group_level("team_clear")
 
 
+@pytest.mark.parametrize(
+    "said, action",
+    [
+        ("switch weapons", "switch_weapon"),
+        ("switch weapon", "switch_weapon"),
+        ("swap weapons", "switch_weapon"),
+        ("swap weapon", "switch_weapon"),
+        ("change weapons", "switch_weapon"),
+        ("change weapon", "switch_weapon"),
+        ("switch your weapon", "switch_weapon"),
+        ("switch your weapons", "switch_weapon"),
+        ("switch to primary", "switch_primary"),
+        ("switch to primary weapon", "switch_primary"),
+        ("switch to rifle", "switch_primary"),
+        ("switch to your rifle", "switch_primary"),
+        ("rifle up", "switch_primary"),
+        ("back to rifle", "switch_primary"),
+        ("switch to secondary", "switch_secondary"),
+        ("switch to secondary weapon", "switch_secondary"),
+        ("switch to launcher", "switch_secondary"),
+        ("switch to your launcher", "switch_secondary"),
+        ("launcher up", "switch_secondary"),
+        ("switch to handgun", "switch_handgun"),
+        ("switch to handguns", "switch_handgun"),
+        ("switch to pistol", "switch_handgun"),
+        ("switch to pistols", "switch_handgun"),
+        ("switch to your pistol", "switch_handgun"),
+        ("switch to sidearm", "switch_handgun"),
+        ("pistols out", "switch_handgun"),
+        ("draw your pistol", "switch_handgun"),
+        ("Miller, switch weapons", "switch_weapon"),
+    ],
+)
+def test_weapon_switch_phrases_map_to_their_action(said, action):
+    command = resolve(said)
+    assert command is not None, said
+    assert command.action == action
+    assert command.ack
+
+
+def test_switch_to_red_is_still_the_team_colour_and_rifle_is_not():
+    assert resolve("switch to red").action == "team_red"
+    assert resolve("switch to rifle").action == "switch_primary"
+
+
+def test_a_typo_in_switch_to_rifle_is_the_primary_switch_not_red():
+    assert resolve("switch to rife").action == "switch_primary"
+
+
+@pytest.mark.parametrize("said", ["rifle", "pistol", "launcher", "weapons"])
+def test_bare_weapon_nouns_are_not_orders(said):
+    assert resolve(said) is None
+
+
+@pytest.mark.parametrize(
+    "action",
+    ["switch_weapon", "switch_primary", "switch_secondary", "switch_handgun"],
+)
+def test_weapon_switches_are_per_unit_not_group_level(action):
+    assert not is_group_level(action)
+
+
+
 def test_a_bare_colour_said_to_the_whole_team_is_a_colour_order():
     from commands import resolve_team_order
 
@@ -376,3 +439,214 @@ def test_mark_that_alone_still_goes_to_the_npc_and_type_marks_are_relation_free(
     assert resolve("mark that") is None
     for action in ("mark_enemy", "mark_vehicle", "mark_building", "mark_here"):
         assert action in RELATION_FREE_ACTIONS, f"{action} must run with no squad in range"
+
+
+@pytest.mark.parametrize(
+    ("said", "action"),
+    [
+        ("lasers on", "lasers_on"),
+        ("laser on", "lasers_on"),
+        ("turn on lasers", "lasers_on"),
+        ("turn on the lasers", "lasers_on"),
+        ("lasers up", "lasers_on"),
+        ("IR lasers on", "lasers_on"),
+        ("lasers off", "lasers_off"),
+        ("laser off", "lasers_off"),
+        ("turn off lasers", "lasers_off"),
+        ("turn off the lasers", "lasers_off"),
+        ("lasers down", "lasers_off"),
+        ("flashlights on", "lights_on"),
+        ("flashlight on", "lights_on"),
+        ("lights on", "lights_on"),
+        ("turn on flashlights", "lights_on"),
+        ("turn on the flashlight", "lights_on"),
+        ("weapon lights on", "lights_on"),
+        ("flashlights off", "lights_off"),
+        ("flashlight off", "lights_off"),
+        ("lights off", "lights_off"),
+        ("turn off flashlights", "lights_off"),
+        ("turn off the flashlight", "lights_off"),
+        ("silencers on", "silencers_on"),
+        ("silencer on", "silencers_on"),
+        ("suppressors on", "silencers_on"),
+        ("put on silencers", "silencers_on"),
+        ("fit silencers", "silencers_on"),
+        ("silencers off", "silencers_off"),
+        ("silencer off", "silencers_off"),
+        ("suppressors off", "silencers_off"),
+        ("take off silencers", "silencers_off"),
+        ("remove silencers", "silencers_off"),
+        ("put away", "put_away_kit"),
+        ("put away lasers", "put_away_kit"),
+        ("put away lights", "put_away_kit"),
+        ("put away the lasers", "put_away_kit"),
+        ("put away silencers", "put_away_kit"),
+        ("unequip lasers", "put_away_kit"),
+        ("unequip lights", "put_away_kit"),
+        ("unequip silencers", "put_away_kit"),
+        ("take off the lasers", "put_away_kit"),
+        ("Miller, put away silencers", "put_away_kit"),
+        ("lasers on please", "lasers_on"),
+    ],
+)
+def test_squad_equipment_phrases_map_to_their_action(said, action):
+    command = resolve(said)
+    assert command is not None, said
+    assert command.action == action
+    assert command.ack
+
+
+EQUIPMENT_ACTIONS = {
+    "lasers_on", "lasers_off", "lights_on", "lights_off",
+    "silencers_on", "silencers_off", "put_away_kit",
+}
+
+
+@pytest.mark.parametrize("said", ["lights", "lasers", "silencers", "put away your weapon", "put away the map"])
+def test_ordinary_speech_with_equipment_words_is_not_an_equipment_order(said):
+    command = resolve(said)
+    assert command is None or command.action not in EQUIPMENT_ACTIONS, said
+
+
+def test_put_away_is_an_order_only_as_the_whole_utterance():
+    assert resolve("put away").action == "put_away_kit"
+    assert resolve("put away your weapon") is None
+
+
+def test_equipment_orders_are_per_unit_or_team_not_group_level():
+    for action in EQUIPMENT_ACTIONS:
+        assert not is_group_level(action), action
+
+
+
+def test_existing_orders_still_win_over_equipment_phrases():
+    assert resolve("hold fire").action == "hold_fire"
+    assert resolve("stop").action == "hold_position"
+    assert resolve("switch to rifle").action == "switch_primary"
+
+
+# -- watch direction orders -------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "said, action",
+    [
+        ("watch north", "watch_north"),
+        ("look north", "watch_north"),
+        ("watch to the north", "watch_north"),
+        ("eyes north", "watch_north"),
+        ("watch north east", "watch_north_east"),
+        ("watch northeast", "watch_north_east"),
+        ("look northeast", "watch_north_east"),
+        ("watch east", "watch_east"),
+        ("look to the east", "watch_east"),
+        ("watch south east", "watch_south_east"),
+        ("watch southeast", "watch_south_east"),
+        ("watch south", "watch_south"),
+        ("eyes south", "watch_south"),
+        ("watch south west", "watch_south_west"),
+        ("watch southwest", "watch_south_west"),
+        ("look southwest", "watch_south_west"),
+        ("watch west", "watch_west"),
+        ("watch to the west", "watch_west"),
+        ("watch north west", "watch_north_west"),
+        ("watch northwest", "watch_north_west"),
+        ("watch behind", "watch_behind"),
+        ("watch behind us", "watch_behind"),
+        ("look behind", "watch_behind"),
+        ("watch my six", "watch_behind"),
+        ("watch my back", "watch_behind"),
+        ("watch the rear", "watch_behind"),
+        ("watch left", "watch_left"),
+        ("look left", "watch_left"),
+        ("eyes left", "watch_left"),
+        ("watch the left", "watch_left"),
+        ("watch right", "watch_right"),
+        ("look to the right", "watch_right"),
+        ("watch the right", "watch_right"),
+        ("watch where I'm looking", "watch_facing"),
+        ("look where I'm looking", "watch_facing"),
+        ("watch where I am looking", "watch_facing"),
+        ("watch what I'm looking at", "watch_facing"),
+        ("eyes front", "watch_cancel"),
+        ("eyes forward", "watch_cancel"),
+        ("stop watching", "watch_cancel"),
+        ("cancel watch", "watch_cancel"),
+        ("watch nothing", "watch_cancel"),
+        ("watch over there", "watch_marked"),
+        ("watch there", "watch_marked"),
+        ("eyes on that", "watch_marked"),
+        ("keep an eye on that", "watch_marked"),
+        ("watch that spot", "watch_marked"),
+    ],
+)
+def test_watch_direction_phrases_map_to_their_action(said, action):
+    command = resolve(said)
+    assert command is not None, said
+    assert command.action == action
+    assert command.ack
+
+
+@pytest.mark.parametrize(
+    "said, action",
+    [
+        ("watch north west", "watch_north_west"),
+        ("watch north east", "watch_north_east"),
+        ("look north east", "watch_north_east"),
+        ("watch south west", "watch_south_west"),
+        ("look behind us", "watch_behind"),
+        ("look left", "watch_left"),
+        ("stop watching", "watch_cancel"),
+        ("stop", "hold_position"),
+    ],
+)
+def test_longer_watch_phrase_wins_over_its_prefix(said, action):
+    assert resolve(said).action == action
+
+
+def test_a_spoken_six_is_read_as_six_so_watch_my_6_is_watch_behind():
+    assert resolve("watch my 6").action == "watch_behind"
+    assert resolve("Watch my 6.").action == "watch_behind"
+
+
+def test_existing_look_and_watch_phrases_keep_their_actions():
+    assert resolve("look at that").action == "look_marked"
+    assert resolve("look there").action == "look_marked"
+    assert resolve("look over there").action == "look_marked"
+    assert resolve("watch that").action == "watch_marked"
+    assert resolve("cover that").action == "watch_marked"
+    assert resolve("look left").action == "watch_left"
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["eyes on the road", "watch the test results", "watch lift", "look best at the truck", "eyes on the wall"],
+)
+def test_direction_and_extra_watch_phrases_are_not_matched_fuzzily(said):
+    # A close word is ordinary speech here; the direction and "that/there" extras must match exactly.
+    assert resolve(said) is None, said
+
+
+
+@pytest.mark.parametrize("said", ["north", "left", "right", "behind", "front", "watch", "look", "eyes"])
+def test_bare_direction_words_are_not_orders(said):
+    assert resolve(said) is None
+
+
+@pytest.mark.parametrize("said", ["what do you see to the north", "where is the enemy to the left"])
+def test_questions_about_directions_are_not_orders(said):
+    assert resolve(said) is None
+
+
+def test_watch_orders_are_per_unit_or_team_not_group_level():
+    watch_actions = [c.action for c in COMMANDS if c.action.startswith("watch_")]
+    assert "watch_north" in watch_actions and "watch_cancel" in watch_actions
+    for action in watch_actions:
+        assert not is_group_level(action), action
+
+
+def test_direction_watch_helper_excludes_the_that_there_phrases():
+    from commands import is_direction_watch
+
+    assert is_direction_watch("watch_north") and is_direction_watch("watch_cancel")
+    assert not is_direction_watch("watch_marked")
+    assert not is_direction_watch("look_marked")

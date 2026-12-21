@@ -26,6 +26,7 @@ class CfgFunctions
             };
             class pttStart {};
             class pttStop {};
+            class pttWatch {};
             class pollReply {};
             class findTarget {};
             class unitName {};
@@ -49,6 +50,7 @@ class CfgFunctions
             class chatLine {};
             class drawMarks {};
             class lookMarked {};
+            class equip {};
         };
     };
 };

@@ -109,7 +109,11 @@ Basics
 - [ ] "voicenpc loaded" appears in chat at mission start.
 - [ ] Companion start shows the talk key. Press a key, choose F, and within about 10 s chat says "talk key is now F" and F works.
 - [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds, in chat as "[<real name>] text" (never the squad callsign). Long replies wrap onto indented lines under the tag.
-- [ ] Tap the talk key without speaking. You get "Didn't catch that."
+- [ ] Tap the talk key without speaking. After about 3 s chat says "Didn't catch that. Press and speak again." Letting go after that does nothing, and pressing again listens.
+- [ ] Hold the talk key and speak within 3 s, then let go. The reply arrives as before (the take is not reset).
+- [ ] Hold the talk key, speak, and keep holding past 30 s. The take is answered at 30 s without releasing the key; releasing afterwards does nothing more.
+- [ ] Alt-tab out during a silent hold. The take resets within about 3 s, so the mic is not left listening.
+- [ ] Speech timing: for about 10 identical phrases, note the `speech` and `AI` times in `--verbose` before and after this change. Beam search may add time to `speech`; if it costs more than it gains, set `SAMPLING_GREEDY` in place of `SAMPLING_BEAM_SEARCH` in `_load` in `companion\stt.py`.
 - [ ] Close the companion and press the key. You get "companion is not running".
 - [ ] Turn BattlEye on and restart. Pressing the key says the DLL did not load.
 - [ ] Stand more than `talk_range_m` from everyone, with no AI squadmate alive, and press the key. It says "no one close enough to talk to". With a squadmate alive, the key starts listening and a sentence naming nobody gets "No one to talk to."
@@ -155,6 +159,34 @@ Orders
 - [ ] "Reload", "hold the line", "fall back", "get out": reload and dismount apply to the addressed unit or the squad. "Hold the line" and "fall back" change the squad's retreat behaviour.
 - [ ] "Use a med kit" or "go fetch ammo": the NPC says "I can't do that." (not "Copy."). Real orders still get "Copy." or "Moving.". If the model still says "Copy." to an impossible order, the canned-line fallback is the next step.
 - [ ] "Assign red" to one unit, then "everyone blue": the unit's team colour changes (per unit; "everyone red" sets the whole squad). "Unassign" clears it. Check the colour shows on other clients: `assignTeam` may need a `remoteExec` in multiplayer (unverified). `unassignTeam _unit` is a unary command (confirmed from the RPT).
+- [ ] "Switch weapons" with a rifle and launcher carried: the unit holds the launcher; said again, it holds the rifle.
+- [ ] "Switch to pistol" / "switch to handgun": the unit holds the handgun.
+- [ ] A unit with no launcher hears "No launcher." when toggled from the rifle.
+- [ ] "<name>, switch weapons" changes only that unit.
+- [ ] "Switch to red" still assigns the team colour; "switch to rifle" switches to the rifle.
+- [ ] Weapon switches: check the unit holds the weapon a few seconds after the order (selectWeapon timing), and that secondaryWeapon is "" for units with no launcher on every faction (unverified).
+
+Squad equipment (lasers, flashlights, silencers)
+- [ ] A new squadmate with a rifle gets a laser on the rail within 5 s of the mission starting, with no voice command. The player's own rifle is not changed.
+- [ ] "Flashlights on" swaps the laser for a flashlight on that unit only when scoped to the unit; "flashlights on" to the team swaps all.
+- [ ] "Put away lasers" removes the rail item and turns beams off, and the default does not re-attach after 10 s.
+- [ ] "Silencers on" fits a silencer to the rifle; "silencers off" removes it.
+- [ ] "Put away" with no weapon: reply says "No weapon." for that unit, others are done.
+- [ ] "Put away your weapon" is not an equipment order (the NPC answers it).
+- [ ] Raw `compatibleItems` output for a rifle and a pistol is logged in the RPT (`diag_log`, "VN equip: compatibleItems") and matches the filters in `mod\functions\fn_equip.sqf` (laser, flashlight, silencer words). The 1-argument form is used; the plan's 2-argument `PointerSlot` form was not used.
+- [ ] `addPrimaryWeaponItem` / `addHandgunItem` attach an item the unit does not carry (unverified).
+- [ ] Lasers attached but beams not visible in SAFE; they show once behaviour changes to AWARE or COMBAT (unverified).
+
+Watch directions
+- [ ] "Watch north" with a squadmate standing: the head turns to the north point; "eyes front" clears it.
+- [ ] "Watch north east" and "watch southwest" (one word) both resolve to the right compass point.
+- [ ] "Watch my six" / "watch behind": the unit faces away from the player's body direction.
+- [ ] "Watch left" / "watch right" relative to the player's body.
+- [ ] "Look where I'm looking" with the crosshair on a ridge: the unit watches that point.
+- [ ] "Watch that" still uses the T mark, or the crosshair when nothing is marked.
+- [ ] "Miller, watch north" moves only Miller's head. "Watch north" with no name turns the whole team.
+- [ ] "Stop watching" / "eyes front" clears the watch.
+- [ ] Unverified in game: `BIS_fnc_dirTo` sign for the camera direction; `doWatch` holding a 100 m point through combat; head turn for a unit in a vehicle.
 
 The T mark
 - [ ] Press T on an empty car, a crewed car, a building and a crate. Each is marked, labelled and drawn. "Move to the mark" walks the squad next to it. Pressing T on another thing re-places the mark (there is no toggle-off).
@@ -215,6 +247,8 @@ Statuses: `pending`, `idle`, `reply`, `empty`, `error`, plus:
 - `ask`: two squadmates share the spoken name, and the text is "Which Miller?". The unit is empty (not the unit being looked at), and the mod shows the question under the "Voicenpc" tag.
 - `nobody`: nobody was in range and no squadmate was named.
 - `need_context`: the player named a squadmate other than the one the mod picked. `<unit id>` is that unit's net id. The mod builds that unit's report, sends it with `context`, and keeps polling.
+- `empty` while a take is open: no speech within `speech_wait_s` (3 s). The companion has dropped the take and `<text>` is "Didn't catch that. Press and speak again.". The mod shows it and stops listening (`mod\functions\fn_pttWatch.sqf`).
+- `cap` while a take is open: speech has run for `max_hold_s` (30 s). The mod runs its normal stop (`VN_fnc_pttStop`), so the take is answered.
 - `reply` with `<action>` `mark_ref`: the NPC named a target for a map mark. `<unit id>` is the reference (`E1`, `V2`, `C1` or `M`) from the report, and `<text>` is what the NPC said with the tag removed. The mod places a local marker on that target (`mod\functions\fn_markRef.sqf`), or replaces the text with a refusal ("That one is gone." or "I can't find that one."). The reference table is rebuilt each time a report is built, so it belongs to the most recent report.
 - `command` with `<action>` `mark_delete`: the player said "delete mark N". `<unit id>` is the mark number N (for example `2`). The mod deletes that voice mark (`VN_fnc_markAi`) and says "Mark N removed.", or "No mark N." when there is none. `<text>` is empty.
 
@@ -250,7 +284,9 @@ Other
 - Chat lines are tagged and wrapped by `mod\functions\fn_chatLine.sqf`: `[Name]` for a squadmate, `[Team]` for team results, `[Voicenpc]` for system notes.
 - Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are in `companion\prompts.py`. Edit them and restart the companion.
 - Talk key, mark key and talk range: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) and `talk_range_m` in `config.json`. The companion offers a new talk key at each start. The mod picks up changes within about 10 s.
-- Speech: `whisper_model` defaults to `base.en` (about 150 MB on the first run), the fast model. Set `small.en` in `config.json` for better recognition at the cost of latency on every command. The companion corrects a misheard squadmate name to the nearest roster name (`companion\transcript_fix.py`).
+- Speech: `whisper_model` defaults to `base.en` (about 150 MB on the first run). It decodes with beam search (size 5) and is given the squad names and order words as its initial prompt (`companion\stt.py`, `companion\transcript_fix.py`). Set `small.en` in `config.json` for better recognition at the cost of latency on every command. The companion corrects a misheard squadmate name to the nearest roster name.
+- Take timers: `speech_wait_s` (3), `max_hold_s` (30) and `silence_margin_db` (12) in `config.json`, validated in `companion\config.py`. The microphone stream opens once at start (`companion\audio.py`). The noise floor is the quietest block of the first 0.3 s of each take, and speech starts at the first block more than `silence_margin_db` above it. The engine checks the timers in `poll()`, which the mod calls every 0.25 s while the key is held.
+- Gemini background: each NPC uses `profiles.fallback_profile(role)`; the engine makes no profile call. `llm.make_profile` and `ProfileStore` remain in the code and are covered by tests, but nothing in the talk path calls them.
 - The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion always sends the NPC's own identity (NAME and YOU lines), the unit the player marked (MARKED) and the player's kit (PLAYER INVENTORY). It sends the other lines only when the player's words ask about them (`companion\context_slices.py`; for example CIVILIANS for "civilians", "locals", "people"). The whole report is sent only when the player says "full report" or "sitrep".
 
 Things to know

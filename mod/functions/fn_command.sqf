@@ -14,7 +14,8 @@
     watch, suppress) uses the T-key mark when there is one, else the point the
     player was aiming at when the key was released (VN_aimPos). "Shoot that" needs
     something to shoot: with no mark at all it says "Nothing is marked."; a ground
-    mark is a point it can fire at.
+    mark is a point it can fire at. Watch directions ("watch north", "watch my six")
+    ignore the mark and use their own bearing (VN_bodyDir / VN_lookDir, set at release).
 
     Orders are only taken for the player's own group. Returns "" on success, or
     a short text for the NPC to say instead of its acknowledgement when the
@@ -80,12 +81,58 @@ private _placePos = if (_hasMark) then { call VN_fnc_markPos } else { _aimPos };
 // Where a watch or a point-fire goes: the mark's live position, or the mark point, or the crosshair when nothing is marked.
 private _pointPos = if (_hasMark) then { if (isNull _markObj) then { VN_markPos } else { getPosATL _markObj } } else { _aimPos };
 
+// Watch directions (companion/commands.py watch_*). Compass bearings are absolute; the
+// relative ones use the facing captured at key release (fn_pttStop). Wrapped to 0..359.
+private _body = if (isNil "VN_bodyDir") then { getDir player } else { VN_bodyDir };
+private _look = if (isNil "VN_lookDir") then { getDir player } else { VN_lookDir };
+private _wrap = { ((_this mod 360) + 360) mod 360 };
+private _bearings = createHashMapFromArray [
+    ["watch_north", 0], ["watch_north_east", 45], ["watch_east", 90], ["watch_south_east", 135],
+    ["watch_south", 180], ["watch_south_west", 225], ["watch_west", 270], ["watch_north_west", 315],
+    ["watch_behind", _body + 180], ["watch_left", _body - 90], ["watch_right", _body + 90],
+    ["watch_facing", _look]
+];
+{ _bearings set [_x, (_bearings get _x) call _wrap]; } forEach keys _bearings;
+// A point 100 m from the unit along a bearing, at about head height above its feet.
+private _watchAt = {
+    params ["_unit", "_b"];
+    private _p = getPosATL _unit;
+    [(_p select 0) + 100 * sin _b, (_p select 1) + 100 * cos _b, (_p select 2) + 1.5]
+};
+
 // Replaces the group's waypoints with one of the given type at a position.
 private _setWaypoint = {
     params ["_pos", "_type"];
     while {count waypoints _grp > 0} do { deleteWaypoint ((waypoints _grp) select 0); };
     private _wp = _grp addWaypoint [_pos, 0];
     _wp setWaypointType _type;
+};
+
+// Weapon switches: each unit switches on its own. Empty target = the unit has no such weapon,
+// so it keeps what it holds and the reason is noted. selectWeapon "" is never called.
+private _switched = 0;
+private _switchReason = "";
+private _switchTo = {
+    params ["_unit", "_target", "_missing"];
+    if (_target != "") then {
+        _unit selectWeapon _target;
+        _switched = _switched + 1;
+    } else {
+        if (_switchReason == "") then { _switchReason = _missing; };
+    };
+};
+
+// Squad equipment (fn_equip.sqf): per unit, like the weapon switches. Each unit's reason is kept,
+// and the reason is only said when no unit in the affected group could change.
+private _equipped = 0;
+private _equipReason = "";
+private _equip = {
+    params ["_mode"];
+    {
+        private _r = [_x, _mode] call VN_fnc_equip;
+        if (_r == "") then { _equipped = _equipped + 1; } else { if (_equipReason == "") then { _equipReason = _r; }; };
+    } forEach _movers;
+    if (_equipped == 0) then { _problem = _equipReason; };
 };
 
 // A new order cancels the head-watch of the units it applies to (doWatch objNull); look and watch set it again.
@@ -118,6 +165,24 @@ switch (_action) do {
         private _watchTo = if (isNull _markObj) then { _pointPos } else { _markObj };
         { _x doWatch _watchTo; } forEach _addressed;
     };
+    // Head-watch toward a bearing. Each unit looks at its own point 100 m away on that bearing.
+    case "watch_north";
+    case "watch_north_east";
+    case "watch_east";
+    case "watch_south_east";
+    case "watch_south";
+    case "watch_south_west";
+    case "watch_west";
+    case "watch_north_west";
+    case "watch_behind";
+    case "watch_left";
+    case "watch_right";
+    case "watch_facing": {
+        private _b = _bearings get _action;
+        { _x doWatch ([_x, _b] call _watchAt); } forEach _addressed;
+    };
+    // The watch was cancelled at the top of this file (doWatch objNull); nothing more to do.
+    case "watch_cancel": {};
     case "suppress_marked": {
         if (isNull _markObj) then {
             // A point (a ground mark, or the crosshair when nothing is marked): suppress it.
@@ -180,6 +245,37 @@ switch (_action) do {
     case "secure_marked": { [_placePos, "SAD"] call _setWaypoint; };
     case "guard_here": { [_aimPos, "GUARD"] call _setWaypoint; };
     case "reload": { { _x action ["Reload", _x]; } forEach _addressed; };
+    case "switch_weapon": {
+        // Toggle: holding the rifle with a launcher carried -> the launcher; anything else -> the rifle.
+        {
+            private _prim = primaryWeapon _x;
+            private _sec = secondaryWeapon _x;
+            private _cur = currentWeapon _x;
+            private _holdsRifle = _cur == _prim && {_prim != ""};
+            private _target = if (_holdsRifle) then { _sec } else { _prim };
+            [_x, _target, if (_holdsRifle) then { "No launcher." } else { "No rifle." }] call _switchTo;
+        } forEach _movers;
+        if (_switched == 0) then { _problem = _switchReason; };
+    };
+    case "switch_primary": {
+        { [_x, primaryWeapon _x, "No rifle."] call _switchTo; } forEach _movers;
+        if (_switched == 0) then { _problem = _switchReason; };
+    };
+    case "switch_secondary": {
+        { [_x, secondaryWeapon _x, "No launcher."] call _switchTo; } forEach _movers;
+        if (_switched == 0) then { _problem = _switchReason; };
+    };
+    case "switch_handgun": {
+        { [_x, handgunWeapon _x, "No pistol."] call _switchTo; } forEach _movers;
+        if (_switched == 0) then { _problem = _switchReason; };
+    };
+    case "lasers_on": { ["laser"] call _equip; };
+    case "lasers_off": { ["laser_off"] call _equip; };
+    case "lights_on": { ["light"] call _equip; };
+    case "lights_off": { ["light_off"] call _equip; };
+    case "silencers_on": { ["muzzle"] call _equip; };
+    case "silencers_off": { ["muzzle_off"] call _equip; };
+    case "put_away_kit": { ["away"] call _equip; };
     case "no_retreat": { { _x allowFleeing 0; } forEach _men; };
     case "retreat_ok": { { _x allowFleeing 0.5; } forEach _men; };
     case "leave_vehicle": {

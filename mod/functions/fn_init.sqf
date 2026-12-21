@@ -19,6 +19,9 @@ VN_markedLabel = "";
 VN_markPos = [0, 0, 0];
 VN_snapRadius = 5;         // a T press snaps to an object this close to the crosshair ray
 VN_aimPos = [0, 0, 0];
+// Player facing at key release (fn_pttStop): body direction and camera direction. Used by watch orders.
+VN_bodyDir = 0;
+VN_lookDir = 0;
 
 // Colour of the T-key mark, set by VN_fnc_mark from the side of what was marked.
 // Orange until the first mark. AI map marks (fn_markAi) keep ColorBlue and are a separate thing.
@@ -47,6 +50,20 @@ addMissionEventHandler ["EntityKilled", {
         [[_killed] call VN_fnc_unitName, "Down."] call VN_fnc_chatLine;
     };
 }];
+
+// Squadmates start with a laser on the rail (fn_equip "default"). Checked every 5 s over the
+// player's group, so squadmates who join later get it too. A unit is left alone once its
+// VN_kit is set ("default", "away" or "manual"), so a put-away or a manual order is kept.
+[] spawn {
+    while {true} do {
+        {
+            if (alive _x && {!isPlayer _x} && {isNil {_x getVariable "VN_kit"}}) then {
+                [_x, "default"] call VN_fnc_equip;
+            };
+        } forEach (units group player);
+        sleep 5;
+    };
+};
 
 [] spawn {
     waitUntil { !isNull (findDisplay 46) };

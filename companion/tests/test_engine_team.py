@@ -218,3 +218,38 @@ def test_a_need_context_result_says_the_talk_continues():
         if seen:
             break
     assert seen and all(r.more for r in seen)
+
+
+def test_a_team_equipment_order_goes_to_the_team_with_no_ai_call():
+    results, eng, llm = say("team lasers on")
+    assert results and all(r.status == "command" and r.scope == "team" and r.action == "lasers_on" for r in results)
+    assert eng.poll().status == "idle"
+    assert llm.calls == []
+
+
+def test_a_named_equipment_order_is_scoped_to_that_unit():
+    results, _, llm = say("Miller, put away silencers")
+    assert [(r.status, r.action, r.unit_id, r.scope) for r in results] == [("command", "put_away_kit", "n1", "unit")]
+    assert llm.calls == []
+
+
+def test_an_unnamed_equipment_order_is_answered_without_the_ai():
+    results, _, llm = say("lights on")
+    assert [(r.status, r.action) for r in results] == [("command", "lights_on")]
+    assert llm.calls == []
+
+
+
+def test_a_named_watch_direction_goes_to_that_unit_only():
+    results, _, llm = say("Miller, watch north")
+    assert [(r.unit_id, r.scope, r.action) for r in results if r.status == "command"] == [
+        ("n1", "unit", "watch_north"),
+    ]
+    assert llm.calls == []
+
+
+def test_an_unnamed_watch_direction_goes_to_the_whole_team():
+    results, eng, llm = say("watch north east")
+    assert results and all(r.status == "command" and r.scope == "team" and r.action == "watch_north_east" for r in results)
+    assert eng.poll().status == "idle"
+    assert llm.calls == []

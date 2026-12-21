@@ -49,6 +49,9 @@ TEMPLATE = {
     "mark_key": 20,
     "mark_key_name": "T",
     "whisper_model": "base.en",
+    "speech_wait_s": 3,
+    "max_hold_s": 30,
+    "silence_margin_db": 12,
 }
 
 EXIT_CONFIG = 2
@@ -277,7 +280,7 @@ def choose_talk_key(
 
 
 def build_engine(cfg: Config) -> Any:
-    from audio import Recorder
+    from audio import MicrophoneError, Recorder
     from engine import Engine
     from llm import GeminiClient
     from stt import WhisperTranscriber
@@ -285,11 +288,18 @@ def build_engine(cfg: Config) -> Any:
     transcriber = WhisperTranscriber(cfg.whisper_model)
     say("Loading the speech model (the first time this downloads about 150 MB)...")
     transcriber.preload()
+    recorder = Recorder(sample_rate=cfg.sample_rate, silence_margin_db=cfg.silence_margin_db)
+    try:
+        recorder.open()  # kept open from now on; a press only starts buffering
+    except MicrophoneError as exc:
+        # Not fatal: the first press retries and reports the microphone problem to the player.
+        log.warning("microphone not ready at start: %s", exc)
     return Engine(
-        recorder=Recorder(sample_rate=cfg.sample_rate),
+        recorder=recorder,
         transcriber=transcriber,
         llm=GeminiClient(cfg.gemini_api_key, cfg.gemini_model),
         talk=cfg.talk_settings(),
+        capture=cfg.capture_settings(),
     )
 
 
@@ -357,6 +367,7 @@ def main(argv: list[str] | None = None) -> int:
     say()
     say("voicenpc companion is READY." + ("  (echo test mode)" if cfg is None else ""))
     say(f"  - Talk key: {talk.key_name}. Hold it, speak, then let go.")
+    say(f"  - No speech within {cfg.speech_wait_s if cfg else 3:g} s of pressing: it resets, press again.")
     say(f"  - Walk within {talk.range_m} m of an NPC and look at them (or stand near them) to talk.")
     say("  - Leave this window open while you play. To stop: close this window.")
     say()

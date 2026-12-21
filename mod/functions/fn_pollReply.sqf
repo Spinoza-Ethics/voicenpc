@@ -2,7 +2,7 @@
     VN_fnc_pollReply
     Params: [npc, relation]. The npc is objNull when the player pressed the key
     with nobody in range and is addressing a squadmate by name. Polls the
-    companion every 0.5 s until a final result arrives, then shows each result in
+    companion every 0.15 s until a final result arrives, then shows each result in
     system chat as "<name>: <text>", using the speaker's real name for every
     relation (side chat would show the squad callsign instead). Team results show
     as "Team" instead of the squadmate's name. Gives up after 45 s.
@@ -37,7 +37,7 @@ private _ran = false;      // the squad order has run; only the first command re
 private _problem = "";     // why the order could not be carried out, if it could not
 
 while {!_done && time < _deadline} do {
-    sleep 0.5;
+    sleep 0.15;
 
     private _raw = "vocal_bridge" callExtension "poll";
     if ((_raw select [0, 1]) != "[") then {

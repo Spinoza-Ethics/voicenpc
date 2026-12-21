@@ -17,6 +17,9 @@ VN_recording = false;
 
 // Remember where the player is aiming now; "move here" goes there.
 VN_aimPos = screenToWorld [0.5, 0.5];
+// Facing at release, for "watch behind / left / right" (body) and "look where I'm looking" (camera).
+VN_bodyDir = getDir player;
+VN_lookDir = [player, VN_aimPos] call BIS_fnc_dirTo;
 
 [VN_target] spawn {
     params ["_npc"];

@@ -40,6 +40,8 @@ LEAD_INS: tuple[tuple[str, ...], ...] = (
 FUZZY_RATIO = 0.85
 
 _WORD = re.compile(r"[a-z']+")
+# A spoken "6" ("watch my 6") is read as "six". _WORD would drop the digit otherwise.
+_BARE_SIX = re.compile(r"(?<![a-z0-9])6(?![a-z0-9])")
 _QUESTION_WORDS = frozenset({"who", "what", "where", "when", "why", "how", "which", "is", "are", "did", "does"})
 
 
@@ -48,6 +50,9 @@ class Command:
     action: str
     ack: str
     phrases: tuple[str, ...]
+    # Phrases that must match exactly. Fuzzy matching would turn "look at the west wall"
+    # (close to "look east") or "eyes on the road" into an order.
+    exact: tuple[str, ...] = ()
 
 
 # Voice marks with a type word ("mark enemy"). Each is its own action, so the mod knows the
@@ -99,7 +104,116 @@ COMMANDS: tuple[Command, ...] = (
     Command("behaviour_stealth", "Going stealth.", ("go stealth", "sneak")),
     Command("behaviour_combat", "Combat ready.", ("combat ready",)),
     Command("look_marked", "Looking.", ("look at that", "look there", "look over there")),
-    Command("watch_marked", "Watching.", ("watch that", "cover that")),
+    Command(
+        "watch_marked",
+        "Watching.",
+        (
+            "watch that", "cover that", "watch over there", "watch there", "eyes on that",
+            "keep an eye on that", "watch that spot", "watch that position",
+        ),
+        exact=(
+            "watch over there", "watch there", "eyes on that", "keep an eye on that",
+            "watch that spot", "watch that position",
+        ),
+    ),
+    # Head-watch toward a compass point, or relative to the player (fn_command.sqf). Each is
+    # per unit, like the other orders. The bearing is 100 m from each addressed unit.
+    # Direction phrases are exact only (no fuzzy match): a close word is too often ordinary speech.
+    Command(
+        "watch_north",
+        "Watching north.",
+        ("watch north", "look north", "watch to the north", "look to the north", "eyes north"),
+        exact=("watch north", "look north", "watch to the north", "look to the north", "eyes north"),
+    ),
+    Command(
+        "watch_north_east",
+        "Watching north east.",
+        ("watch north east", "watch northeast", "look north east", "look northeast"),
+        exact=("watch north east", "watch northeast", "look north east", "look northeast"),
+    ),
+    Command(
+        "watch_east",
+        "Watching east.",
+        ("watch east", "look east", "watch to the east", "look to the east", "eyes east"),
+        exact=("watch east", "look east", "watch to the east", "look to the east", "eyes east"),
+    ),
+    Command(
+        "watch_south_east",
+        "Watching south east.",
+        ("watch south east", "watch southeast", "look south east", "look southeast"),
+        exact=("watch south east", "watch southeast", "look south east", "look southeast"),
+    ),
+    Command(
+        "watch_south",
+        "Watching south.",
+        ("watch south", "look south", "watch to the south", "look to the south", "eyes south"),
+        exact=("watch south", "look south", "watch to the south", "look to the south", "eyes south"),
+    ),
+    Command(
+        "watch_south_west",
+        "Watching south west.",
+        ("watch south west", "watch southwest", "look south west", "look southwest"),
+        exact=("watch south west", "watch southwest", "look south west", "look southwest"),
+    ),
+    Command(
+        "watch_west",
+        "Watching west.",
+        ("watch west", "look west", "watch to the west", "look to the west", "eyes west"),
+        exact=("watch west", "look west", "watch to the west", "look to the west", "eyes west"),
+    ),
+    Command(
+        "watch_north_west",
+        "Watching north west.",
+        ("watch north west", "watch northwest", "look north west", "look northwest"),
+        exact=("watch north west", "watch northwest", "look north west", "look northwest"),
+    ),
+    Command(
+        "watch_behind",
+        "Watching behind.",
+        (
+            "watch behind", "watch behind us", "look behind", "look behind us", "watch my six",
+            "watch our six", "watch six", "watch my back", "watch our back", "watch the rear",
+            "watch our rear",
+        ),
+        exact=(
+            "watch behind", "watch behind us", "look behind", "look behind us", "watch my six",
+            "watch our six", "watch six", "watch my back", "watch our back", "watch the rear",
+            "watch our rear",
+        ),
+    ),
+    Command(
+        "watch_left",
+        "Watching left.",
+        ("watch left", "look left", "watch to the left", "look to the left", "eyes left", "watch the left"),
+        exact=("watch left", "look left", "watch to the left", "look to the left", "eyes left", "watch the left"),
+    ),
+    Command(
+        "watch_right",
+        "Watching right.",
+        ("watch right", "look right", "watch to the right", "look to the right", "eyes right", "watch the right"),
+        exact=("watch right", "look right", "watch to the right", "look to the right", "eyes right", "watch the right"),
+    ),
+    Command(
+        "watch_facing",
+        "Watching where you look.",
+        (
+            "watch where i'm looking", "look where i'm looking", "watch where i am looking",
+            "look where i am looking", "watch where i look", "look where i look",
+            "watch what i'm looking at",
+        ),
+        exact=(
+            "watch where i'm looking", "look where i'm looking", "watch where i am looking",
+            "look where i am looking", "watch where i look", "look where i look",
+            "watch what i'm looking at",
+        ),
+    ),
+    # "stop watching" is longer than "stop", so it wins over hold_position.
+    Command(
+        "watch_cancel",
+        "Eyes front.",
+        ("eyes front", "eyes forward", "stop watching", "stop looking", "cancel watch", "cancel the watch", "watch nothing"),
+        exact=("stop watching", "stop looking", "cancel watch", "cancel the watch", "watch nothing"),
+    ),
     Command("suppress_marked", "Suppressing.", ("suppress that",)),
     Command("fire_marked", "Engaging.", ("shoot that", "engage that")),
     Command("patrol_marked", "Patrolling to the mark.", ("patrol to the mark",)),
@@ -123,6 +237,73 @@ COMMANDS: tuple[Command, ...] = (
         ),
     ),
     *MARK_TYPE_COMMANDS,
+    # Weapon switches are per unit. They sit before the team colours so "switch to rifle"
+    # is tried before the fuzzy "switch to red" (team_red) when a word is slightly off.
+    # "switch weapons" toggles from the rifle to the launcher and back (decided in fn_command.sqf).
+    Command(
+        "switch_weapon",
+        "Switching weapons.",
+        (
+            "switch weapons", "switch weapon", "swap weapons", "swap weapon", "change weapons",
+            "change weapon", "switch your weapon", "switch your weapons",
+        ),
+    ),
+    Command(
+        "switch_primary",
+        "Switching to primary.",
+        (
+            "switch to primary", "switch to primary weapon", "switch to rifle", "switch to your rifle",
+            "rifle up", "back to rifle",
+        ),
+    ),
+    Command(
+        "switch_secondary",
+        "Switching to launcher.",
+        (
+            "switch to secondary", "switch to secondary weapon", "switch to launcher",
+            "switch to your launcher", "launcher up",
+        ),
+    ),
+    Command(
+        "switch_handgun",
+        "Switching to pistol.",
+        (
+            "switch to handgun", "switch to handguns", "switch to pistol", "switch to pistols",
+            "switch to your pistol", "switch to sidearm", "pistols out", "draw your pistol",
+        ),
+    ),
+    # Squad equipment, per unit or the whole squad (fn_equip.sqf). Lasers and flashlights share
+    # the one rail slot. "Put away" removes rail and muzzle attachments and stops the default laser.
+    Command("lasers_on", "Lasers on.", ("lasers on", "laser on", "turn on lasers", "turn on the lasers", "lasers up", "ir lasers on")),
+    Command("lasers_off", "Lasers off.", ("lasers off", "laser off", "turn off lasers", "turn off the lasers", "lasers down")),
+    Command(
+        "lights_on",
+        "Flashlights on.",
+        ("flashlights on", "flashlight on", "lights on", "turn on flashlights", "turn on the flashlight", "weapon lights on"),
+    ),
+    Command(
+        "lights_off",
+        "Flashlights off.",
+        ("flashlights off", "flashlight off", "lights off", "turn off flashlights", "turn off the flashlight"),
+    ),
+    Command(
+        "silencers_on",
+        "Silencers on.",
+        ("silencers on", "silencer on", "suppressors on", "suppressor on", "put on silencers", "fit silencers"),
+    ),
+    Command(
+        "silencers_off",
+        "Silencers off.",
+        ("silencers off", "silencer off", "suppressors off", "take off silencers", "remove silencers"),
+    ),
+    Command(
+        "put_away_kit",
+        "Putting it away.",
+        (
+            "put away", "put away lasers", "put away lights", "put away the lasers", "put away silencers",
+            "unequip lasers", "unequip lights", "unequip silencers", "take off the lasers",
+        ),
+    ),
     # Team colours: per unit (a named unit or a multi-select) or the whole squad ("everyone red").
     # Phrases avoid the word "team", which is an address word.
     Command("team_main", "Back to white.", ("assign white", "join white", "default colour")),
@@ -141,10 +322,27 @@ GROUP_LEVEL_ACTIONS = frozenset({"patrol_marked", "secure_marked", "guard_here",
 def is_group_level(action: str) -> bool:
     return action.startswith(GROUP_LEVEL_PREFIXES) or action in GROUP_LEVEL_ACTIONS
 
-# (phrase words, command), longest phrase first.
-_TABLE: tuple[tuple[tuple[str, ...], Command], ...] = tuple(
+
+def is_direction_watch(action: str) -> bool:
+    """A head-watch toward a bearing or the player's facing ("watch north", "watch my six").
+
+    Not the "that / there" phrases (watch_marked), which watch the T mark. An unnamed direction
+    watch is an order to the whole team (engine), though it is still per unit in the game.
+    """
+    return action.startswith("watch_") and action != "watch_marked"
+
+# Phrases that are an order only as the whole utterance ("put away"), so "put away your weapon"
+# is left to the AI. Matched as a whole, not as a run of words inside a longer sentence.
+WHOLE_UTTERANCE_PHRASES = frozenset({("put", "away")})
+
+# (phrase words, command, may match fuzzily), longest phrase first.
+_TABLE: tuple[tuple[tuple[str, ...], Command, bool], ...] = tuple(
     sorted(
-        ((tuple(phrase.split()), command) for command in COMMANDS for phrase in command.phrases),
+        (
+            (tuple(phrase.split()), command, phrase not in command.exact)
+            for command in COMMANDS
+            for phrase in command.phrases
+        ),
         key=lambda item: -len(item[0]),
     )
 )
@@ -182,6 +380,11 @@ def _near(words: list[str], phrase: tuple[str, ...]) -> bool:
     return False
 
 
+def _words(text: str) -> list[str]:
+    """Lower-case words of a transcript, with a bare "6" read as "six"."""
+    return _WORD.findall(_BARE_SIX.sub("six", text.lower()))
+
+
 def _is_question(word: str) -> bool:
     return word.removesuffix("'s") in _QUESTION_WORDS
 
@@ -194,19 +397,21 @@ def resolve(transcript: str) -> Command | None:
     left to the AI. Exact phrases are tried before close matches, and close
     matches are only tried for multi-word phrases.
     """
-    raw = _WORD.findall(transcript.lower())
+    raw = _words(transcript)
     if not raw or _is_question(raw[0]):
         return None
     words = strip_fillers(raw)
     if not words or len(words) > MAX_WORDS or _is_question(words[0]):
         return None
-    for phrase, command in _TABLE:
+    for phrase, command, _fuzzy in _TABLE:
         if len(phrase) == 1 and len(words) > MAX_WORDS_FOR_ONE_WORD_PHRASE:
+            continue
+        if phrase in WHOLE_UTTERANCE_PHRASES and tuple(words) != phrase:
             continue
         if _contains(words, phrase):
             return command
-    for phrase, command in _TABLE:
-        if len(phrase) > 1 and _near(words, phrase):
+    for phrase, command, fuzzy in _TABLE:
+        if fuzzy and len(phrase) > 1 and phrase not in WHOLE_UTTERANCE_PHRASES and _near(words, phrase):
             return command
     return None
 
@@ -218,7 +423,7 @@ def resolve_team_order(text: str) -> Command | None:
     "tell to crouch") is the same order as "crouch". A bare colour is a team colour
     order: "everyone red" is "assign red" for the whole squad.
     """
-    words = [word for word in _WORD.findall(text.lower()) if word not in TEAM_LEAD_INS]
+    words = [word for word in _words(text) if word not in TEAM_LEAD_INS]
     if len(words) == 1 and words[0] in TEAM_COLOURS:
         return resolve(f"assign {words[0]}")
     return resolve(" ".join(words))

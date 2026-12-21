@@ -374,10 +374,45 @@ def test_clear_the_marks_also_removes_received_copies():
     assert "VN_sharedMarks" in clear
 
 
+def test_weapon_switches_select_the_weapon_per_unit_and_never_select_an_empty_one():
+    handler = _read("fn_command.sqf")
+    for action in ("switch_weapon", "switch_primary", "switch_secondary", "switch_handgun"):
+        assert f'case "{action}"' in handler, action
+    assert "_unit selectWeapon _target" in handler
+    assert '_target != ""' in handler, "an empty weapon is never selected"
+    assert "primaryWeapon _x" in handler and "secondaryWeapon _x" in handler and "handgunWeapon _x" in handler
+    assert "currentWeapon _x" in handler, "the toggle reads the unit's own current weapon"
+    assert '"No launcher."' in handler and '"No rifle."' in handler and '"No pistol."' in handler
+    assert "_problem = _switchReason" in handler, "a switch reports only when no unit could switch"
+    # Shared logic lives in one closure, not four copies.
+    assert handler.count("_unit selectWeapon _target") == 1
+
+
+def test_weapon_switch_is_not_a_group_order_so_a_named_unit_only_switches_itself():
+    handler = _read("fn_command.sqf")
+    group_line = handler[handler.index("private _groupOrder"):handler.index("if (_scope == \"unit\" && {_groupOrder})")]
+    for action in ("switch_weapon", "switch_primary", "switch_secondary", "switch_handgun"):
+        assert f'"{action}"' not in group_line, action
+
+
 def test_type_marks_pass_their_label_and_the_config_allows_the_receive_function():
+
     handler = _read("fn_command.sqf")
     for label in ("Enemy", "Vehicle", "Building"):
         assert f'"{label}"] call VN_fnc_markAi' in handler
     config = _read("../config.cpp")
     assert "class CfgRemoteExec" in config and "class VN_fnc_markReceive" in config
     assert "class markShare {};" in config and "class markReceive {};" in config
+
+
+def test_watch_directions_capture_facing_at_release_and_use_one_bearing_map():
+    stop = _read("fn_pttStop.sqf")
+    assert "VN_bodyDir = getDir player;" in stop
+    assert "VN_lookDir = [player, VN_aimPos] call BIS_fnc_dirTo;" in stop
+    handler = _read("fn_command.sqf")
+    assert '["watch_north", 0]' in handler and '["watch_behind", _body + 180]' in handler
+    assert '["watch_left", _body - 90]' in handler and '["watch_right", _body + 90]' in handler
+    assert "100 * sin _b" in handler and "100 * cos _b" in handler
+    watch = handler[handler.index('case "watch_north";'):handler.index('case "watch_cancel"')]
+    assert "doWatch" in watch and "lookAt" not in watch
+    assert "watch_marked" not in watch, "direction watches ignore the T mark"

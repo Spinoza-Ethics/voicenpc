@@ -36,3 +36,6 @@ if (isNull _npc) then {
 } else {
     ["Voicenpc", "Listening."] call VN_fnc_chatLine;
 };
+
+// Ends the take on its own if no speech comes (3 s) or speech runs to the cap (30 s).
+[] spawn VN_fnc_pttWatch;

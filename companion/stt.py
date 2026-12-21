@@ -16,6 +16,14 @@ class Transcriber(Protocol):
     def transcribe(self, samples: Any, prompt: str = "") -> str: ...
 
 
+# Beam search keeps more candidate words open than greedy decoding, which
+# recovers squad names and order words better. Beam size 5 is the whisper.cpp
+# default for beam search; 1 means greedy.
+DECODE_BEAM_SIZE = 5
+SAMPLING_GREEDY = 0
+SAMPLING_BEAM_SEARCH = 1
+
+
 class WhisperTranscriber:
     def __init__(self, model_name: str = DEFAULT_WHISPER_MODEL, model: Any | None = None) -> None:
         self._model_name = model_name
@@ -30,6 +38,8 @@ class WhisperTranscriber:
             # redirect_whispercpp_logs_to=None silences whisper.cpp's native log spam.
             self._model = Model(
                 self._model_name,
+                params_sampling_strategy=SAMPLING_BEAM_SEARCH,
+                beam_search={"beam_size": DECODE_BEAM_SIZE, "patience": -1.0},
                 print_progress=False,
                 print_realtime=False,
                 redirect_whispercpp_logs_to=None,

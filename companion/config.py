@@ -23,6 +23,9 @@ FALLBACK_MARK_KEY = 21  # DirectInput code for Y, used when the talk key is alre
 FALLBACK_MARK_KEY_NAME = "Y"
 VALID_PTT_MODES = ("hold",)
 PLACEHOLDER_KEY = "PASTE-YOUR-GEMINI-KEY-HERE"
+DEFAULT_SPEECH_WAIT_S = 3.0  # a press with no speech this long is reset
+DEFAULT_MAX_HOLD_S = 30.0  # longest take once speech has started; the take is processed at the cap
+DEFAULT_SILENCE_MARGIN_DB = 12.0  # speech must be this far above the noise floor
 
 
 class ConfigError(ValueError):
@@ -41,6 +44,15 @@ class TalkSettings:
 
 
 @dataclass(frozen=True)
+class CaptureSettings:
+    """How a push-to-talk take starts and ends: see Engine and audio.Recorder."""
+
+    speech_wait_s: float = DEFAULT_SPEECH_WAIT_S
+    max_hold_s: float = DEFAULT_MAX_HOLD_S
+    silence_margin_db: float = DEFAULT_SILENCE_MARGIN_DB
+
+
+@dataclass(frozen=True)
 class Config:
     gemini_api_key: str
     gemini_model: str = DEFAULT_MODEL
@@ -54,6 +66,9 @@ class Config:
     talk_range_m: int = DEFAULT_TALK_RANGE_M
     mark_key: int = DEFAULT_MARK_KEY
     mark_key_name: str = DEFAULT_MARK_KEY_NAME
+    speech_wait_s: float = DEFAULT_SPEECH_WAIT_S
+    max_hold_s: float = DEFAULT_MAX_HOLD_S
+    silence_margin_db: float = DEFAULT_SILENCE_MARGIN_DB
     extra: dict[str, Any] = field(default_factory=dict, compare=False)
 
     def talk_settings(self) -> TalkSettings:
@@ -63,6 +78,13 @@ class Config:
             range_m=self.talk_range_m,
             mark_key=self.mark_key,
             mark_key_name=self.mark_key_name,
+        )
+
+    def capture_settings(self) -> CaptureSettings:
+        return CaptureSettings(
+            speech_wait_s=self.speech_wait_s,
+            max_hold_s=self.max_hold_s,
+            silence_margin_db=self.silence_margin_db,
         )
 
     def redacted(self) -> dict[str, Any]:
@@ -75,6 +97,9 @@ class Config:
             "ptt_key_name": self.ptt_key_name,
             "talk_range_m": self.talk_range_m,
             "whisper_model": self.whisper_model,
+            "speech_wait_s": self.speech_wait_s,
+            "max_hold_s": self.max_hold_s,
+            "silence_margin_db": self.silence_margin_db,
         }
 
 
@@ -150,6 +175,18 @@ def parse_config(data: Any) -> Config:
     if not isinstance(whisper_model, str) or not whisper_model.strip():
         raise ConfigError("whisper_model must be a non-empty string")
 
+    speech_wait_s = _number(data, "speech_wait_s", DEFAULT_SPEECH_WAIT_S)
+    if not 1 <= speech_wait_s <= 10:
+        raise ConfigError("speech_wait_s must be between 1 and 10 seconds")
+
+    max_hold_s = _number(data, "max_hold_s", DEFAULT_MAX_HOLD_S)
+    if not 5 <= max_hold_s <= 120:
+        raise ConfigError("max_hold_s must be between 5 and 120 seconds")
+
+    silence_margin_db = _number(data, "silence_margin_db", DEFAULT_SILENCE_MARGIN_DB)
+    if not 3 <= silence_margin_db <= 30:
+        raise ConfigError("silence_margin_db must be between 3 and 30 dB")
+
     return Config(
         gemini_api_key=key.strip(),
         gemini_model=model.strip(),
@@ -161,7 +198,18 @@ def parse_config(data: Any) -> Config:
         talk_range_m=talk_range_m,
         mark_key=mark_key,
         mark_key_name=mark_key_name.strip(),
+        speech_wait_s=float(speech_wait_s),
+        max_hold_s=float(max_hold_s),
+        silence_margin_db=float(silence_margin_db),
     )
+
+
+def _number(data: dict[str, Any], field_name: str, default: float) -> float:
+    """A JSON number (int or float, not bool), or the default when the field is absent."""
+    value = data.get(field_name, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ConfigError(f"{field_name} must be a number")
+    return value
 
 
 def load_config(path: str | Path) -> Config:

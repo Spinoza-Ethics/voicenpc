@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 
 from audio import MicrophoneError
-from config import TalkSettings
-from engine import EMPTY_REPLY, GENERIC_ERROR, Engine, EngineError
+from config import CaptureSettings, TalkSettings
+from engine import EMPTY_REPLY, GENERIC_ERROR, RESET_REPLY, Engine, EngineError
 from history import PerUnitHistory
 from llm import GeminiError
-from profiles import ProfileStore, fallback_profile
+from profiles import fallback_profile
 
 REPORT = "\n".join(
     [
@@ -25,6 +25,8 @@ class FakeRecorder:
         self.started = 0
         self.fail_start = fail_start
         self.running = False
+        self.speech_started = False
+        self.stops = 0
 
     def start(self):
         if self.fail_start:
@@ -34,7 +36,19 @@ class FakeRecorder:
 
     def stop(self):
         self.running = False
+        self.stops += 1
         return np.ones(16000, dtype="float32")
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
 
 
 class FakeTranscriber:
@@ -89,14 +103,15 @@ def wait_done(engine, timeout=2.0):
     raise AssertionError("worker did not finish")
 
 
-def make_engine(recorder=None, transcriber=None, llm=None, history=None, talk=None, profiles=None):
+def make_engine(recorder=None, transcriber=None, llm=None, history=None, talk=None, clock=None, capture=None):
     return Engine(
         recorder=recorder or FakeRecorder(),
         transcriber=transcriber or FakeTranscriber(),
         llm=llm or FakeLLM(),
         history=history,
         talk=talk,
-        profiles=profiles,
+        clock=clock or time.monotonic,
+        capture=capture,
     )
 
 
@@ -128,38 +143,25 @@ def test_casual_chat_sends_only_the_core_line():
     assert llm.calls[0]["context"] == "YOU: Bravo 2, rifleman."
 
 
-def test_profile_is_made_once_per_unit_and_reused():
+def test_no_profile_call_is_made_and_the_fallback_is_used_for_the_role():
     llm = FakeLLM()
     eng = make_engine(llm=llm)
     for _ in range(3):
         eng.start("id1", "Bravo 2")
         eng.stop("id1", "Bravo 2", "friendly", REPORT)
         wait_done(eng)
-    assert len(llm.profile_calls) == 1
-    assert llm.calls[-1]["profile"] == "Life of Bravo 2."
+    assert llm.profile_calls == []
+    assert llm.calls[-1]["profile"] == fallback_profile("soldier")
 
 
-def test_profile_role_comes_from_the_gear_in_the_report():
+def test_civilian_gets_the_civilian_fallback():
     llm = FakeLLM()
     eng = make_engine(llm=llm)
-    eng.start("id1", "Bravo 2")
-    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    eng.start("id1", "Mayor")
+    eng.stop("id1", "Mayor", "friendly", "YOU: Mayor of the town.")
     wait_done(eng)
-    assert llm.profile_calls[0] == ("Bravo 2", "friendly", "soldier")
-
-
-def test_failed_profile_uses_fallback_and_is_retried_next_time():
-    llm = FakeLLM(profile_exc=GeminiError("down"))
-    eng = make_engine(llm=llm)
-    eng.start("id1", "Bravo 2")
-    eng.stop("id1", "Bravo 2", "friendly", REPORT)
-    res = wait_done(eng)
-    assert res.status == "reply"
-    assert llm.calls[0]["profile"] == fallback_profile("soldier")
-    eng.start("id1", "Bravo 2")
-    eng.stop("id1", "Bravo 2", "friendly", REPORT)
-    wait_done(eng)
-    assert len(llm.profile_calls) == 2
+    assert llm.calls[0]["profile"] == fallback_profile("civilian")
+    assert llm.profile_calls == []
 
 
 def test_unknown_relation_is_normalised_to_friendly():
@@ -282,22 +284,141 @@ def test_talk_settings_are_exposed_for_the_mod():
     assert eng.talk_settings() == TalkSettings(33, "F", 30)
 
 
-def test_first_profile_wins_when_two_talks_race_to_make_one():
-    store = ProfileStore()
-
-    class RacingLLM(FakeLLM):
-        def make_profile(self, name, relation, role):
-            # Another talk to the same NPC finishes first while this one is in flight.
-            store.put("id1", "Made first.")
-            return super().make_profile(name, relation, role)
-
-    llm = RacingLLM()
-    eng = make_engine(llm=llm, profiles=store)
+def test_a_profile_is_never_requested_even_when_the_llm_would_fail_it():
+    llm = FakeLLM(profile_exc=GeminiError("down"))
+    eng = make_engine(llm=llm)
     eng.start("id1", "Bravo 2")
     eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    assert wait_done(eng).status == "reply"
+    assert llm.profile_calls == []
+    assert llm.calls[0]["profile"] == fallback_profile("soldier")
+
+
+# -- take timers: reset after 3 s with no speech, cap at 30 s of speech ----------
+
+
+def make_timed_engine(recorder=None, transcriber=None, llm=None, capture=None):
+    clock = FakeClock()
+    rec = recorder or FakeRecorder()
+    eng = make_engine(recorder=rec, transcriber=transcriber, llm=llm, clock=clock, capture=capture)
+    return eng, rec, clock
+
+
+def test_no_speech_within_three_seconds_resets_the_take_with_a_retry_message():
+    eng, rec, clock = make_timed_engine()
+    eng.start("id1", "Bravo 2")
+    clock.advance(2.9)
+    assert eng.poll().status == "idle"
+    assert eng.recording
+    clock.advance(0.2)
+    res = eng.poll()
+    assert (res.status, res.text) == ("empty", RESET_REPLY)
+    assert eng.recording is False
+    assert rec.stops == 1, "the buffered samples are discarded"
+
+
+def test_after_a_reset_the_mods_stop_is_a_no_op_and_nothing_is_transcribed():
+    llm = FakeLLM()
+    transcriber = FakeTranscriber()
+    eng, rec, clock = make_timed_engine(llm=llm, transcriber=transcriber)
+    eng.start("id1", "Bravo 2")
+    clock.advance(3.1)
+    assert eng.poll().status == "empty"
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)  # no error, no second result
+    assert eng.poll().status == "idle"
+    assert llm.calls == [] and transcriber.prompts == []
+
+
+def test_the_reset_clears_so_the_player_can_press_again():
+    llm = FakeLLM()
+    eng, rec, clock = make_timed_engine(llm=llm)
+    eng.start("id1", "Bravo 2")
+    clock.advance(3.1)
+    eng.poll()
+    eng.start("id1", "Bravo 2")
+    assert eng.recording
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    assert wait_done(eng).status == "reply"
+    assert len(llm.calls) == 1
+
+
+def test_a_stop_with_no_take_and_no_reset_still_raises():
+    eng, rec, clock = make_timed_engine()
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", "")
+    with pytest.raises(EngineError):
+        eng.stop("id1", "Bravo 2", "friendly", "")
     wait_done(eng)
-    assert llm.calls[0]["profile"] == "Made first."
-    assert store.get("id1") == "Made first."
+
+
+def test_speech_within_the_wait_keeps_the_take_open_past_three_seconds():
+    eng, rec, clock = make_timed_engine()
+    eng.start("id1", "Bravo 2")
+    clock.advance(1.0)
+    rec.speech_started = True
+    eng.poll()
+    clock.advance(10.0)
+    assert eng.poll().status == "idle"
+    assert eng.recording
+
+
+def test_speech_then_thirty_seconds_flags_the_cap_for_the_mod_to_stop():
+    eng, rec, clock = make_timed_engine()
+    eng.start("id1", "Bravo 2")
+    rec.speech_started = True
+    eng.poll()
+    clock.advance(29.9)
+    assert eng.poll().status == "idle"
+    clock.advance(0.2)
+    assert eng.poll().status == "cap"
+    assert eng.poll().status == "cap", "the cap repeats until the mod stops the take"
+    assert eng.recording
+
+
+def test_the_take_is_processed_at_the_cap_when_the_mod_stops_it():
+    llm = FakeLLM(reply="Copy, long story.")
+    eng, rec, clock = make_timed_engine(llm=llm)
+    eng.start("id1", "Bravo 2")
+    rec.speech_started = True
+    eng.poll()
+    clock.advance(31.0)
+    assert eng.poll().status == "cap"
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    res = wait_done(eng)
+    assert (res.status, res.text) == ("reply", "Copy, long story.")
+    assert len(llm.calls) == 1
+
+
+def test_the_cap_and_the_wait_follow_the_capture_settings():
+    eng, rec, clock = make_timed_engine(capture=CaptureSettings(speech_wait_s=1.0, max_hold_s=5.0))
+    eng.start("id1", "Bravo 2")
+    clock.advance(1.1)
+    assert eng.poll().status == "empty"
+    eng.start("id1", "Bravo 2")
+    rec.speech_started = True
+    eng.poll()
+    clock.advance(5.1)
+    assert eng.poll().status == "cap"
+
+
+def test_speech_onset_time_is_measured_from_when_the_recorder_reports_it():
+    eng, rec, clock = make_timed_engine()
+    eng.start("id1", "Bravo 2")
+    clock.advance(2.5)
+    rec.speech_started = True
+    eng.poll()  # speech seen at 2.5 s
+    clock.advance(2.0)  # 4.5 s in total, but 2.0 s of it is speech
+    assert eng.poll().status == "idle"
+
+
+def test_the_prompt_for_whisper_lists_the_squad_when_there_is_a_roster():
+    transcriber = FakeTranscriber(text="hold fire")
+    eng = make_engine(transcriber=transcriber)
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", REPORT + "\nROSTER: n1=John Miller;n2=Sam Carter")
+    wait_done(eng)
+    assert transcriber.prompts[0].startswith("Squad: John, Miller, Sam, Carter.")
+    assert "Orders:" in transcriber.prompts[0]
 
 
 
@@ -371,7 +492,7 @@ def test_the_named_units_context_completes_the_talk_as_that_unit():
     res = wait_done(eng)
     assert (res.status, res.unit, res.unit_id) == ("reply", "Sam Carter", "n2")
     assert llm.calls[0]["context"] == "YOU: Carter.\nENEMY: none known to you."
-    assert llm.profile_calls[0][0] == "Sam Carter"
+    assert llm.profile_calls == [] and llm.calls[0]["profile"] == fallback_profile("civilian")
     assert len(history.turns("n2")) == 1 and history.turns("n1") == []
     assert eng.poll().status == "idle"
 
@@ -539,6 +660,16 @@ def test_a_lead_list_order_names_every_unit_with_one_acknowledgement():
     assert res.text == "Holding fire."
     assert llm.calls == []
     assert eng.poll().status == "idle", "one command result, nothing else queued"
+
+
+def test_a_named_weapon_switch_goes_to_that_unit_only():
+    llm = FakeLLM()
+    eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="Miller switch weapons"))
+    res = talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT + "\nROSTER: n1=Miller;n2=Sam Carter")
+    assert (res.status, res.action, res.unit, res.unit_id, res.scope) == (
+        "command", "switch_weapon", "Miller", "n1", "unit",
+    )
+    assert llm.calls == []
 
 
 def test_mark_here_runs_with_no_unit_in_range():

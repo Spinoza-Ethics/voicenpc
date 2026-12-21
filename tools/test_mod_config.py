@@ -70,3 +70,13 @@ def test_init_registers_the_mark_key_and_the_draw_handler():
 def test_the_dll_forwards_the_context_command():
     dll = (MOD.parent / "dll" / "vocal_bridge.cpp").read_text()
     assert 'cmd == "context"' in dll
+
+
+def test_squad_gets_the_default_laser_loop_and_equipment_records_its_state():
+    init = (MOD / "functions" / "fn_init.sqf").read_text()
+    assert re.search(r'\[_x,\s*"default"\]\s*call\s+VN_fnc_equip', init), "fn_init must apply the default kit"
+    assert "isNil {_x getVariable \"VN_kit\"}" in init, "the default loop must skip units with a VN_kit flag"
+    assert "!isPlayer _x" in init, "the default loop must not equip the player"
+    equip = (MOD / "functions" / "fn_equip.sqf").read_text()
+    assert '"VN_kit"' in equip and '"away"' in equip and '"manual"' in equip
+

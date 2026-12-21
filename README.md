@@ -23,6 +23,9 @@ Talk
 
 Stand within 20 m of an AI soldier and look at them. Hold Caps Lock, speak, then let go.
 
+- Start speaking within 3 seconds of pressing. If you say nothing in that time, the press resets: chat shows "Didn't catch that. Press and speak again." Let go and press again.
+- Once you have started speaking, you can keep talking for up to 30 seconds. At 30 seconds your words are sent for an answer, as if you had let go.
+
 | Say | Result |
 |---|---|
 | "Miller, what do you see?" | Talk to a squadmate by name, from any distance |
@@ -43,6 +46,10 @@ Short orders run instantly, without the AI.
 | Movement | follow me, regroup, move here, crouch, stand up, get down |
 | Formations | column, line, wedge, vee, diamond, echelon left, echelon right |
 | Pace and mood | slow down, full speed, relax, stay alert, go stealth, combat ready |
+| Weapons | switch weapons (rifle and launcher, said again switches back), switch to pistol, switch to rifle, switch to launcher |
+| Equipment | lasers on, lasers off, flashlights on, flashlights off, silencers on, silencers off, put away |
+
+Squadmates start with an IR laser on their rail. "Put away" removes the rail and muzzle attachments and stops the laser from coming back. Lasers and flashlights share the one rail, so "flashlights on" swaps the laser out. "Put away" alone is an order only when you say nothing else.
 
 Marks
 -----
@@ -64,6 +71,18 @@ Voice marks go on your map:
 - "delete mark two" removes one
 - "clear the marks" removes them all
 
+Looking and watching
+--------------------
+
+Say where the squad should watch with their heads:
+
+- Compass: "watch north", "watch north east", "watch southwest" (all eight points)
+- Around you: "watch my six" or "watch behind", "watch left", "watch right"
+- Where you look: "look where I'm looking"
+- Back to normal: "eyes front" or "stop watching"
+
+Say "Miller, watch north" to move one squadmate's head. Without a name, the whole team turns.
+
 Troubleshooting
 ---------------
 
@@ -73,6 +92,7 @@ Troubleshooting
 | mod DLL did not load | Turn BattlEye off and restart Arma 3. |
 | no one close enough to talk to | Walk within 20 m of the soldier. |
 | Didn't catch that. | Hold the key the whole time you speak. Check your default microphone in Windows Sound settings. |
+| Didn't catch that. Press and speak again. | Nothing was heard within 3 seconds. Press the key, then speak. |
 | Microphone problem | Windows Settings > Privacy & security > Microphone > allow desktop apps. |
 | API key is not valid | Delete `config.json` next to `companion.exe`, then start it again. |
 | Nothing happens | Check `@voicenpc` is ticked in the Launcher Mods tab. |
@@ -81,8 +101,9 @@ Good to know
 ------------
 
 - Speech is turned into text on your PC. Only that text and a short report of what the NPC can see are sent to Google Gemini.
+- The companion keeps your microphone open while it runs, so Windows may show the mic as in use. Close the companion window to release it.
 - Your key is stored in `config.json` next to `companion.exe`. Do not share it.
-- Settings such as the talk key, mark key and talk range are in `config.json`.
+- Settings such as the talk key, mark key, talk range and the talk timers (`speech_wait_s`, `max_hold_s`, `silence_margin_db`) are in `config.json`.
 - Singleplayer only.
 
 Developers: see [DEVELOPER-README.md](DEVELOPER-README.md).

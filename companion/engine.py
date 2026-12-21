@@ -17,6 +17,13 @@ Before any AI call the transcript is routed (see address.py):
   4. An addressee other than the one the mod picked has no situation report yet:
      status "need_context", and the talk waits for provide_context().
 
+Take timers (checked in poll(), which the mod calls while the key is held):
+  - No speech within speech_wait_s of the press: the take is discarded, the
+    recording ends and status "empty" tells the player to press again. A later
+    stop() for that take is a no-op ("ok").
+  - Speech started and held for max_hold_s: status "cap" tells the mod to end
+    the take as a normal stop, so the take is processed, not discarded.
+
 A talk can deliver several results: every result but the last has more=True, and
 the talk counts as finished once its last result is queued. Every failure becomes
 a user-visible result (status "empty" or "error") rather than an exception, so
@@ -35,22 +42,23 @@ from typing import Any, Callable
 
 from address import KIND_TEAM, KIND_UNIT, resolve_address
 from audio import MicrophoneError
-from commands import MARK_PLACE_ACTIONS, Command, is_group_level, resolve as resolve_command, resolve_mark_delete, resolve_team_order
-from config import TalkSettings
+from commands import MARK_PLACE_ACTIONS, Command, is_direction_watch, is_group_level, resolve as resolve_command, resolve_mark_delete, resolve_team_order
+from config import CaptureSettings, TalkSettings
 from context_slices import role_from_context, select_context
 from history import PerUnitHistory
 from llm import GeminiClient, GeminiError
 from mark_refs import report_refs, split_reply
-from profiles import ProfileStore, fallback_profile
+from profiles import fallback_profile
 from prompts import normalize_relation
 from roster import KIND_AMBIGUOUS, RosterEntry, parse_marked_unit, parse_roster, strip_roster
 from stt import Transcriber
 from team import MODE_CHAT, MODE_ORDER, pick_speakers
-from transcript_fix import correct
+from transcript_fix import correct, whisper_prompt
 
 log = logging.getLogger("companion.engine")
 
 EMPTY_REPLY = "Didn't catch that."
+RESET_REPLY = "Didn't catch that. Press and speak again."
 GENERIC_ERROR = "AI unavailable right now."
 NOBODY_REPLY = "No one to talk to."
 # Labels always sent in a team talk, whatever the words: every squadmate's situation
@@ -66,6 +74,8 @@ STATUS_COMMAND = "command"
 STATUS_ASK = "ask"
 STATUS_NOBODY = "nobody"
 STATUS_NEED_CONTEXT = "need_context"
+# The take hit max_hold_s while speech was held: the mod must end it with a normal stop.
+STATUS_CAP = "cap"
 
 # Action of a reply that names a target for a map mark; unit_id then holds the ref.
 ACTION_MARK_REF = "mark_ref"
@@ -127,21 +137,25 @@ class Engine:
         history: PerUnitHistory | None = None,
         clock: Callable[[], float] = time.monotonic,
         talk: TalkSettings | None = None,
-        profiles: ProfileStore | None = None,
+        capture: CaptureSettings | None = None,
         rng: random.Random | None = None,
     ) -> None:
         self._recorder = recorder
         self._transcriber = transcriber
         self._llm = llm
         self._history = history or PerUnitHistory(5)
-        self._profiles = profiles or ProfileStore()
         self._clock = clock
         self._talk = talk or TalkSettings()
+        self._capture = capture or CaptureSettings()
         self._rng = rng or random.Random()
         self._lock = threading.Lock()
         self._recording = False
         self._unit_id = ""
         self._unit_name = ""
+        self._started_at = 0.0
+        self._speech_at: float | None = None
+        self._cap_reached = False
+        self._auto_ended = False  # the engine ended the take itself; the mod's stop is a no-op
         self._jobs = 0
         self._awaiting: _Talk | None = None
         self._results: deque[Result] = deque()
@@ -166,12 +180,22 @@ class Engine:
             raise
         with self._lock:
             self._recording = True
+            self._started_at = self._clock()
+            self._speech_at = None
+            self._cap_reached = False
+            self._auto_ended = False
 
     def stop(self, unit_id: str = "", name: str = "", relation: str = "friendly", context: str = "") -> None:
         with self._lock:
             if not self._recording:
+                if self._auto_ended:
+                    # The take already ended with its own "empty" result (no speech in time).
+                    self._auto_ended = False
+                    return
                 raise EngineError("not recording")
             self._recording = False
+            self._speech_at = None
+            self._cap_reached = False
             job = _Job(
                 unit_id=unit_id or self._unit_id,
                 name=name or self._unit_name,
@@ -212,9 +236,12 @@ class Engine:
         threading.Thread(target=self._guarded_talk, args=(talk, job), daemon=True).start()
 
     def poll(self) -> Result:
+        self._watch_take()
         with self._lock:
             if self._results:
                 return self._results.popleft()
+            if self._recording and self._cap_reached:
+                return Result(STATUS_CAP)
             if self._jobs > 0:
                 return Result(STATUS_PENDING)
             return Result(STATUS_IDLE)
@@ -223,6 +250,34 @@ class Engine:
     def recording(self) -> bool:
         with self._lock:
             return self._recording
+
+    def _watch_take(self) -> None:
+        """Enforce the take's timers: reset when no speech comes, flag the cap when speech runs long."""
+        now = self._clock()
+        with self._lock:
+            if not self._recording or self._cap_reached:
+                return
+            if self._speech_at is None:
+                if self._recorder.speech_started:
+                    self._speech_at = now
+                elif now - self._started_at >= self._capture.speech_wait_s:
+                    self._reset_take()
+                    return
+            if self._speech_at is not None and now - self._speech_at >= self._capture.max_hold_s:
+                log.info("Take reached the %.0f s cap; ending it", self._capture.max_hold_s)
+                self._cap_reached = True
+
+    def _reset_take(self) -> None:
+        """No speech in time: drop the take and tell the player. Caller holds the lock."""
+        log.info("Didn't hear any speech after %.1f s; resetting", self._capture.speech_wait_s)
+        try:
+            self._recorder.stop()  # the samples are not wanted
+        except Exception as exc:  # noqa: BLE001 - the take is over either way
+            log.error("recording failed to stop on reset: %s", exc)
+        self._recording = False
+        self._speech_at = None
+        self._auto_ended = True
+        self._results.append(Result(STATUS_EMPTY, RESET_REPLY, self._unit_name, "friendly", unit_id=self._unit_id))
 
     # -- worker ------------------------------------------------------------
 
@@ -247,34 +302,11 @@ class Engine:
             log.exception("unexpected failure in reply pipeline")
             self._emit(Result(STATUS_ERROR, GENERIC_ERROR, job.name, job.relation, unit_id=job.unit_id), final=True)
 
-    def _profile_for(self, job: _Job, role: str) -> str:
-        """The NPC's made-up life: made once per unit and reused for the session.
-
-        If the profile call fails, a fallback is used for this talk and nothing is
-        stored, so the next talk tries again.
-        """
-        with self._lock:
-            cached = self._profiles.get(job.unit_id)
-        if cached is not None:
-            return cached
-        try:
-            profile = self._llm.make_profile(job.name or "a stranger", job.relation, role)
-        except Exception as exc:  # noqa: BLE001 - a missing profile must not block the talk
-            log.warning("profile not made, using a fallback: %s", exc)
-            return fallback_profile(role)
-        with self._lock:
-            # A talk that raced us may have stored one already; the first one wins.
-            existing = self._profiles.get(job.unit_id)
-            if existing is not None:
-                return existing
-            self._profiles.put(job.unit_id, profile)
-        return profile
-
     def _pipeline(self, samples: Any, job: _Job) -> None:
         t0 = self._clock()
         names = [entry.name for entry in parse_roster(job.context)]
         try:
-            transcript = self._transcriber.transcribe(samples).strip()
+            transcript = self._transcriber.transcribe(samples, prompt=whisper_prompt(names)).strip()
         except Exception as exc:  # noqa: BLE001
             log.error("transcription failed: %s", exc)
             self._emit(Result(STATUS_ERROR, "Transcription failed.", job.name, job.relation, unit_id=job.unit_id), final=True)
@@ -353,6 +385,10 @@ class Engine:
         command = resolve_command(transcript)
         # Map-mark orders are the player's own work: they run whatever the relation of the unit in range.
         if command and (job.relation == "friendly" or command.action in RELATION_FREE_ACTIONS):
+            if is_direction_watch(command.action):
+                # "watch north" with no name: the whole team turns its head (see commands.is_direction_watch).
+                self._team_order(command, roster, job)
+                return
             log.info("Order for %s: %s", job.name or "the squad", command.action)
             self._emit(
                 Result(STATUS_COMMAND, command.ack, job.name, job.relation, command.action, job.unit_id),
@@ -428,7 +464,8 @@ class Engine:
         scope = SCOPE_TEAM if team else ""
         try:
             role = role_from_context(job.context)
-            profile = self._profile_for(job, role)
+            # The NPC's background is the fixed fallback for its role: no extra model call.
+            profile = fallback_profile(role)
             with self._lock:
                 past = self._history.turns(job.unit_id)
             picked = select_context(job.context, transcript, TEAM_LABELS if team else frozenset())

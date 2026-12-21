@@ -63,3 +63,26 @@ def test_no_prompt_means_no_prompt_argument():
 def test_default_model_is_base_english():
     assert WhisperTranscriber().__dict__["_model_name"] == "base.en"
 
+
+def test_the_model_is_loaded_with_beam_search_of_size_five(monkeypatch):
+    import sys
+    import types
+
+    created = {}
+
+    class RecordingModel:
+        def __init__(self, name, **kwargs):
+            created["name"] = name
+            created["kwargs"] = kwargs
+
+    fake_pkg = types.ModuleType("pywhispercpp")
+    fake_model = types.ModuleType("pywhispercpp.model")
+    fake_model.Model = RecordingModel
+    monkeypatch.setitem(sys.modules, "pywhispercpp", fake_pkg)
+    monkeypatch.setitem(sys.modules, "pywhispercpp.model", fake_model)
+
+    WhisperTranscriber("base.en").preload()
+    assert created["name"] == "base.en"
+    assert created["kwargs"]["params_sampling_strategy"] == 1
+    assert created["kwargs"]["beam_search"] == {"beam_size": 5, "patience": -1.0}
+
