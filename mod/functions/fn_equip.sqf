@@ -118,17 +118,21 @@ if (count _weapons == 0) then {
                 private _cands = compatibleItems _weapon;
                 [_weapon, _cands] call _logCompat;
                 private _laser = [_cands, _laserWords, _lightWords] call _first;
-                if (_laser != "") then {
-                    private _rail = (_kind call _items) param [1, ""];
-                    private _ok = true;
-                    if (_rail != _laser) then {
-                        [_kind, _rail] call _detach;
-                        _ok = [_kind, _laser, 1] call _attach;
-                    };
-                    if (_ok) then { _changed = _changed + 1; };
+                // Fallback: the IR pointer the debug menu uses, when the filter finds nothing.
+                if (_laser == "") then { _laser = "acc_pointer_IR"; };
+                private _rail = (_kind call _items) param [1, ""];
+                private _ok = true;
+                if (_rail != _laser) then {
+                    [_kind, _rail] call _detach;
+                    _ok = [_kind, _laser, 1] call _attach;
                 };
+                if (_ok) then { _changed = _changed + 1; };
             } forEach _weapons;
-            if (_changed > 0) then { _unit enableIRLasers true; } else { _result = "No laser."; };
+            if (_changed > 0) then {
+                _unit enableIRLasers true;
+                // IR beams only show in COMBAT (the debug-menu setup that works).
+                _unit setBehaviour "COMBAT";
+            } else { _result = "No laser."; };
         };
         case "laser_off": {
             private _has = false;
