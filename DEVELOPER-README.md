@@ -116,7 +116,7 @@ Basics
 - [ ] Speech timing: for about 10 identical phrases, note the `speech` and `AI` times in `--verbose` before and after this change. Beam search may add time to `speech`; if it costs more than it gains, set `SAMPLING_GREEDY` in place of `SAMPLING_BEAM_SEARCH` in `_load` in `companion\stt.py`.
 - [ ] Close the companion and press the key. You get "companion is not running".
 - [ ] Turn BattlEye on and restart. Pressing the key says the DLL did not load.
-- [ ] With no squadmate alive, press the key. It says "No squadmate alive to talk to.". With a squadmate alive, the key starts listening whatever the crosshair is on (no range check), and a sentence naming nobody gets "Say a squadmate's name or give an order." and nothing is sent to an AI squadmate.
+- [ ] With no squadmate alive, press the key. It says "No squadmate alive to talk to.". With a squadmate alive, the key starts listening whatever the crosshair is on (no range check), and a sentence naming nobody gets "Unrecognized command. Say a squadmate's name, or say squad or team, then a command." and nothing is sent to an AI squadmate.
 - [ ] Two NPCs in range: looking at one talks to that one.
 - [ ] `--verbose` shows the situation report is not cut off in a busy mission, and there is no stutter on key release.
 
@@ -170,7 +170,7 @@ Orders
 Squad equipment (lasers, flashlights, silencers)
 - [ ] A fresh mission: every squadmate starts in AWARE (`behaviour` in the debug console, or the stance/alert in the UI), with no IR beams at night, no flashlight, no silencer, and no laser on the rail, within 5 s of the mission starting and with no voice command. The player's own rifle is not changed.
 - [ ] In a firefight the squad makes no spoken shouts or call-outs (`setSpeaker "NoVoice"`). Grunts and pain sounds are still heard (unverified; record the result in `plans\Incomplete-Squad-Start-State-And-Voice.md`).
-- [ ] After the start state, "lasers on" and "flashlights on" still attach an item to the rail, and "silencers on" fits one.
+- [ ] After the start state, "lasers on" and "flashlights on" still attach an item to the rail (the item is added to the inventory first, and a failed attach is logged as "VN equip: ... did not take" and reported as "No laser."), and "silencers on" fits one. "Switch combat mode" sets the unit to COMBAT.
 - [ ] "Flashlights on" swaps the laser for a flashlight on that unit only when scoped to the unit; "flashlights on" to the team swaps all.
 - [ ] "Put away lasers" removes the rail item and turns beams off, and the default does not re-attach after 10 s.
 - [ ] "Silencers on" fits a silencer to the rifle; "silencers off" removes it.

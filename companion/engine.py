@@ -59,7 +59,7 @@ log = logging.getLogger("companion.engine")
 EMPTY_REPLY = "Didn't catch that."
 RESET_REPLY = "Didn't catch that. Press and speak again."
 GENERIC_ERROR = "AI unavailable right now."
-NOBODY_REPLY = "Say a squadmate's name or give an order."
+NOBODY_REPLY = "Unrecognized command. Say a squadmate's name, or say squad or team, then a command."
 # Labels always sent in a team talk, whatever the words: every squadmate's situation
 # includes the squad.
 TEAM_LABELS = frozenset({"SQUAD"})

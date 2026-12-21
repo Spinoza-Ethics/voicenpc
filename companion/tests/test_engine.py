@@ -554,7 +554,7 @@ def test_with_no_target_and_no_name_there_is_no_one_to_talk_to():
     llm = FakeLLM()
     eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="what do you see"))
     res = talk(eng, said_by_unit="", name="")
-    assert (res.status, res.text) == ("nobody", "Say a squadmate's name or give an order.")
+    assert (res.status, res.text) == ("nobody", "Unrecognized command. Say a squadmate's name, or say squad or team, then a command.")
     assert llm.calls == []
 
 
@@ -630,7 +630,7 @@ def test_talk_with_no_name_and_no_order_asks_for_a_name_and_sends_nothing_to_the
     eng.start("", "")
     eng.stop("", "", "friendly", MARK_REPORT)
     res = wait_done(eng)
-    assert (res.status, res.text) == ("nobody", "Say a squadmate's name or give an order.")
+    assert (res.status, res.text) == ("nobody", "Unrecognized command. Say a squadmate's name, or say squad or team, then a command.")
     assert llm.calls == []
 
 

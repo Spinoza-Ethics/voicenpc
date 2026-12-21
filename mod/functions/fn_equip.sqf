@@ -59,9 +59,16 @@ private _items = {
     if (_kind == "primary") then { primaryWeaponItems _unit } else { handgunItems _unit };
 };
 
+// Attaches an item to a slot (0 muzzle, 1 rail). The item is put in the unit's inventory first when
+// it is not carried, since the attach commands work from the inventory. Returns true when the
+// slot holds the item afterwards, so a failed attach is not reported as a success.
 private _attach = {
-    params ["_kind", "_item"];
+    params ["_kind", "_item", "_slot"];
+    if (!(_item in items _unit)) then { _unit addItem _item; };
     if (_kind == "primary") then { _unit addPrimaryWeaponItem _item } else { _unit addHandgunItem _item };
+    private _now = ((_kind call _items) param [_slot, ""]) == _item;
+    if (!_now) then { diag_log format ["VN equip: %1 did not take %2 in slot %3", _kind, _item, _slot]; };
+    _now
 };
 
 private _detach = {
@@ -113,11 +120,12 @@ if (count _weapons == 0) then {
                 private _laser = [_cands, _laserWords, _lightWords] call _first;
                 if (_laser != "") then {
                     private _rail = (_kind call _items) param [1, ""];
+                    private _ok = true;
                     if (_rail != _laser) then {
                         [_kind, _rail] call _detach;
-                        [_kind, _laser] call _attach;
+                        _ok = [_kind, _laser, 1] call _attach;
                     };
-                    _changed = _changed + 1;
+                    if (_ok) then { _changed = _changed + 1; };
                 };
             } forEach _weapons;
             if (_changed > 0) then { _unit enableIRLasers true; } else { _result = "No laser."; };
@@ -139,11 +147,12 @@ if (count _weapons == 0) then {
                 private _light = [_cands, _lightWords, []] call _first;
                 if (_light != "") then {
                     private _rail = (_kind call _items) param [1, ""];
+                    private _ok = true;
                     if (_rail != _light) then {
                         [_kind, _rail] call _detach;
-                        [_kind, _light] call _attach;
+                        _ok = [_kind, _light, 1] call _attach;
                     };
-                    _changed = _changed + 1;
+                    if (_ok) then { _changed = _changed + 1; };
                 };
             } forEach _weapons;
             if (_changed > 0) then { _unit enableGunLights "ForceOn"; } else { _result = "No flashlight."; };
@@ -165,11 +174,12 @@ if (count _weapons == 0) then {
                 private _silencer = [_cands, _silencerWords, []] call _first;
                 if (_silencer != "") then {
                     private _muzzle = (_kind call _items) param [0, ""];
+                    private _ok = true;
                     if (_muzzle != _silencer) then {
                         [_kind, _muzzle] call _detach;
-                        [_kind, _silencer] call _attach;
+                        _ok = [_kind, _silencer, 0] call _attach;
                     };
-                    _changed = _changed + 1;
+                    if (_ok) then { _changed = _changed + 1; };
                 };
             } forEach _weapons;
             if (_changed == 0) then { _result = "No silencer."; };

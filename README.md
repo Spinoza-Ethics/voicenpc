@@ -21,7 +21,7 @@ You need Arma 3 (Windows, 64-bit), a microphone, and a free [Gemini API key](htt
 Talk
 ----
 
-Hold Caps Lock, say a squadmate's name or give an order, then let go. You do not need to aim at anyone: the crosshair is not used to pick who you talk to. If you say neither a name nor an order, chat asks "Say a squadmate's name or give an order."
+Hold Caps Lock, say a squadmate's name or give an order, then let go. You do not need to aim at anyone: the crosshair is not used to pick who you talk to. If you say neither a name nor an order, chat asks "Unrecognized command. Say a squadmate's name, or say squad or team, then a command."
 
 - Start speaking within 3 seconds of pressing. If you say nothing in that time, the press resets: chat shows "Didn't catch that. Press and speak again." Let go and press again.
 - Once you have started speaking, you can keep talking for up to 30 seconds. At 30 seconds your words are sent for an answer, as if you had let go.
@@ -45,7 +45,7 @@ Short orders run instantly, without the AI.
 | Combat | hold fire, open fire, hold position, fall back, reload |
 | Movement | follow me, regroup, move here, crouch, stand up, get down |
 | Formations | column, line, wedge, vee, diamond, echelon left, echelon right |
-| Pace and mood | slow down, full speed, relax, stay alert, go stealth, combat ready |
+| Pace and mood | slow down, full speed, relax, stay alert, go stealth, combat ready, combat mode |
 | Weapons | switch weapons (rifle and launcher, said again switches back), switch to pistol, switch to rifle, switch to launcher |
 | Equipment | lasers on, lasers off, flashlights on, flashlights off, silencers on, silencers off, put away |
 
