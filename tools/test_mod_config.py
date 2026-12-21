@@ -77,6 +77,8 @@ def test_squad_gets_the_default_laser_loop_and_equipment_records_its_state():
     assert re.search(r'\[_x,\s*"default"\]\s*call\s+VN_fnc_equip', init), "fn_init must apply the default kit"
     assert "isNil {_x getVariable \"VN_kit\"}" in init, "the default loop must skip units with a VN_kit flag"
     assert "!isPlayer _x" in init, "the default loop must not equip the player"
+    assert 'setBehaviour "COMBAT"' in init and 'disableAI "COVER"' in init and 'disableAI "SUPPRESSION"' in init
+    assert '"VN_combat"' in init, "the combat setup must run once per unit"
     equip = (MOD / "functions" / "fn_equip.sqf").read_text()
     assert '"VN_kit"' in equip and '"away"' in equip and '"manual"' in equip
 

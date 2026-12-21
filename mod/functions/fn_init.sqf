@@ -54,11 +54,23 @@ addMissionEventHandler ["EntityKilled", {
 // Squadmates start with a laser on the rail (fn_equip "default"). Checked every 5 s over the
 // player's group, so squadmates who join later get it too. A unit is left alone once its
 // VN_kit is set ("default", "away" or "manual"), so a put-away or a manual order is kept.
+// Each squadmate also gets a one-time combat setup (VN_combat): COMBAT behaviour, no cover
+// or suppression reactions, and the IR laser on. It is set once so later behaviour orders stick.
 [] spawn {
     while {true} do {
         {
-            if (alive _x && {!isPlayer _x} && {isNil {_x getVariable "VN_kit"}}) then {
-                [_x, "default"] call VN_fnc_equip;
+            if (alive _x && {!isPlayer _x}) then {
+                if (isNil {_x getVariable "VN_kit"}) then {
+                    [_x, "default"] call VN_fnc_equip;
+                };
+                if (isNil {_x getVariable "VN_combat"}) then {
+                    _x setVariable ["VN_combat", true];
+                    _x setBehaviour "COMBAT";
+                    _x disableAI "COVER";       // stops running to cover / bounding
+                    _x disableAI "SUPPRESSION"; // stops dropping prone / freezing when shot at
+                    _x enableIRLasers true;
+                    _x action ["IRLaserOn", _x];
+                };
             };
         } forEach (units group player);
         sleep 5;
