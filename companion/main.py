@@ -52,6 +52,7 @@ TEMPLATE = {
     "speech_wait_s": 3,
     "max_hold_s": 30,
     "silence_margin_db": 12,
+    "focus_timeout_s": 60,
 }
 
 EXIT_CONFIG = 2

@@ -30,6 +30,7 @@ build.ps1            release build
 setup-dev.ps1        one-time dev setup
 companion/           Python app (see section 4); tests/ holds its pytest suite
   config.example.json   the only config committed; real config.json is git-ignored
+  voice.toml            EVERY line of text: phrases the player says, NPC acks, word lists, AI rules and personas ([prompts]), fixed replies ([replies]), fallback backgrounds ([profiles]) and reply length limits ([settings]); shipped next to companion.exe
 dll/                 vocal_bridge.cpp (WinHTTP forwarder), build.bat, tests/
 mod/                 Arma addon: config.cpp (CfgPatches, CfgFunctions, CfgRemoteExec) + functions/fn_*.sqf
 tools/               pack_pbo.py, bump_version.py, release_marker.py, release_on_push.ps1, and tests (test_*.py)
@@ -51,10 +52,10 @@ Arma 3 mod (SQF) --callExtension--> vocal_bridge_x64.dll --HTTP 127.0.0.1:8765--
 - Companion (`companion\`):
   - `main.py` entry: key prompt, push-to-talk key capture, starts server.
   - `server.py` HTTP routes `/config /start /stop /context /poll /health`; sanitises replies for SQF.
-  - `engine.py` talk state machine and reply queue; the take timers (3 s no-speech reset, 30 s cap) are checked in `poll()`; routing order is address -> command -> nobody -> need_context -> LLM.
+  - `engine.py` talk state machine and reply queue; the take timers (3 s no-speech reset, 30 s cap) are checked in `poll()`; routing order is address -> command -> focus (unnamed plain speech follows the last addressee for `focus_timeout_s`, 60 s, held in `_Focus`) -> nobody ("Unrecognized.") -> need_context -> LLM.
   - `address.py`, `team.py`, `roster.py`, `transcript_fix.py` decide who is addressed and fix misheard names; `transcript_fix.whisper_prompt` is the squad prompt for whisper.
-  - `commands.py` spoken order phrase table (no AI call), including the voice mark phrases (the word "mark" is required, `MARK_WORD`). The NPC's reply is spoken text only; it never places a mark.
-  - `context_slices.py` picks which report lines go to the model; `prompts.py` personas; `llm.py` Gemini client; `history.py` per-unit memory. `profiles.py` and `llm.make_profile` are not called by the talk path (`profiles.fallback_profile(role)` is used).
+  - `voice.toml` is the single list of text: spoken phrases, acks, word lists, the AI `[prompts]`, the fixed `[replies]`, the fallback backgrounds `[profiles]` and the reply length limits (`reply_target_chars` etc. in `[settings]`). `phrases.py` loads and validates it (a bad entry stops start-up and names the field). `commands.py` matches orders from it with no AI call, including the voice mark phrases (`mark_place = true`; the word "mark" is required, `MARK_WORD`). The NPC's reply is spoken text only; it never places a mark.
+  - `context_slices.py` picks which report lines go to the model (labels and trigger words from `voice.toml` `[context]`); `prompts.py` builds the AI system text from `[prompts]`; `llm.py` Gemini client; `history.py` per-unit memory. `profiles.py` and `llm.make_profile` are not called by the talk path (`profiles.fallback_profile(role)` is used).
   - `stt.py` Whisper (beam search, size 5); `audio.py` persistent mic stream with RMS speech onset per take; `keys.py` key capture; `config.py` settings (incl. `CaptureSettings`).
 - Bridge protocol (routes, `/poll` 8-item array, statuses) is documented in `DEVELOPER-README.md` "Bridge protocol". Mod, DLL and companion are released together.
 - External services: Google Gemini (HTTPS), the Whisper model (pywhispercpp) is downloaded on first run (`whisper_model`, default `base.en`, about 150 MB).
@@ -65,20 +66,23 @@ Arma 3 mod (SQF) --callExtension--> vocal_bridge_x64.dll --HTTP 127.0.0.1:8765--
 - Python: `from __future__ import annotations`, type hints, module docstrings, mypy-clean list in README; tests mirror modules as `companion\tests\test_<module>.py`.
 - SQF functions: one file per function `fn_<name>.sqf`, called as `VN_fnc_<name>`.
 - Chat tags: `[Name]` squadmate, `[Team]` team, `[Voicenpc]` system notes.
-- Labels on marks are classifications (Enemy, Truck...), never model names.
+- Labels on marks are classifications (Enemy, Truck...), never model names. A marked object's asset name (`VN_markedAsset`) goes only on the `MARKED ASSET` report line, for the NPC's reply.
+- Text is data: put spoken phrases, AI prompts and fixed replies in `companion\voice.toml`, not in Python. Spoken phrases are lower-case words only, numbers as words (`six`). Replies use `{name}` placeholders, listed beside each key.
 - Reply text sent to SQF is printable ASCII only, no quotes or backslashes (`server.sanitize`).
 
 ## 6. Common edit points
 
-- New spoken order: `Command` in `companion\commands.py` + `case` in `mod\functions\fn_command.sqf` (tests fail if missing).
+- New spoken order: a `[[command]]` block in `companion\voice.toml` + `case` in `mod\functions\fn_command.sqf` (tests fail if missing).
 - New SQF function: file in `mod\functions\` + `class <name> {};` in `mod\config.cpp` `CfgFunctions`.
-- NPC personality/rules: `companion\prompts.py`.
+- NPC personality/rules: `companion\voice.toml` `[prompts]` (read by `companion\prompts.py`).
 - What the NPC knows: `mod\functions\fn_buildContext.sqf` and `companion\context_slices.py`.
 - Addressing odds/rules: `companion\address.py`, `companion\team.py`.
+- Conversation focus (who unnamed talk goes to) and its timeout: `companion\engine.py` (`_Focus`, `_route`, `_live_focus`), `focus_timeout_s` in `companion\config.py`.
+- Phrases, acks, word lists, address words, report trigger words, AI prompts, fixed replies, fallback backgrounds and reply length limits: `companion\voice.toml`.
 - Settings/defaults: `companion\config.py`, `companion\main.py` (TEMPLATE), `companion\config.example.json`.
 - Take timers (wait, cap, noise margin): `companion\config.py` (`CaptureSettings`), `companion\audio.py` (speech onset), `companion\engine.py` (`_watch_take`); the mod side is `mod\functions\fn_pttWatch.sqf`.
 - Protocol change: `server.py`, `dll\vocal_bridge.cpp`, `fn_pollReply.sqf`, and the README protocol table.
-- Map marks and orders that need a place: `companion\commands.py` (phrase, action id, `MARK_PLACE_ACTIONS`) + `mod\functions\fn_command.sqf` (the `case` and, if it needs a mark, the `_needsMark` list). Mark phrases must contain "mark".
+- Map marks and orders that need a place: `companion\voice.toml` (`mark_place = true` for voice marks) + `mod\functions\fn_command.sqf` (the `case` and, if it needs a mark, the `_needsMark` list). Mark phrases must contain "mark".
 - Player-facing text: `README.md` (shipped as `README.txt`). Release checks: `DEVELOPER-README.md` checklist.
 
 ## 7. Gotchas
@@ -92,7 +96,7 @@ Arma 3 mod (SQF) --callExtension--> vocal_bridge_x64.dll --HTTP 127.0.0.1:8765--
 7. Logs: `%LOCALAPPDATA%\Arma 3\*.rpt` (search `voicenpc`); companion `--verbose`.
 8. Situation reports can contain `|`; only the first four are field separators.
 9. The crosshair is used only for the T press (`fn_mark.sqf` picks what to mark). No order uses it: place orders need the T mark and refuse with "Press T to mark something, then speak." when there is none. The NPC never places map marks; its reply is text only.
-10. Unverified in game: `isKindOf` on terrain objects (`fn_objectFamily.sqf`), `screenToWorld` height for ground marks (`fn_mark.sqf`, `fn_markAi.sqf`), `assignTeam` in multiplayer, some behaviour/ROE names. Treat as "verify in game".
+10. Unverified in game: `typeOf` and `getModelInfo` on terrain objects (asset name, `fn_mark.sqf`; `typeOf` is often empty for terrain, and the name falls back to the model file name), `isKindOf` on terrain objects (`fn_objectFamily.sqf`), `screenToWorld` height for ground marks (`fn_mark.sqf`, `fn_markAi.sqf`), `assignTeam` in multiplayer, some behaviour/ROE names. Treat as "verify in game".
 11. Singleplayer only.
 12. The mic stream opens at companion start and stays open (Windows shows the mic in use). `audio.Recorder.open()` is called in `main.build_engine`; a press only arms buffering.
 13. Take timers depend on the mod polling: `Engine.poll()` runs `_watch_take`, and `fn_pttWatch` calls `/poll` every 0.25 s while `VN_recording`. If the watcher stops, a silent take is not reset and a long one is not capped until the key is released.
@@ -100,6 +104,8 @@ Arma 3 mod (SQF) --callExtension--> vocal_bridge_x64.dll --HTTP 127.0.0.1:8765--
 15. Gemini: no profile call is made (fixed fallback per role). Zero thinking budget was not applied: Google's thinking docs list `gemini-3.5-flash-lite` as minimal-by-default, and the zero budget field is not documented for that model. Verify before changing `llm.py`.
 16. Unverified in game: the 3 s reset and 30 s cap timing through the watcher, and speech onset thresholds (`audio.py` CALIBRATION_S, MIN_RMS, `silence_margin_db`) in a real room. Treat as "verify in game".
 17. Squad equipment (`fn_equip.sqf`) is unverified in game: `compatibleItems` 1-argument form and the classname filters (log "VN equip: compatibleItems" in the RPT), attaching items the unit does not carry, and enableIRLasers/enableGunLights behaviour. "Lasers on" falls back to `acc_pointer_IR` when the filter finds nothing and sets the unit to COMBAT (IR beams did not show in AWARE; the debug-menu setup that works uses COMBAT + `enableIRLasers true` + `acc_pointer_IR`). The start state (`fn_equip` "default") and `setSpeaker "NoVoice"` (mutes AI spoken lines; from the community wiki, not verified in game; grunts and pain are not muted) are also unverified. Restart the mission to test: a unit already in COMBAT keeps it because `VN_combat` is per unit. "Put away your weapon" is not an order: "put away" only matches as the whole utterance (`commands.WHOLE_UTTERANCE_PHRASES`).
-18. Watch directions (`fn_command.sqf` `watch_*`) are unverified in game: `BIS_fnc_dirTo` sign for the camera heading (`VN_lookDir` = bearing to `positionCameraToWorld [0, 0, 100]`, set in `fn_pttStop.sqf`), `doWatch` on a point 100 m away, and head turns in vehicles. Direction phrases are exact-only (`Command.exact`), so they are not fuzzy-matched. An unnamed direction watch goes to the team (`commands.is_direction_watch`, `engine.py`).
+18. Watch directions (`fn_command.sqf` `watch_*`) are unverified in game: `BIS_fnc_dirTo` sign for the camera heading (`VN_lookDir` = bearing to `positionCameraToWorld [0, 0, 100]`, set in `fn_pttStop.sqf`), `doWatch` on a point 100 m away, and head turns in vehicles. Direction phrases are exact-only (`exact_only = true` in `voice.toml`), so they are not fuzzy-matched. An unnamed direction watch goes to the team (`commands.is_direction_watch`, `engine.py`).
 19. `talk_range_m` (`config.py`, `/config`) is still sent to the mod but the mod no longer uses it: talks are not tied to a range or to the crosshair.
 20. Fuzzy phrase matching can pull ordinary speech into an order ("park over there" reads as "move there"). Only exact-mark phrases are protected by the "mark" word rule.
+21. Conversation focus is held in the companion process, not in the mod: it is not cleared by a mission restart or a new mission (it clears on timeout or when the focused unit leaves the roster). The mod's `need_context` path for a focused unit (`fn_pollReply.sqf` builds the report for the unit named in the result) is unverified in game.
+22. `voice.toml` is read at start-up, from the folder that holds companion.exe (or `companion\` when run from source). The build copies it into `dist\voicenpc`. Editing it (phrases, prompts, replies, profiles or limits) needs a companion restart, not a mod rebuild. Mod (SQF) strings are not in it. A broken entry stops the companion at start-up with the message on the console.

@@ -26,6 +26,7 @@ PLACEHOLDER_KEY = "PASTE-YOUR-GEMINI-KEY-HERE"
 DEFAULT_SPEECH_WAIT_S = 3.0  # a press with no speech this long is reset
 DEFAULT_MAX_HOLD_S = 30.0  # longest take once speech has started; the take is processed at the cap
 DEFAULT_SILENCE_MARGIN_DB = 12.0  # speech must be this far above the noise floor
+DEFAULT_FOCUS_TIMEOUT_S = 60.0  # an unnamed talk keeps going to the last addressee for this long
 
 
 class ConfigError(ValueError):
@@ -41,6 +42,7 @@ class TalkSettings:
     range_m: int = DEFAULT_TALK_RANGE_M
     mark_key: int = DEFAULT_MARK_KEY
     mark_key_name: str = DEFAULT_MARK_KEY_NAME
+    focus_timeout_s: float = DEFAULT_FOCUS_TIMEOUT_S  # companion only; not sent to the mod
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,7 @@ class Config:
     speech_wait_s: float = DEFAULT_SPEECH_WAIT_S
     max_hold_s: float = DEFAULT_MAX_HOLD_S
     silence_margin_db: float = DEFAULT_SILENCE_MARGIN_DB
+    focus_timeout_s: float = DEFAULT_FOCUS_TIMEOUT_S
     extra: dict[str, Any] = field(default_factory=dict, compare=False)
 
     def talk_settings(self) -> TalkSettings:
@@ -78,6 +81,7 @@ class Config:
             range_m=self.talk_range_m,
             mark_key=self.mark_key,
             mark_key_name=self.mark_key_name,
+            focus_timeout_s=self.focus_timeout_s,
         )
 
     def capture_settings(self) -> CaptureSettings:
@@ -100,6 +104,7 @@ class Config:
             "speech_wait_s": self.speech_wait_s,
             "max_hold_s": self.max_hold_s,
             "silence_margin_db": self.silence_margin_db,
+            "focus_timeout_s": self.focus_timeout_s,
         }
 
 
@@ -187,6 +192,10 @@ def parse_config(data: Any) -> Config:
     if not 3 <= silence_margin_db <= 30:
         raise ConfigError("silence_margin_db must be between 3 and 30 dB")
 
+    focus_timeout_s = _number(data, "focus_timeout_s", DEFAULT_FOCUS_TIMEOUT_S)
+    if not 5 <= focus_timeout_s <= 600:
+        raise ConfigError("focus_timeout_s must be between 5 and 600 seconds")
+
     return Config(
         gemini_api_key=key.strip(),
         gemini_model=model.strip(),
@@ -201,6 +210,7 @@ def parse_config(data: Any) -> Config:
         speech_wait_s=float(speech_wait_s),
         max_hold_s=float(max_hold_s),
         silence_margin_db=float(silence_margin_db),
+        focus_timeout_s=float(focus_timeout_s),
     )
 
 

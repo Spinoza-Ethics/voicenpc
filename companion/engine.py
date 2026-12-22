@@ -11,10 +11,13 @@ Before any AI call the transcript is routed (see address.py):
        Two with the same name: status "ask".
      - Team: a short order goes to the team (one to two squadmates acknowledge,
        or nobody). Anything else is team conversation: one or two squadmates answer.
+     - Every named, numbered or team address (orders too) becomes the focus.
   2. Is it a short spoken order ("hold fire", "follow me")? Status "command",
      handled by the mod, no AI call.
-  3. Is anyone addressed at all? If not, status "nobody".
-  4. An addressee other than the one the mod picked has no situation report yet:
+  3. Unnamed plain speech goes to the focus while it is live (focus_timeout_s, 60 s,
+     restarted by each answered talk). Ambiguous names do not change it.
+  4. Is anyone addressed at all? If not, status "nobody" ("Unrecognized.").
+  5. An addressee other than the one the mod picked has no situation report yet:
      status "need_context", and the talk waits for provide_context().
 
 Take timers (checked in poll(), which the mod calls while the key is held):
@@ -47,6 +50,7 @@ from config import CaptureSettings, TalkSettings
 from context_slices import role_from_context, select_context
 from history import PerUnitHistory
 from llm import GeminiClient, GeminiError
+from phrases import PHRASES
 from profiles import fallback_profile
 from prompts import normalize_relation
 from roster import KIND_AMBIGUOUS, RosterEntry, parse_marked_unit, parse_roster, strip_roster
@@ -56,10 +60,10 @@ from transcript_fix import correct, whisper_prompt
 
 log = logging.getLogger("companion.engine")
 
-EMPTY_REPLY = "Didn't catch that."
-RESET_REPLY = "Didn't catch that. Press and speak again."
-GENERIC_ERROR = "AI unavailable right now."
-NOBODY_REPLY = "Unrecognized command. Say a squadmate's name, or say squad or team, then a command."
+EMPTY_REPLY = PHRASES.replies["empty_reply"]
+RESET_REPLY = PHRASES.replies["reset_reply"]
+GENERIC_ERROR = PHRASES.replies["generic_error"]
+NOBODY_REPLY = PHRASES.replies["nobody_reply"]
 # Labels always sent in a team talk, whatever the words: every squadmate's situation
 # includes the squad.
 TEAM_LABELS = frozenset({"SQUAD"})
@@ -99,6 +103,19 @@ class Result:
     unit_id: str = ""
     scope: str = ""  # "" legacy (group or looked-at unit), "unit" or "team"
     more: bool = False  # another result of the same talk follows
+
+
+@dataclass(frozen=True)
+class _Focus:
+    """Who the last talk or order was addressed to. Unnamed talk follows it until it expires.
+
+    `entries` is one unit or a lead list (the first one answers); `team` means the whole squad.
+    `last_at` is the clock time of the last address or answered talk.
+    """
+
+    entries: tuple[RosterEntry, ...]
+    team: bool
+    last_at: float
 
 
 @dataclass(frozen=True)
@@ -156,6 +173,7 @@ class Engine:
         self._jobs = 0
         self._awaiting: _Talk | None = None
         self._results: deque[Result] = deque()
+        self._focus: _Focus | None = None
 
     # -- commands from SQF -------------------------------------------------
 
@@ -208,7 +226,7 @@ class Engine:
             samples = self._recorder.stop()
         except Exception as exc:  # noqa: BLE001 - the mic can fail mid-recording
             log.error("recording failed to stop: %s", exc)
-            self._emit(Result(STATUS_ERROR, "Recording failed. Try again.", job.name, job.relation, unit_id=job.unit_id), final=True)
+            self._emit(Result(STATUS_ERROR, PHRASES.replies["recording_failed"], job.name, job.relation, unit_id=job.unit_id), final=True)
             return
         worker = threading.Thread(target=self._process, args=(samples, job), daemon=True)
         worker.start()
@@ -306,7 +324,7 @@ class Engine:
             transcript = self._transcriber.transcribe(samples, prompt=whisper_prompt(names)).strip()
         except Exception as exc:  # noqa: BLE001
             log.error("transcription failed: %s", exc)
-            self._emit(Result(STATUS_ERROR, "Transcription failed.", job.name, job.relation, unit_id=job.unit_id), final=True)
+            self._emit(Result(STATUS_ERROR, PHRASES.replies["transcription_failed"], job.name, job.relation, unit_id=job.unit_id), final=True)
             return
         t_stt = self._clock() - t0
 
@@ -341,13 +359,14 @@ class Engine:
             # The question is from the NPC system, not from whoever the player looks at:
             # no unit is named, so the mod shows it under the "Voicenpc" tag.
             self._emit(
-                Result(STATUS_ASK, f"Which {address.phrase.title()}?", "", job.relation, unit_id=""),
+                Result(STATUS_ASK, PHRASES.replies["which_unit"].format(phrase=address.phrase.title()), "", job.relation, unit_id=""),
                 final=True,
             )
             return
 
         if address.kind == KIND_UNIT:
             entry = address.entries[0]
+            self._set_focus(address.entries)
             command = resolve_command(address.remove_from(transcript))
             if command and is_group_level(command.action):
                 # Formations and speed are squad-wide in the game: a named order still moves everyone.
@@ -367,16 +386,12 @@ class Engine:
             return
 
         if address.kind == KIND_TEAM:
+            self._set_focus(team=True)
             command = resolve_team_order(address.remove_from(transcript))
             if command:
                 self._team_order(command, roster, job)
                 return
-            squad = self._squad(roster, job)
-            if not squad:
-                self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True)
-                return
-            speakers = tuple(pick_speakers(squad, MODE_CHAT, self._rng))
-            self._talk_to(transcript, speakers, job, t_stt, team=True)
+            self._team_talk(transcript, roster, job, t_stt)
             return
 
         command = resolve_command(transcript)
@@ -392,10 +407,59 @@ class Engine:
                 final=True,
             )
             return
+
+        # Plain speech with no name: it goes to the last addressee while their focus is live.
+        focus = self._live_focus(roster)
+        if focus is not None:
+            if focus.team:
+                self._team_talk(transcript, roster, job, t_stt)
+            else:
+                self._talk_to(transcript, (focus.entries[0],), job, t_stt)
+            return
         if not job.unit_id:
             self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True)
             return
         self._talk_to(transcript, (RosterEntry(job.unit_id, job.name),), job, t_stt)
+
+    # -- focus: who an unnamed talk goes to -----------------------------------
+
+    def _set_focus(self, entries: tuple[RosterEntry, ...] | list[RosterEntry] = (), team: bool = False) -> None:
+        """Make this unit (or lead list, or the team) the focus, starting its timeout now."""
+        with self._lock:
+            self._focus = _Focus(tuple(entries), team, self._clock())
+
+    def _touch_focus(self) -> None:
+        """An answered talk restarts the focus timeout."""
+        with self._lock:
+            if self._focus is not None:
+                self._focus = replace(self._focus, last_at=self._clock())
+
+    def _live_focus(self, roster: list[RosterEntry]) -> _Focus | None:
+        """The focus if it has not expired and its unit is still in the squad. Otherwise clears it."""
+        with self._lock:
+            focus = self._focus
+            if focus is None:
+                return None
+            expired = self._clock() - focus.last_at >= self._talk.focus_timeout_s
+            gone = (
+                not focus.team
+                and bool(roster)
+                and focus.entries[0].unit_id not in {entry.unit_id for entry in roster}
+            )
+            if expired or gone:
+                self._focus = None
+                return None
+            return focus
+
+    def _team_talk(self, transcript: str, roster: list[RosterEntry], job: _Job, t_stt: float) -> None:
+        """Team conversation: one or two squadmates answer for the squad."""
+        squad = self._squad(roster, job)
+        if not squad:
+            self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True)
+            return
+        speakers = tuple(pick_speakers(squad, MODE_CHAT, self._rng))
+        self._talk_to(transcript, speakers, job, t_stt, team=True)
+
 
     def _squad(self, roster: list[RosterEntry], job: _Job) -> list[RosterEntry]:
         """Everyone who can speak for the team. An older mod sends no roster: the unit in talk range stands in."""
@@ -438,6 +502,7 @@ class Engine:
                 return
             rest = talk.speakers[1:]
             result = self._answer(talk.transcript, known, t_stt, team=talk.team, said=tuple(said))
+            self._touch_focus()
             self._emit(result, final=not rest)
             if result.status == STATUS_REPLY:
                 # A failed answer is not something the next squadmate should build on.
@@ -480,7 +545,7 @@ class Engine:
             )
         except GeminiError as exc:
             log.error("%s", exc)
-            return Result(STATUS_ERROR, f"AI error: {exc}", job.name, job.relation, unit_id=job.unit_id, scope=scope)
+            return Result(STATUS_ERROR, PHRASES.replies["ai_error"].format(error=exc), job.name, job.relation, unit_id=job.unit_id, scope=scope)
         t_llm = self._clock() - t1
 
         # The reply is spoken as is. The NPC cannot place map marks: those come only from the command table.
@@ -494,10 +559,10 @@ class Engine:
 
 def _team_note() -> str:
     """Tells the model it speaks for the whole squad, so it uses "we" rather than "I"."""
-    return '(TEAM TALK: you answer for the whole squad. Speak as "we", "us" or "our". Do not say "I".)'
+    return PHRASES.prompts.team_note
 
 
 def _chat_note(said: tuple[tuple[str, str], ...]) -> str:
     """What the squadmates already said in this team talk, for the next one to build on."""
     lines = " / ".join(f'{name}: "{reply}"' for name, reply in said)
-    return f"(TEAM CHAT SO FAR: {lines}. Add something new; do not repeat it.)"
+    return PHRASES.prompts.team_chat_note.format(lines=lines)

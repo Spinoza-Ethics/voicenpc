@@ -554,7 +554,7 @@ def test_with_no_target_and_no_name_there_is_no_one_to_talk_to():
     llm = FakeLLM()
     eng = make_engine(llm=llm, transcriber=FakeTranscriber(text="what do you see"))
     res = talk(eng, said_by_unit="", name="")
-    assert (res.status, res.text) == ("nobody", "Unrecognized command. Say a squadmate's name, or say squad or team, then a command.")
+    assert (res.status, res.text) == ("nobody", "Unrecognized.")
     assert llm.calls == []
 
 
@@ -572,7 +572,7 @@ def test_context_that_nobody_asked_for_is_rejected():
 def test_a_new_talk_drops_a_talk_still_waiting_for_context():
     eng = make_engine(transcriber=FakeTranscriber(text="Carter what do you see"))
     talk(eng, said_by_unit="n1", name="John Miller")
-    eng._transcriber = FakeTranscriber(text="hello")
+    eng._transcriber = FakeTranscriber(text="John hello")
     res = talk(eng, said_by_unit="n1", name="John Miller")
     assert res.status == "reply"
     assert eng.poll().status == "idle"
@@ -630,7 +630,7 @@ def test_talk_with_no_name_and_no_order_asks_for_a_name_and_sends_nothing_to_the
     eng.start("", "")
     eng.stop("", "", "friendly", MARK_REPORT)
     res = wait_done(eng)
-    assert (res.status, res.text) == ("nobody", "Unrecognized command. Say a squadmate's name, or say squad or team, then a command.")
+    assert (res.status, res.text) == ("nobody", "Unrecognized.")
     assert llm.calls == []
 
 

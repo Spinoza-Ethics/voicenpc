@@ -172,8 +172,24 @@ def test_marked_detail_line_is_sent_and_matches_the_companion_trigger():
     assert "MARKED DETAIL:" in context
     detail = context[context.index("MARKED DETAIL:"):]
     assert "[ref" not in detail[: detail.index("\n")], "the detail line never carries a ref tag"
-    triggers = (Path(__file__).resolve().parent.parent / "companion" / "context_slices.py").read_text()
-    assert '"MARKED DETAIL"' in triggers, "context_slices.TRIGGERS must have the MARKED DETAIL key"
+    triggers = (Path(__file__).resolve().parent.parent / "companion" / "voice.toml").read_text(encoding="utf-8")
+    assert '"MARKED DETAIL"' in triggers, "voice.toml [context.triggers] must have the MARKED DETAIL key"
+
+
+def test_marked_object_asset_name_is_stored_by_mark_and_cleared_with_the_mark():
+    mark = _read("fn_mark.sqf")
+    assert 'if (_kind == "object")' in mark, "the asset name is looked up for object marks only"
+    assert "VN_markedAsset = _asset;" in mark
+    assert "getModelInfo" in mark and "typeOf" in mark
+    assert 'VN_markedAsset = "";' in _read("fn_clearMark.sqf")
+    assert 'VN_markedAsset = "";' in _read("fn_init.sqf")
+
+
+def test_marked_asset_line_is_sent_for_objects_only_and_says_unknown_when_missing():
+    context = _read("fn_buildContext.sqf")
+    assert "MARKED ASSET: unknown." in context
+    assert "MARKED ASSET: the marked object's asset name is " in context
+    assert 'if (VN_markedAsset == "") then' in context
 
 
 def test_general_marked_line_uses_the_kind_word_not_the_display_name():
@@ -243,7 +259,7 @@ def test_start_of_talk_does_not_pick_a_unit_by_crosshair_or_range():
     ptt = _read("fn_pttStart.sqf")
     assert "Talking to" not in ptt
     assert "findTarget" not in ptt and "VN_talkRange" not in ptt
-    assert "Listening." in ptt
+    assert "Listening..." in ptt
     assert "No squadmate alive to talk to." in ptt
 
 

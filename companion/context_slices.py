@@ -1,7 +1,7 @@
 """Pick the part of the SITUATION report that matches what the player said.
 
 The report is a list of lines, each starting with a label such as "TIME:" or
-"ENEMY:". Only a few lines are always sent (YOU, NAME, MARKED and PLAYER
+"ENEMY:". Only a few lines are always sent (YOU, NAME, MARKED, MARKED ASSET and PLAYER
 INVENTORY). Other lines are sent when the
 player's words match that label's trigger list, or in full when the player
 asks for a full report.
@@ -11,52 +11,19 @@ from __future__ import annotations
 
 import re
 
+from phrases import PHRASES
+
 ROLE_SOLDIER = "soldier"
 ROLE_CIVILIAN = "civilian"
 
 CORE_LABEL = "YOU"
-# Always sent: who the NPC is, the thing the player marked and what the player is carrying.
-ALWAYS_LABELS = frozenset({CORE_LABEL, "NAME", "MARKED", "PLAYER INVENTORY"})
-FULL_PHRASES = ("full report", "sitrep", "everything")
-# Questions asking what to do. They need the whole picture (terrain, enemies, squad, ammo),
-# so the full report is sent and the advice rules are used in llm.py.
-ADVICE_PHRASES = (
-    "what should we do", "what should i do", "what do we do", "what do i do", "what now", "what next",
-    "what's next", "whats next", "what's the play", "whats the play", "what's our play", "what would you do",
-    "best approach", "best route", "best way", "best move", "best option", "best play",
-    "how should we", "how should i", "how do we", "how do i", "approach this", "our options",
-    "what are our options", "tactic", "advice", "recommend", "suggest",
-)
-
-TRIGGERS: dict[str, frozenset[str]] = {
-    "TIME": frozenset({"time", "date", "hour", "clock", "weather", "rain", "fog", "wind", "sunset", "night", "day"}),
-    "POSITION": frozenset({"where", "grid", "position", "road", "cover", "direction", "altitude", "height"}),
-    "HIGH GROUND": frozenset({"high", "hill", "ridge", "height", "elevated"}),
-    "ORDERS": frozenset({"order", "orders", "move", "waypoint"}),
-    "TEAM": frozenset({"colour", "color", "team", "assigned", "assign", "red", "green", "blue", "yellow", "white"}),
-    "ENEMY": frozenset(
-        {"see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "around", "nearby",
-         "mark", "marker", "map"}
-    ),
-    "SQUAD": frozenset({"squad", "team", "group", "guys", "men", "alone", "friendly", "others"}),
-    "WEAPONS": frozenset({"ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"}),
-    "INVENTORY": frozenset({"inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades"}),
-    "CIVILIANS": frozenset(
-        {"civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "people", "mark", "marker", "map"}
-    ),
-    "VEHICLE": frozenset({"vehicle", "truck", "tank", "chopper", "heli", "car", "ride", "mark", "marker", "map"}),
-    # Detail on the T-key mark: sent only when asked which kind, what it is called, or whether it is occupied.
-    # Not in ALWAYS_LABELS, and "what is that" deliberately does not match (the general MARKED line answers it).
-    "MARKED DETAIL": frozenset(
-        {"which", "kind", "type", "sort", "called", "name", "model", "empty", "occupied", "crew", "crewed", "inside",
-         "anybody", "someone", "rock", "stone", "tree", "bush", "wall", "fence", "barrel", "crate", "truck", "car", "tank",
-         "vehicle", "chopper", "heli", "plane", "ship", "speed", "damage"}
-    ),
-    "PLAYER": frozenset(
-        {"hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding", "grid", "coordinates", "coords"}
-    ),
-}
-
+# Labels, full-report phrases, advice phrases and the trigger words for each label are in
+# companion/voice.toml under [context]. The MARKED DETAIL trigger words are not in
+# ALWAYS_LABELS, and "what is that" deliberately does not match them (the general MARKED line answers it).
+ALWAYS_LABELS = PHRASES.context_always
+FULL_PHRASES = PHRASES.context_full_report
+ADVICE_PHRASES = PHRASES.context_advice
+TRIGGERS: dict[str, frozenset[str]] = PHRASES.context_triggers
 _WORD = re.compile(r"[a-z']+")
 _ROLE_GEAR = frozenset({"rifle", "carbine", "smg", "lmg", "frag", "grenade", "smoke"})
 

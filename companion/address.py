@@ -26,38 +26,34 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from phrases import PHRASES
 from roster import KIND_AMBIGUOUS, KIND_ONE, RosterEntry, fold, match_at, match_name, strip_phrase
 
 KIND_NONE = "none"
 KIND_UNIT = "unit"
 KIND_TEAM = "team"
 
-NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
+# The address words (unit keywords, number words, team words, distance words) are in
+# companion/voice.toml under [address].
+NUMBER_WORDS = PHRASES.address_numbers
 # Ordered longest first so "all of you" is tried before shorter words.
-TEAM_PHRASES: tuple[tuple[str, ...], ...] = (
-    ("all", "of", "you"),
-    ("team",),
-    ("squad",),
-    ("everyone",),
-    ("everybody",),
-    ("guys",),
-)
+TEAM_PHRASES: tuple[tuple[str, ...], ...] = PHRASES.address_team_phrases
 
 # Words that make a leading number a distance or a time, not a unit ("two hundred meters").
-DISTANCE_WORDS = frozenset(
-    {"hundred", "thousand", "meters", "meter", "metres", "metre", "km", "kilometers", "kilometres",
-     "feet", "minutes", "seconds", "m", "o"}
-)
-LIST_KEYWORDS = frozenset({"unit", "units"})
-LIST_JOINERS = frozenset({"and"})
+DISTANCE_WORDS = PHRASES.address_distance_words
+LIST_KEYWORDS = PHRASES.address_list_keywords
+LIST_JOINERS = PHRASES.address_list_joiners
 
 # Tokens are words and digits, so "unit 2" and "unit two" are read the same way.
 _TOKEN = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
 # A keyword and its number as neighbouring words, so "man, two guys" is not unit two.
 # The lookahead rejects distances such as "man two hundred meters".
+_KEYWORD_ALT = "|".join(re.escape(word) for word in PHRASES.address_unit_keywords)
+_NUMBER_ALT = "|".join([r"\d", *(re.escape(word) for word in NUMBER_WORDS)])
+_DISTANCE_ALT = "|".join(sorted((re.escape(word) for word in DISTANCE_WORDS), key=len, reverse=True))
 _UNIT_PHRASE = re.compile(
-    r"(?<![a-z])(unit|number|soldier|man) (\d|one|two|three|four|five|six|seven|eight|nine)(?![a-z\d])"
-    r"(?!\s*(?:hundred|thousand|meters?|metres?|km|kilometers?|kilometres?|feet|minutes?|seconds?|m|o)\b)"
+    rf"(?<![a-z])({_KEYWORD_ALT}) ({_NUMBER_ALT})(?![a-z\d])"
+    rf"(?!\s*(?:{_DISTANCE_ALT})\b)"
 )
 
 

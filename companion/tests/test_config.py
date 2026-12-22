@@ -123,6 +123,24 @@ def test_old_persona_field_is_ignored():
     assert not hasattr(cfg, "persona")
 
 
+def test_focus_timeout_defaults_to_sixty_seconds():
+    cfg = parse_config(GOOD)
+    assert cfg.focus_timeout_s == 60.0
+    assert cfg.talk_settings().focus_timeout_s == 60.0
+    assert parse_config(GOOD).redacted()["focus_timeout_s"] == 60.0
+
+
+def test_focus_timeout_can_be_set_and_reaches_the_engine_settings():
+    cfg = parse_config(dict(GOOD, focus_timeout_s=30))
+    assert cfg.talk_settings().focus_timeout_s == 30.0
+
+
+@pytest.mark.parametrize("value", [4, 601, "60", True])
+def test_bad_focus_timeout_is_rejected(value):
+    with pytest.raises(ConfigError, match="focus_timeout_s"):
+        parse_config(dict(GOOD, focus_timeout_s=value))
+
+
 def test_redacted_shows_talk_settings_but_no_persona():
     shown = parse_config(GOOD).redacted()
     assert shown["ptt_key_name"] == "Caps Lock"

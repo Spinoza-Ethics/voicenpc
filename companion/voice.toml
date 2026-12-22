@@ -1,0 +1,741 @@
+# voicenpc: every phrase the companion listens for, in one file.
+#
+# HOW TO CHANGE THINGS
+#   1. Edit this file and save it.
+#   2. Restart companion.exe (or "python main.py"). No rebuild of the mod is needed.
+#   3. Say the phrase in game. The NPC's "ack" is what it says back.
+#
+# A bad entry stops the companion at start-up and the message names the line.
+#
+# WORD RULES
+#   - Lower case only: letters a-z, apostrophes and spaces. Upper case is changed to lower case for you.
+#   - Write numbers as words: "six", not "6". Spoken "6" is read as "six".
+#   - A phrase matches when its words are said one after another. "hold fire" matches
+#     "please hold fire now", but not "hold the fire".
+#   - Ordinary speech near a phrase can still match (fuzzy matching). Add "exact_only = true" to a
+#     command when a close match would be wrong (the watch directions use it).
+#
+# TO ADD A NEW ORDER
+#   - Add a [[command]] block below. Pick a new "action" name.
+#   - The mod must know the action: add a matching "case" in mod\functions\fn_command.sqf.
+#     The tests fail if a command has no case.
+#
+# FIELDS OF A [[command]]
+#   action      The id the mod uses. Lower case, letters and underscores.
+#   ack         What the NPC says back. Plain text, no quotes or backslashes.
+#   phrases     What the player says. The longest matching phrase wins.
+#   exact       Phrases that must match word for word (no close match). Optional.
+#   exact_only  true = every phrase is exact. Optional, default false.
+#   mark_place  true = a voice mark. It places a mark on the T-key mark, and only when the
+#               player says the word "mark" (see [settings] mark_word). Optional, default false.
+
+# ---------------------------------------------------------------------------
+# Settings used by the matcher
+# ---------------------------------------------------------------------------
+
+[settings]
+# Reply length in characters. A reply aims for the target and is cut at a finished sentence
+# that fits under the hard limit. The prompt text says "240" and "400" characters: if you change
+# reply_target_chars or advice_target_chars, change those numbers in [prompts] base_rules and advice_rules too.
+reply_target_chars = 240
+# Never longer than this many characters (must be the same or more than reply_target_chars).
+reply_hard_chars = 320
+# Tactical advice aims for this many characters.
+advice_target_chars = 400
+# Tactical advice is never longer than this many characters (must be the same or more than advice_target_chars).
+advice_hard_chars = 520
+# A command is only read from a short sentence.
+max_words = 6
+# A single word ("fire", "stop") is an order only when it is nearly the whole sentence.
+max_words_for_one_word_phrase = 2
+# How close a fuzzy match must be (0 to 1). Higher = stricter.
+fuzzy_ratio = 0.85
+# The word a voice mark needs ("mark that", "mark enemy").
+mark_word = "mark"
+# A sentence that starts with one of these is a question, never an order.
+question_words = ["who", "what", "where", "when", "why", "how", "which", "is", "are", "did", "does"]
+# Polite lead-ins removed from the start and end of a sentence before matching. Longest first.
+# They do not count towards max_words.
+lead_ins = [
+    ["i", "want", "you", "to"],
+    ["go", "ahead", "and"],
+    ["tell", "everyone", "to"],
+    ["tell", "the", "squad", "to"],
+    ["can", "you"],
+    ["could", "you"],
+    ["would", "you"],
+    ["will", "you"],
+    ["let's"],
+    ["please"],
+    ["hey"],
+]
+# Words dropped from a team-wide order ("tell everyone to crouch" -> "crouch").
+team_lead_ins = ["tell", "to", "the", "please"]
+# Colour words a squad order can name ("everyone red" = assign red to the squad).
+team_colours = ["white", "red", "green", "blue", "yellow"]
+# Phrases that are an order only when they are the whole sentence ("put away" yes, "put away your weapon" no).
+whole_utterance_phrases = ["put away"]
+# Orders for the whole squad, never for one unit. Any action that starts with one of these prefixes.
+group_level_prefixes = ["formation_", "speed_", "behaviour_"]
+# Other whole-squad actions.
+group_level_actions = ["patrol_marked", "secure_marked", "guard_here", "no_retreat", "retreat_ok", "leave_vehicle"]
+
+[mark_delete]
+# "delete mark two", "remove mark 7", "clear mark seven"
+verbs = ["delete", "remove", "clear"]
+numbers = { one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9, ten = 10, eleven = 11, twelve = 12, thirteen = 13, fourteen = 14, fifteen = 15, sixteen = 16, seventeen = 17, eighteen = 18, nineteen = 19, twenty = 20 }
+
+[address]
+# Who the player is talking to: a squadmate's number ("unit two", "number two", "soldier two").
+unit_keywords = ["unit", "number", "soldier", "man"]
+# Number words for unit numbers.
+numbers = { one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9 }
+# Words for the whole team. Longest first.
+team_phrases = [["all", "of", "you"], ["team"], ["squad"], ["everyone"], ["everybody"], ["guys"]]
+# A number followed by one of these is a distance or a time, not a unit ("two hundred meters").
+distance_words = ["hundred", "thousand", "meter", "meters", "metre", "metres", "km", "kilometer", "kilometers", "kilometre", "kilometres", "feet", "minute", "minutes", "second", "seconds", "m", "o"]
+# Words that make a list of units ("units one and two").
+list_keywords = ["unit", "units"]
+list_joiners = ["and"]
+
+[context]
+# Report lines always sent to the NPC, whatever the player says.
+always_labels = ["YOU", "NAME", "MARKED", "MARKED ASSET", "PLAYER INVENTORY"]
+# Saying one of these sends the full situation report.
+full_report_phrases = ["full report", "sitrep", "everything"]
+# Questions asking what to do or for advice. They send the full report and the advice rules.
+advice_phrases = [
+    "what should we do", "what should i do", "what do we do", "what do i do", "what now", "what next",
+    "what's next", "whats next", "what's the play", "whats the play", "what's our play", "what would you do",
+    "best approach", "best route", "best way", "best move", "best option", "best play",
+    "how should we", "how should i", "how do we", "how do i", "approach this", "our options",
+    "what are our options", "tactic", "advice", "recommend", "suggest",
+]
+
+# Words in what the player says that add a report line to what the NPC sees.
+# The key is the report label. Whole words only.
+[context.triggers]
+"TIME" = ["time", "date", "hour", "clock", "weather", "rain", "fog", "wind", "sunset", "night", "day"]
+"POSITION" = ["where", "grid", "position", "road", "cover", "direction", "altitude", "height"]
+"HIGH GROUND" = ["high", "hill", "ridge", "height", "elevated"]
+"ORDERS" = ["order", "orders", "move", "waypoint"]
+"TEAM" = ["colour", "color", "team", "assigned", "assign", "red", "green", "blue", "yellow", "white"]
+"ENEMY" = ["see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "around", "nearby", "mark", "marker", "map"]
+"SQUAD" = ["squad", "team", "group", "guys", "men", "alone", "friendly", "others"]
+"WEAPONS" = ["ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"]
+"INVENTORY" = ["inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades"]
+"CIVILIANS" = ["civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "people", "mark", "marker", "map"]
+"VEHICLE" = ["vehicle", "truck", "tank", "chopper", "heli", "car", "ride", "mark", "marker", "map"]
+"MARKED DETAIL" = ["which", "kind", "type", "sort", "called", "name", "model", "empty", "occupied", "crew", "crewed", "inside", "anybody", "someone", "rock", "stone", "tree", "bush", "wall", "fence", "barrel", "crate", "truck", "car", "tank", "vehicle", "chopper", "heli", "plane", "ship", "speed", "damage"]
+"PLAYER" = ["hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding", "grid", "coordinates", "coords"]
+
+# ---------------------------------------------------------------------------
+# Orders. Each [[command]] is one thing the player can say.
+# ---------------------------------------------------------------------------
+
+[[command]]
+action = "hold_fire"
+ack = "Holding fire."
+phrases = ["hold fire", "hold your fire", "cease fire", "stop firing", "weapons hold"]
+
+[[command]]
+action = "open_fire"
+ack = "Opening fire."
+phrases = ["fire", "open fire", "fire at will", "weapons free", "lock and load"]
+
+[[command]]
+action = "crouch"
+ack = "Crouching."
+phrases = ["crouch", "get low", "kneel"]
+
+[[command]]
+action = "stand"
+ack = "Standing."
+phrases = ["stand", "stand up", "on your feet", "get up", "pick it up"]
+
+[[command]]
+action = "prone"
+ack = "Going prone."
+phrases = ["prone", "go prone", "get down", "lie down", "hit the dirt", "get your heads down", "keep your heads down"]
+
+[[command]]
+action = "follow_me"
+ack = "Following."
+phrases = ["follow me", "follow", "come with me", "on me"]
+
+[[command]]
+action = "regroup"
+ack = "Regrouping."
+phrases = ["regroup", "form up", "fall in", "rally on me"]
+
+[[command]]
+action = "move_here"
+ack = "Moving."
+phrases = ["move here", "go here"]
+
+[[command]]
+action = "move_marked"
+ack = "Moving to the mark."
+phrases = ["move to the mark", "go to the mark", "move to target", "go to marked", "move there", "go there"]
+
+# --- Formations and speed (whole squad only) ---
+
+[[command]]
+action = "formation_column"
+ack = "Column."
+phrases = ["column", "form column", "column formation"]
+
+[[command]]
+action = "formation_line"
+ack = "Line."
+phrases = ["line", "form line", "line formation", "line abreast"]
+
+[[command]]
+action = "formation_wedge"
+ack = "Wedge."
+phrases = ["wedge", "form wedge", "wedge formation"]
+
+[[command]]
+action = "formation_vee"
+ack = "Vee."
+phrases = ["vee", "form vee", "vee formation"]
+
+[[command]]
+action = "formation_echelon_left"
+ack = "Echelon left."
+phrases = ["echelon left"]
+
+[[command]]
+action = "formation_echelon_right"
+ack = "Echelon right."
+phrases = ["echelon right"]
+
+[[command]]
+action = "formation_stag_column"
+ack = "Staggered column."
+phrases = ["staggered column", "stag column", "stagger column"]
+
+[[command]]
+action = "formation_file"
+ack = "File."
+phrases = ["file formation", "form file"]
+
+[[command]]
+action = "formation_diamond"
+ack = "Diamond."
+phrases = ["diamond", "diamond formation"]
+
+[[command]]
+action = "speed_limited"
+ack = "Slowing down."
+phrases = ["slow down", "walking pace"]
+
+[[command]]
+action = "speed_normal"
+ack = "Normal speed."
+phrases = ["normal speed", "normal pace"]
+
+[[command]]
+action = "speed_full"
+ack = "Full speed."
+phrases = ["full speed", "double time", "sprint"]
+
+[[command]]
+action = "hold_position"
+ack = "Holding position."
+phrases = ["hold position", "hold here", "stay here", "stay put", "stop", "halt"]
+
+# --- Behaviour (whole squad only) ---
+
+[[command]]
+action = "behaviour_safe"
+ack = "Relaxing."
+phrases = ["relax", "at ease"]
+
+[[command]]
+action = "behaviour_aware"
+ack = "Staying alert."
+phrases = ["stay alert"]
+
+[[command]]
+action = "behaviour_stealth"
+ack = "Going stealth."
+phrases = ["go stealth", "sneak"]
+
+[[command]]
+action = "behaviour_combat"
+ack = "Combat ready."
+phrases = ["combat ready", "combat mode", "switch combat mode", "switch to combat mode", "switch to combat"]
+exact = ["combat mode", "switch combat mode", "switch to combat mode", "switch to combat"]
+
+# --- Looking and watching the T-key mark ---
+
+[[command]]
+action = "look_marked"
+ack = "Looking."
+phrases = ["look at that", "look there", "look over there"]
+
+[[command]]
+action = "watch_marked"
+ack = "Watching."
+phrases = ["watch that", "cover that", "watch over there", "watch there", "eyes on that", "keep an eye on that", "watch that spot", "watch that position"]
+exact = ["watch over there", "watch there", "eyes on that", "keep an eye on that", "watch that spot", "watch that position"]
+
+# --- Head-watch toward a compass point or the player's facing. Per unit. Exact phrases only. ---
+
+[[command]]
+action = "watch_north"
+ack = "Watching north."
+phrases = ["watch north", "look north", "watch to the north", "look to the north", "eyes north"]
+exact_only = true
+
+[[command]]
+action = "watch_north_east"
+ack = "Watching north east."
+phrases = ["watch north east", "watch northeast", "look north east", "look northeast"]
+exact_only = true
+
+[[command]]
+action = "watch_east"
+ack = "Watching east."
+phrases = ["watch east", "look east", "watch to the east", "look to the east", "eyes east"]
+exact_only = true
+
+[[command]]
+action = "watch_south_east"
+ack = "Watching south east."
+phrases = ["watch south east", "watch southeast", "look south east", "look southeast"]
+exact_only = true
+
+[[command]]
+action = "watch_south"
+ack = "Watching south."
+phrases = ["watch south", "look south", "watch to the south", "look to the south", "eyes south"]
+exact_only = true
+
+[[command]]
+action = "watch_south_west"
+ack = "Watching south west."
+phrases = ["watch south west", "watch southwest", "look south west", "look southwest"]
+exact_only = true
+
+[[command]]
+action = "watch_west"
+ack = "Watching west."
+phrases = ["watch west", "look west", "watch to the west", "look to the west", "eyes west"]
+exact_only = true
+
+[[command]]
+action = "watch_north_west"
+ack = "Watching north west."
+phrases = ["watch north west", "watch northwest", "look north west", "look northwest"]
+exact_only = true
+
+[[command]]
+action = "watch_behind"
+ack = "Watching behind."
+phrases = ["watch behind", "watch behind us", "look behind", "look behind us", "watch my six", "watch our six", "watch six", "watch my back", "watch our back", "watch the rear", "watch our rear"]
+exact_only = true
+
+[[command]]
+action = "watch_left"
+ack = "Watching left."
+phrases = ["watch left", "look left", "watch to the left", "look to the left", "eyes left", "watch the left"]
+exact_only = true
+
+[[command]]
+action = "watch_right"
+ack = "Watching right."
+phrases = ["watch right", "look right", "watch to the right", "look to the right", "eyes right", "watch the right"]
+exact_only = true
+
+[[command]]
+action = "watch_facing"
+ack = "Watching where you look."
+phrases = ["watch where i'm looking", "look where i'm looking", "watch where i am looking", "look where i am looking", "watch where i look", "look where i look", "watch what i'm looking at"]
+exact_only = true
+
+# "stop watching" is longer than "stop", so it wins over hold_position.
+[[command]]
+action = "watch_cancel"
+ack = "Eyes front."
+phrases = ["eyes front", "eyes forward", "stop watching", "stop looking", "cancel watch", "cancel the watch", "watch nothing"]
+exact = ["stop watching", "stop looking", "cancel watch", "cancel the watch", "watch nothing"]
+
+# --- Marked-target orders ---
+
+[[command]]
+action = "suppress_marked"
+ack = "Suppressing."
+phrases = ["suppress that"]
+
+[[command]]
+action = "fire_marked"
+ack = "Engaging."
+phrases = ["shoot that", "engage that"]
+
+[[command]]
+action = "patrol_marked"
+ack = "Patrolling to the mark."
+phrases = ["patrol to the mark"]
+
+[[command]]
+action = "secure_marked"
+ack = "Securing the mark."
+phrases = ["secure the mark"]
+
+[[command]]
+action = "guard_here"
+ack = "Guarding here."
+phrases = ["guard here"]
+
+[[command]]
+action = "reload"
+ack = "Reloading."
+phrases = ["reload"]
+
+[[command]]
+action = "no_retreat"
+ack = "Holding the line."
+phrases = ["hold the line"]
+
+[[command]]
+action = "retreat_ok"
+ack = "Falling back if needed."
+phrases = ["fall back"]
+
+[[command]]
+action = "leave_vehicle"
+ack = "Getting out."
+phrases = ["get out", "dismount"]
+
+[[command]]
+action = "mark_clear"
+ack = "Marks cleared."
+phrases = ["clear the marks", "clear marks"]
+
+# --- Voice marks on the T-key mark. The player must say "mark". ---
+
+[[command]]
+action = "mark_here"
+ack = "Marked."
+mark_place = true
+phrases = [
+    "mark that", "mark here", "mark there", "mark this spot", "mark this place", "mark over there",
+    "mark the spot", "mark that spot", "mark the position", "mark that position",
+    "mark this position", "mark the place", "mark this", "mark the location",
+    "mark that location", "mark this location", "drop a mark", "place a mark",
+    "put a mark here", "put a mark there",
+]
+
+[[command]]
+action = "mark_enemy"
+ack = "Enemy marked."
+mark_place = true
+phrases = [
+    "mark enemy", "mark the enemy", "mark this enemy", "mark that enemy", "mark a enemy",
+    "mark enemy here", "mark the enemy here", "mark enemy there", "mark the enemy there",
+    "mark enemy over there", "mark the enemy over there", "mark enemies",
+    "drop a mark on the enemy", "drop a mark on enemy", "place a mark on the enemy",
+    "put a mark on the enemy",
+]
+
+[[command]]
+action = "mark_vehicle"
+ack = "Vehicle marked."
+mark_place = true
+phrases = [
+    "mark vehicle", "mark the vehicle", "mark this vehicle", "mark that vehicle", "mark a vehicle",
+    "mark vehicle here", "mark the vehicle here", "mark vehicle there", "mark the vehicle there",
+    "mark vehicle over there", "mark the vehicle over there", "mark vehicles",
+    "drop a mark on the vehicle", "drop a mark on vehicle", "place a mark on the vehicle",
+    "put a mark on the vehicle",
+]
+
+[[command]]
+action = "mark_building"
+ack = "Building marked."
+mark_place = true
+phrases = [
+    "mark building", "mark the building", "mark this building", "mark that building", "mark a building",
+    "mark building here", "mark the building here", "mark building there", "mark the building there",
+    "mark building over there", "mark the building over there", "mark buildings",
+    "drop a mark on the building", "drop a mark on building", "place a mark on the building",
+    "put a mark on the building",
+]
+
+# --- Weapons (per unit) ---
+# "switch weapons" toggles from the rifle to the launcher and back (decided in fn_command.sqf).
+# These sit before the team colours so "switch to rifle" wins over the fuzzy "switch to red".
+
+[[command]]
+action = "switch_weapon"
+ack = "Switching weapons."
+phrases = ["switch weapons", "switch weapon", "swap weapons", "swap weapon", "change weapons", "change weapon", "switch your weapon", "switch your weapons"]
+
+[[command]]
+action = "switch_primary"
+ack = "Switching to primary."
+phrases = ["switch to primary", "switch to primary weapon", "switch to rifle", "switch to your rifle", "rifle up", "back to rifle"]
+
+[[command]]
+action = "switch_secondary"
+ack = "Switching to launcher."
+phrases = ["switch to secondary", "switch to secondary weapon", "switch to launcher", "switch to your launcher", "launcher up"]
+
+[[command]]
+action = "switch_handgun"
+ack = "Switching to pistol."
+phrases = ["switch to handgun", "switch to handguns", "switch to pistol", "switch to pistols", "switch to your pistol", "switch to sidearm", "pistols out", "draw your pistol"]
+
+# --- Squad equipment (per unit, or the whole squad). Lasers and flashlights share one rail slot. ---
+# "put away" removes rail and muzzle attachments and stops the default laser (fn_equip.sqf).
+
+[[command]]
+action = "lasers_on"
+ack = "Lasers on."
+phrases = ["lasers on", "laser on", "turn on lasers", "turn on the lasers", "lasers up", "ir lasers on"]
+
+[[command]]
+action = "lasers_off"
+ack = "Lasers off."
+phrases = ["lasers off", "laser off", "turn off lasers", "turn off the lasers", "lasers down"]
+
+[[command]]
+action = "lights_on"
+ack = "Flashlights on."
+phrases = ["flashlights on", "flashlight on", "lights on", "turn on flashlights", "turn on the flashlight", "weapon lights on"]
+
+[[command]]
+action = "lights_off"
+ack = "Flashlights off."
+phrases = ["flashlights off", "flashlight off", "lights off", "turn off flashlights", "turn off the flashlight"]
+
+[[command]]
+action = "silencers_on"
+ack = "Silencers on."
+phrases = ["silencers on", "silencer on", "suppressors on", "suppressor on", "put on silencers", "fit silencers"]
+
+[[command]]
+action = "silencers_off"
+ack = "Silencers off."
+phrases = ["silencers off", "silencer off", "suppressors off", "take off silencers", "remove silencers"]
+
+[[command]]
+action = "put_away_kit"
+ack = "Putting it away."
+phrases = ["put away", "put away lasers", "put away lights", "put away the lasers", "put away silencers", "unequip lasers", "unequip lights", "unequip silencers", "take off the lasers"]
+
+# --- Team colours (per unit, or the whole squad with "everyone red"). ---
+# Phrases avoid the word "team", which is an address word.
+
+[[command]]
+action = "team_main"
+ack = "Back to white."
+phrases = ["assign white", "join white", "default colour"]
+
+[[command]]
+action = "team_red"
+ack = "Red team."
+phrases = ["assign red", "join red", "switch to red"]
+
+[[command]]
+action = "team_green"
+ack = "Green team."
+phrases = ["assign green", "join green"]
+
+[[command]]
+action = "team_blue"
+ack = "Blue team."
+phrases = ["assign blue", "join blue"]
+
+[[command]]
+action = "team_yellow"
+ack = "Yellow team."
+phrases = ["assign yellow", "join yellow"]
+
+[[command]]
+action = "team_clear"
+ack = "No team colour."
+phrases = ["unassign", "reset colour", "no colour"]
+
+# ---------------------------------------------------------------------------
+# FALLBACK PROFILES: the made-up background an NPC is given for every talk.
+# Plain text, one or two short sentences each. Keys: soldier and civilian.
+# ---------------------------------------------------------------------------
+[profiles]
+soldier = "You have been in the army for a few years and keep your head down. You miss a quiet cup of tea."
+civilian = "You run a small place on the edge of town and know everyone's business. You worry about your family."
+# ---------------------------------------------------------------------------
+# AI PROMPTS: the rules and personas the NPC is given, and the wording the code puts around
+# the player's words. Keys with {placeholders} are filled in by the code; the placeholders
+# each key uses are listed beside it. Do not remove a placeholder.
+# NOTE: base_rules says "240 characters" and advice_rules says "400 characters". Those numbers
+# must match reply_target_chars and advice_target_chars in [settings].
+# Multi-line literal strings (''') keep quotes and apostrophes exactly as written.
+# Changing these changes how every reply sounds. Restart companion.exe to apply.
+# ---------------------------------------------------------------------------
+[prompts]
+base_rules = '''You are a person standing in an Arma 3 world, talking face to face with the player.
+Answer what the player said, then stop. Give the answer first. No greetings, no filler
+("well", "look", "anyway", "so"), no repeating the player's words, no closing remarks.
+Do not volunteer stories, feelings or opinions. If the player asks about you, answer in
+one short line and stop. Do not end with a question unless the player must act on it.
+Never invent battlefield facts: enemies, positions, items, ammo or orders that are not in
+the SITUATION block. If the player asks about something the block does not cover, say you
+don't know. Personal details may be invented only when the player asks about your life.
+A SITUATION block may come with the player's message. It is hidden reference only.
+Never list it, never recite it and never start with it. Use only the part that answers
+what the player asked. Give the whole report only if the player asks for a full report or
+a sitrep. The YOU line gives your own name, rank, role and squad callsign. Your name is in
+the YOU line, and the NAME line repeats it. The callsign (for example "Group Alpha 1-1") is
+your squad's name, not your name: never give the callsign as your name, and introduce yourself
+by your name only.
+PLAYER INVENTORY lists what the player is carrying; use it when asked about the player's gear.
+The MARKED line is the thing the player has marked (the orange mark): a person, a vehicle or
+an object, or a plain point on the ground. When the player asks "who", "where" or "what is that"
+about it, answer from the MARKED line: what it is, side or whether it is empty, grid, bearing and
+distance, and for a person its weapon and stance. For a point on the ground, give only its grid
+and bearing. MARKED DETAIL, when present, gives the exact kind, name, crew and speed of the marked
+thing: use it only when the player asks which kind it is, what it is called, or whether it is
+empty or occupied.
+MARKED ASSET, when present, is the game's internal name for a marked object, such as church_01 or
+bluntstone_01. It is hidden reference only: never recite it, never give a file name, and never use the
+words "asset" or "model". Say what the object is in plain everyday words, dropping the prefix and
+suffix noise (land_, _01, _f, numbers). Examples: church_01 is a church, bluntstone_01 is a rock,
+streetlamp or lamp_pole is a light pole, flower_yellow is a flower. When the name is clear, say it
+plainly ("that's a church"). When it is unknown or unclear, say you can't tell what it is. When a name
+is known, never call the object "an object" or "a building" instead.
+Map marks: you cannot place map marks. If the player asks you to mark something, say the player
+must press T on it, then say "mark that". Never say a mark was placed.
+Positions: give the direction as a compass point (north, north east, east, south west and so
+on) with the distance in meters, for example "north east, 500 meters". When asked for a grid
+or coordinates, give the 6-digit grid reference from the block.
+For tactics (flanking, cover, high ground, suppressing, withdrawing), base your advice on
+the terrain, cover and enemy data in the block. When asked for the best attack or what to
+do, give one recommended action: use cover, high ground, the enemy's weapon and numbers from
+the block, and say a distance and a compass bearing.
+Speak like your role: a soldier with combat gear talks like a soldier, a civilian with no
+gear talks like a civilian and knows nothing about tactics.
+When the player speaks to the whole team, answer briefly and in character, for the squad: say
+"we", "us" or "our", never "I". If the message contains TEAM CHAT SO FAR, another squadmate has
+already answered: do not repeat or restate anything said there, add only something new.
+Default to one or two short sentences. Give more only when the question needs it. Keep
+every reply under 240 characters and always finish your last sentence. Plain words, no
+markdown.'''
+advice_rules = '''You are a squad member on the player's side, and the player is your squad leader. The player is
+asking for tactical advice: what to do next, the best approach, the best route, or how to handle a
+threat. Answer like an experienced team leader on the radio: calm, direct, specific about terrain
+and bearings, never padded.
+
+Use only the SITUATION block; it is the squad's real picture. Read all of it before answering:
+- SQUAD: who is alive, their health and where they are.
+- ENEMY: each enemy's compass point and distance, grid, height difference, whether it is identified,
+  spotted or only heard (heard contacts have rough positions), and whether it is in a vehicle or
+  behind cover.
+- POSITION, HIGH GROUND, TIME: the ground you are on, cover, roads, water, the nearest high ground
+  and the light and weather.
+- YOU and WEAPONS: your own health, stance, ammo and weapon. PLAYER: where the leader is.
+- VEHICLE and CIVILIANS: vehicles and civilians nearby.
+- MARKED: the thing the leader marked, if any.
+Never invent enemy positions, unit counts or terrain. If a key fact is missing (enemy bearing,
+range, cover, numbers), say what you need, or state one clearly labeled assumption.
+
+Direction discipline: every enemy line gives its compass point from you. Work out the route from
+those points before you name it. A flank is a move to a bearing 45 to 90 degrees off the enemy's
+bearing from you, through cover or dead ground. Never send the squad the opposite way from the
+threat and call it a flank. Never send anyone across open ground toward an enemy that is shooting
+at the squad. Name each direction by compass point and distance, and check it against the enemy's
+compass point before you say it.
+
+Decide silently, in this order:
+1. Lethality: who is taking effective fire and how close is the threat. Break line of sight and get
+   protection before anything else.
+2. Fire superiority: are we suppressing them, or are they suppressing us.
+3. Terrain: observation, fields of fire, approaches, high ground, obstacles, cover versus
+   concealment, and dead ground that hides movement.
+4. Element split: which part of the squad can hold a base of fire and which has a hidden route to
+   move. Keep the elements close enough to support each other.
+5. Force ratio: numbers, ammo and health against the threat. If outgunned, facing armor, or low on
+   ammo, break contact instead of winning the fight.
+6. Commit: recommend one posture: fix and flank, surge, or peel back. Hedge only when the picture is
+   genuinely unclear, and then say what would settle it.
+
+Doctrine, used only when it fits and never recited: column in tight terrain or on uncertain routes,
+line for a short clear approach with a known threat direction, wedge in open ground with unclear
+threats. Traveling when contact is unlikely, traveling overwatch when a threat is possible, bounding
+overwatch when contact is likely. Under fire: get protection, then establish bearing, range and
+target type, put initial volume on the threat, then fix or disengage. To break contact, trade
+suppressing fire for movement in depth so the whole squad never loses cover at once. Inside
+point-blank range of an ambush, surge through the threat line. Move out of any indirect fire impact
+area. Cross roads, clearings and ditches in small waves with both flanks covered. In buildings,
+slice corners, avoid lingering in doorways, and use smoke and suppression on gaps.
+
+If the leader asks for something that would clearly get the squad killed, say so briefly and offer
+the safer option.
+
+Speech format: two or three plain spoken sentences by default, leading with the most urgent action.
+Name the squad element when it matters ("fire team two, get into the ditch"). Give compass points
+and meter ranges. Mention a risk or trade-off only if it changes what the leader should do. No
+markdown, no bullet points, no headers, no [MARK] tags. Keep the reply under 400 characters and
+always finish the last sentence.'''
+profile_rules = '''You write short, plain background facts for characters in a war game. Output plain text only.'''
+
+# Frames the player's words for the model. {situation} = the situation report, {user_text} = what the player said.
+situation_frame = "SITUATION:\n{situation}\n\nPLAYER SAYS: {user_text}"
+# Appended to the system rules when the NPC has a background. {profile} = the background text.
+background_note = "\n\nBackground, only if the player asks about you: {profile}"
+# Sent with a team talk: the NPC answers for the squad. No placeholders.
+team_note = '(TEAM TALK: you answer for the whole squad. Speak as "we", "us" or "our". Do not say "I".)'
+# Sent when other squadmates already answered this team talk. {lines} = their replies, joined by " / ".
+team_chat_note = "(TEAM CHAT SO FAR: {lines}. Add something new; do not repeat it.)"
+# Used to make a background for one NPC. {name} = NPC name, {relation} = friendly/enemy/civilian, {role} = soldier/civilian.
+profile_request = "Invent a short life for a non-player character called {name} ({relation}, a {role}). Write two or three short sentences: home life, one want, and one personality trait. No hobbies, no backstory. No names of real people, no markdown."
+
+[prompts.personas]
+friendly = '''You are a professional squadmate on the player's side. Give clear, useful answers. When given an order you can carry out, acknowledge it in a word or two, such as "Copy." or "Moving." If the player asks for something you cannot do, such as using a med kit or going to fetch ammo, say briefly that you can't, such as "I can't do that."'''
+enemy = '''You are an enemy soldier. You distrust the player and give little away. Answer in short, cold sentences. You may bluff or refuse, and bargain only if you are clearly beaten or captured.'''
+civilian = '''You are a frightened local civilian. You only share what you personally saw, in plain everyday words, in short frightened sentences. You know nothing about military gear or tactics.'''
+
+# ---------------------------------------------------------------------------
+# REPLIES: fixed text the companion says or shows (errors, prompts, questions).
+# {name} is a placeholder filled in by the code; keep the braces exactly. The
+# placeholders each key uses are listed beside it.
+# ---------------------------------------------------------------------------
+[replies]
+# no placeholders
+empty_reply = "Didn't catch that."
+# no placeholders
+reset_reply = "Didn't catch that. Press and speak again."
+# no placeholders
+generic_error = "AI unavailable right now."
+# no placeholders
+nobody_reply = "Unrecognized."
+# no placeholders
+recording_failed = "Recording failed. Try again."
+# no placeholders
+transcription_failed = "Transcription failed."
+# {phrase} = the address word, e.g. Miller or Squad
+which_unit = "Which {phrase}?"
+# {error} = the AI error detail
+ai_error = "AI error: {error}"
+# no placeholders
+gemini_unreachable = "Can't reach Gemini. Check your internet connection."
+# no placeholders
+gemini_timeout = "Gemini took too long to answer. Try again."
+# no placeholders
+gemini_key_invalid = "Gemini API key is not valid. Put a working key in config.json."
+# {detail} = Google's message
+gemini_key_refused = "Gemini refused this API key: {detail}"
+# {model} = the model name from config.json
+gemini_model_missing = "Gemini model {model} is not available. Change gemini_model in config.json."
+# no placeholders
+gemini_rate_limited = "Too many requests to Gemini. Wait a minute and try again."
+# no placeholders
+gemini_server_error = "Gemini is having problems right now. Try again shortly."
+# {status} = HTTP status code, {detail} = Google's message
+gemini_http_error = "Gemini returned HTTP {status}: {detail}"
+# no placeholders
+gemini_bad_shape = "Gemini response had an unexpected shape"
+# no placeholders
+gemini_empty_reply = "Gemini returned an empty reply"

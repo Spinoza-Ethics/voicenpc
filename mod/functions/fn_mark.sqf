@@ -17,7 +17,8 @@
 
     Stored: VN_marked (objNull for ground), VN_markPos, VN_markedKind ("man",
     "vehicle", "object" or "ground"), VN_markedLabel (classification, VN_fnc_markName),
-    VN_markDrawColor. Men and vehicles are "revealed" to the squad so they show up
+    VN_markedAsset (objects only: the asset name, else ""; for the NPC's reply, see
+    fn_buildContext MARKED ASSET), VN_markDrawColor. Men and vehicles are "revealed" to the squad so they show up
     in squadmates' reports. The mark is drawn until it is replaced or cleared (VN_fnc_drawMarks).
 
     Colour (VN_markDrawColor), by side against the player's side: blue for the player's
@@ -75,12 +76,32 @@ private _label = if (_kind == "ground") then {
     if (_kind == "man" && {group _target == group player}) then { name _target } else { [_target, _kind] call VN_fnc_markName }
 };
 
+// The asset name of an object mark, for the NPC's reply only (never shown on the mark, see VN_fnc_markName).
+// It is the class name when the object has one (typeOf), else the model file name without its folder
+// and ".p3d" (getModelInfo). Terrain objects often have no class. "" when neither is known.
+private _asset = "";
+if (_kind == "object") then {
+    _asset = typeOf _target;
+    if (_asset == "") then {
+        // getModelInfo returns [modelPath, ...]; the path uses backslashes (a3\...\bluntstone_01.p3d).
+        private _info = getModelInfo _target;
+        if (count _info > 0 && {(_info select 0) isEqualType ""}) then {
+            private _parts = (_info select 0) splitString "\";
+            _asset = _parts select (count _parts - 1);
+            if (count _asset > 4 && {toLower (_asset select [count _asset - 4]) == ".p3d"}) then {
+                _asset = _asset select [0, count _asset - 4];
+            };
+        };
+    };
+};
+
 // Forget the old mark before storing the new one.
 call VN_fnc_clearMark;
 VN_marked = _target;
 VN_markPos = _pos;
 VN_markedKind = _kind;
 VN_markedLabel = _label;
+VN_markedAsset = _asset;
 
 // Side colour, judged against the player's side (not BIS_fnc_sideIsFriendly: an
 // independent side is red, not friendly-orange).

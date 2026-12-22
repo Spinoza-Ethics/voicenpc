@@ -199,3 +199,20 @@ def test_advice_questions_send_the_full_report():
 def test_ordinary_questions_are_not_advice():
     for question in ["what's the time", "got any ammo?", "are you hurt?", "hi there", "move to the road"]:
         assert not is_advice(question), question
+
+
+# -- marked object asset name: always sent for an object mark ---------------------------
+
+REPORT_WITH_OBJECT_MARK = REPORT + (
+    "\nMARKED: the player marked an object (Building), 50 m north, grid 036-110, altitude difference 0 m, in the open."
+    "\nMARKED ASSET: the marked object's asset name is church_01."
+)
+
+
+def test_marked_asset_is_always_sent_for_what_is_that_and_for_casual_chat():
+    for question in ["what is that", "hi there", "who is that"]:
+        assert "MARKED ASSET" in labels(select_context(REPORT_WITH_OBJECT_MARK, question)), question
+
+
+def test_marked_asset_is_not_sent_when_nothing_is_marked_as_an_object():
+    assert "MARKED ASSET" not in labels(select_context(REPORT_WITH_SCENE, "what is that"))

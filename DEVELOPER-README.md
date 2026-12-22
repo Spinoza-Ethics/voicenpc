@@ -81,7 +81,7 @@ Tests
 | Companion | `cd companion; python -m pytest tests` |
 | DLL (build it first) | `cd dll; python -m pytest tests` |
 | Mod function list and PBO packer | `python -m pytest tools` |
-| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py commands.py roster.py address.py team.py transcript_fix.py` |
+| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py commands.py phrases.py roster.py address.py team.py transcript_fix.py` |
 
 Release test checklist
 ----------------------
@@ -90,7 +90,7 @@ Run this on the built zip before sharing it, ideally on a PC or Windows user acc
 
 Install:
 
-- [ ] Unzip `dist\voicenpc-v<version>.zip` to a new folder. It contains `companion.exe`, `README.txt`, `@voicenpc\` and no `config.json`.
+- [ ] Unzip `dist\voicenpc-v<version>.zip` to a new folder. It contains `companion.exe`, `voice.toml`, `README.txt`, `@voicenpc\` and no `config.json`.
 - [ ] In the Arma 3 Launcher, add `@voicenpc` as a local mod (Mods, Add local mod), following `README.txt` word for word.
 
 First start of the companion:
@@ -116,7 +116,8 @@ Basics
 - [ ] Speech timing: for about 10 identical phrases, note the `speech` and `AI` times in `--verbose` before and after this change. Beam search may add time to `speech`; if it costs more than it gains, set `SAMPLING_GREEDY` in place of `SAMPLING_BEAM_SEARCH` in `_load` in `companion\stt.py`.
 - [ ] Close the companion and press the key. You get "companion is not running".
 - [ ] Turn BattlEye on and restart. Pressing the key says the DLL did not load.
-- [ ] With no squadmate alive, press the key. It says "No squadmate alive to talk to.". With a squadmate alive, the key starts listening whatever the crosshair is on (no range check), and a sentence naming nobody gets "Unrecognized command. Say a squadmate's name, or say squad or team, then a command." and nothing is sent to an AI squadmate.
+- [ ] With no squadmate alive, press the key. It says "No squadmate alive to talk to.". With a squadmate alive, the key starts listening whatever the crosshair is on (no range check), the press shows "Listening...", and a sentence naming nobody with no live focus gets "Unrecognized." and nothing is sent to an AI squadmate.
+- [ ] Focus: "Miller, what do you see" then, within 60 s, "and what about the enemy" goes to the same squadmate. After 60 s of silence the same sentence gets "Unrecognized.". Also check the mod asks for the focused squadmate's report (`need_context`) and that the answer shows under his name (the mod side is unverified in game).
 - [ ] Two NPCs in range: looking at one talks to that one.
 - [ ] `--verbose` shows the situation report is not cut off in a busy mission, and there is no stutter on key release.
 
@@ -209,6 +210,7 @@ Mark colours and labels
 - [ ] Colours, judged against your side: your own side's men and vehicles blue; civilians purple; any other side (enemy, Independent, anything else) red; objects and empty ground orange. The icon and its label take the colour. An empty car's colour follows its side and is unverified in game.
 - [ ] Labels are classifications only, never names or model names. Men read "Enemy", "Civilian" or "Friendly" by side. Vehicles read their config display name (for example "Offroad", "Hunter") or, with none, their kind ("Truck", "Car", "Tank", "Helicopter", "Plane", "Ship", otherwise "Vehicle"). Buildings and houses read "Building". Other things read "Object". Ground marks read "Marked point". A truck is labelled Truck, not Car (verify in game: the `isKindOf` order and "Ship" for boats are unverified).
 - [ ] A marked man or vehicle is labelled with its classification only (for example "Enemy"), with no unit count.
+- [ ] Mark a church, a house, a rock, a tree, a light pole and a flower in turn, then ask "what is that?". The reply names the thing (for example "that's a church"). The companion log shows a `MARKED ASSET:` line with the asset name. An object with no name gives "can't tell". A marked man or vehicle sends no MARKED ASSET line. Unverified in game: `typeOf` and `getModelInfo` on terrain objects (AgentDirectory.md, Gotchas item 10).
 
 Voice marks
 - [ ] Press T on a vehicle (the MARKED line is sent), then say "Miller, mark that" (or "mark that" with no name). A numbered marker "Mark 1" appears on the vehicle, and chat says "Mark 1 placed on Truck, grid ...". The NPC does not name any target and says nothing about marks.
@@ -246,7 +248,7 @@ For a multi-unit order, `<unit id>` is a comma-separated list of net ids.
 
 Statuses: `pending`, `idle`, `reply`, `empty`, `error`, plus:
 
-- `command`: a spoken squad order. `<action>` is the order id (`companion\commands.py`), run by `mod\functions\fn_command.sqf`. No AI call is made. `<scope>` is `team` (every squadmate obeys), `unit` (only `<unit id>` obeys) or empty (the group or looked-at unit).
+- `command`: a spoken squad order. `<action>` is the order id (`action` in `companion\voice.toml`), run by `mod\functions\fn_command.sqf`. No AI call is made. `<scope>` is `team` (every squadmate obeys), `unit` (only `<unit id>` obeys) or empty (the group or looked-at unit).
 - `ask`: two squadmates share the spoken name, and the text is "Which Miller?". The unit is empty (not the unit being looked at), and the mod shows the question under the "Voicenpc" tag.
 - `nobody`: nobody was in range and no squadmate was named.
 - `need_context`: the player named a squadmate other than the one the mod picked. `<unit id>` is that unit's net id. The mod builds that unit's report, sends it with `context`, and keeps polling.
@@ -265,11 +267,11 @@ Tuning the NPCs
 ---------------
 
 Squad orders (`companion\commands.py`)
-- Spoken phrases for each order live in a phrase table. A new order needs a `Command` there and a matching `case` in `mod\functions\fn_command.sqf`. `python -m pytest tools` fails if one is missing.
+- Every spoken phrase, order ack, word list, AI prompt, fixed reply, fallback background and reply length limit lives in `companion\voice.toml` (loaded and checked by `companion\phrases.py`). Add or edit a `[[command]]` there and restart. A bad entry stops start-up and the message names the field. A new order also needs a matching `case` in `mod\functions\fn_command.sqf`; `python -m pytest tools` fails if one is missing.
 - Orders only match short speech (6 words or fewer) that is not a question. Polite lead-ins ("can you", "please", "tell everyone to") are dropped, and close matches to order phrases are accepted. Speech outside the table goes to the NPC.
 - Orders for the whole squad (formations, speed, behaviour, patrol, secure, guard, hold the line, fall back, dismount) are routed to the team even when named.
 - "Clear the marks", "mark here" and "delete mark N" are for the player's own map work (`fn_markAi.sqf`: voice marks kept in a list, capped at 20). They run with no squad in range and for any relation of the unit in range. "Delete mark N" (digits or "one" to "twenty") is read before the address check, so "delete mark number two" is not read as unit two.
-- "Mark that" is an order, not an NPC answer. `companion\commands.py` maps it to `mark_here`, which the mod places on the T mark. The NPC's reply is spoken text only (`companion\prompts.py` says it cannot place marks). Every voice mark phrase must contain the word "mark" (`commands.MARK_WORD`).
+- "Mark that" is an order, not an NPC answer. `companion\commands.py` maps it to `mark_here`, which the mod places on the T mark. The NPC's reply is spoken text only (`base_rules` under `[prompts]` in `companion\voice.toml` says it cannot place marks). Every voice mark phrase must contain the word "mark" (`commands.MARK_WORD`).
 
 Who is addressed (`companion\address.py`, odds in `companion\team.py`)
 - Ways to address: a lead list of two or more squadmates ("one and three, hold fire", "Miller and Sam, move here"), a squadmate's name, a unit number ("unit 2", "number two", "soldier 3"), a bare unit number first ("two, follow me"), or the team ("team", "squad", "everyone", "everybody", "guys", "all of you") anywhere in the sentence.
@@ -282,16 +284,17 @@ Marks
 - The crosshair is used for one thing only: the T press. Every order that needs a place or a thing ("move here", "go there", "watch that", "shoot that", "suppress that", "guard here", "mark that") uses the T mark. Watch directions ("watch north", "watch my six", "look where I'm looking") use the bearing from the player's body or camera at key release (`fn_pttStop.sqf`, `VN_bodyDir`, `VN_lookDir`). With nothing T-marked the order says "Press T to mark something, then speak." and does nothing.
 - Voice map marks ("mark that") are orders, not NPC replies. The situation report carries no reference tags and the NPC never names a target. The mod places the mark on the T mark only.
 - Voice map marks are numbered `Mark N` and kept in a list (`VN_aiMarks`), not read back from the map. A new mark takes the highest number in the list plus one, so deleting the top mark frees its number. Speech-to-text may hear "mark two" as "mark to": say "delete mark two" again, or say the number as a digit.
-- Labels on marks and in the report are classifications (Enemy, Civilian, Friendly, Building, Truck, Car, Tank, Helicopter, Plane, Ship, Vehicle, Object) or a vehicle's config display name, never model file names (`mod\functions\fn_markName.sqf`). The exception is a marked squadmate in the player's group, who is labelled with their name (`mod\functions\fn_mark.sqf`).
+- Labels on marks and in the report are classifications (Enemy, Civilian, Friendly, Building, Truck, Car, Tank, Helicopter, Plane, Ship, Vehicle, Object) or a vehicle's config display name, never model file names (`mod\functions\fn_markName.sqf`). An object's asset name is kept in `VN_markedAsset` (set in `fn_mark.sqf`) and sent only on the MARKED ASSET line, for the NPC's reply. The exception is a marked squadmate in the player's group, who is labelled with their name (`mod\functions\fn_mark.sqf`).
 
 Other
 - Chat lines are tagged and wrapped by `mod\functions\fn_chatLine.sqf`: `[Name]` for a squadmate, `[Team]` for team results, `[Voicenpc]` for system notes.
-- Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are in `companion\prompts.py`. Edit them and restart the companion.
+- Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are under `[prompts]` in `companion\voice.toml`; `companion\prompts.py` reads them. Fixed replies (errors, "Unrecognized.") are under `[replies]` in the same file, and `phrases.py` checks that each one uses only the placeholders listed beside it. Fallback backgrounds are under `[profiles]`. Reply length limits are `reply_target_chars`, `reply_hard_chars`, `advice_target_chars` and `advice_hard_chars` under `[settings]`; the prompt text states 240 and 400 characters, so change those numbers too if you change the limits. Edit them there and restart the companion.
 - Talk key and mark key: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) in `config.json`. `talk_range_m` is still sent to the mod in `/config` for protocol compatibility but is no longer used to pick a talk target. The companion offers a new talk key at each start. The mod picks up changes within about 10 s.
 - Speech: `whisper_model` defaults to `base.en` (about 150 MB on the first run). It decodes with beam search (size 5) and is given the squad names and order words as its initial prompt (`companion\stt.py`, `companion\transcript_fix.py`). Set `small.en` in `config.json` for better recognition at the cost of latency on every command. The companion corrects a misheard squadmate name to the nearest roster name.
 - Take timers: `speech_wait_s` (3), `max_hold_s` (30) and `silence_margin_db` (12) in `config.json`, validated in `companion\config.py`. The microphone stream opens once at start (`companion\audio.py`). The noise floor is the quietest block of the first 0.3 s of each take, and speech starts at the first block more than `silence_margin_db` above it. The engine checks the timers in `poll()`, which the mod calls every 0.25 s while the key is held.
+- Conversation focus: `focus_timeout_s` (60, range 5-600) in `config.json`, validated in `companion\config.py`. It is companion-only and is not sent in `/config`. `engine._Focus` holds the last addressee (a unit, a lead list, or the team). Named, numbered, lead-list and team addresses (orders too) set it; each answered talk restarts the timeout. Unnamed plain speech goes to the focus; unnamed orders never do. An ambiguous name or an expired focus leaves the rules as before. A focused unit missing from the roster clears the focus.
 - Gemini background: each NPC uses `profiles.fallback_profile(role)`; the engine makes no profile call. `llm.make_profile` and `ProfileStore` remain in the code and are covered by tests, but nothing in the talk path calls them.
-- The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion always sends the NPC's own identity (NAME and YOU lines), the unit the player marked (MARKED) and the player's kit (PLAYER INVENTORY). It sends the other lines only when the player's words ask about them (`companion\context_slices.py`; for example CIVILIANS for "civilians", "locals", "people"). The whole report is sent only when the player says "full report" or "sitrep".
+- The situation report (what the NPC knows) is built in `mod\functions\fn_buildContext.sqf`. The companion always sends the NPC's own identity (NAME and YOU lines), the unit the player marked (MARKED), the marked object's asset name for an object mark (MARKED ASSET) and the player's kit (PLAYER INVENTORY). It sends the other lines only when the player's words ask about them (`companion\context_slices.py`; for example CIVILIANS for "civilians", "locals", "people"). The whole report is sent only when the player says "full report" or "sitrep".
 
 Things to know
 --------------

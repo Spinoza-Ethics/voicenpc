@@ -119,3 +119,12 @@ def test_rules_use_marked_detail_only_when_asked_which_kind_or_occupancy():
     lowered = BASE_RULES.lower()
     assert "marked detail" in lowered
     assert "which kind" in lowered and "empty or occupied" in lowered
+
+
+def test_rules_name_a_marked_object_from_its_asset_name():
+    lowered = " ".join(BASE_RULES.lower().split())
+    assert "marked asset" in lowered
+    assert "church_01 is a church" in lowered
+    assert "can't tell what it is" in lowered
+    assert "never recite it" in lowered
+    assert '"asset" or "model"' in BASE_RULES

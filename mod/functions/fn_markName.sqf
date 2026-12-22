@@ -10,6 +10,8 @@
                general kind from VN_fnc_vehicleKind: Truck, Car, Tank, Helicopter,
                Plane, Ship, or "Vehicle"
       object   "Building" for a building or house, else "Object"
+    The label never carries a model or asset name: that is VN_markedAsset, sent only on the
+    MARKED ASSET line (fn_buildContext.sqf).
     The side test for a man is the same one that colours the mark (VN_fnc_mark).
     The T-mark's MARKED line in the situation report uses VN_fnc_vehicleKind directly,
     so it never carries the displayName (fn_buildContext.sqf).

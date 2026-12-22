@@ -20,7 +20,8 @@
       kind word from VN_fnc_vehicleKind and the side. MARKED DETAIL (friendly only, asked for
       by the player's words, see companion/context_slices.py) gives the displayName, crew,
       speed and damage of a marked vehicle, or the family word of a marked object
-      (VN_fnc_objectFamily).
+      (VN_fnc_objectFamily). A marked object's asset name (VN_markedAsset) goes only on the
+      MARKED ASSET line, which the NPC uses to name the thing in its reply. It is never a label.
 
     The report carries no reference tags. Map marks are never named by the NPC: the
     player marks with the T key and says "mark" (companion/commands.py).
@@ -254,6 +255,13 @@ if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind != "groun
             [format ["MARKED: the player marked an object (%1), %2 from you, grid %3, altitude difference %4 m, %5.",
                 VN_markedLabel, _mDir, _mGrid, _mAlt, _mCover]] call _add;
             ["MARKED DETAIL: the marked object is classed as " + ([_m] call VN_fnc_objectFamily) + "."] call _add;
+            // The game's asset name for the object, for the NPC's reply only (prompts.py names it in plain English).
+            // Always sent for an object mark (companion/context_slices.py ALWAYS_LABELS). "unknown" when none was found.
+            if (VN_markedAsset == "") then {
+                ["MARKED ASSET: unknown."] call _add;
+            } else {
+                ["MARKED ASSET: the marked object's asset name is " + VN_markedAsset + "."] call _add;
+            };
         };
     };
 };

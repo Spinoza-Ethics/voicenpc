@@ -16,6 +16,7 @@ VN_target = objNull;
 VN_marked = objNull;
 VN_markedKind = "";
 VN_markedLabel = "";
+VN_markedAsset = "";       // object marks only: the asset name for the NPC's reply (fn_mark); never shown on the mark
 VN_markPos = [0, 0, 0];
 VN_snapRadius = 5;         // a T press snaps to an object this close to the crosshair ray
 // Player facing at key release (fn_pttStop): body direction and camera heading. Used by watch orders.

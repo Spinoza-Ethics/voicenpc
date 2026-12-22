@@ -9,10 +9,12 @@ from __future__ import annotations
 from collections import OrderedDict
 
 from context_slices import ROLE_CIVILIAN, ROLE_SOLDIER
+from phrases import PHRASES
 
+# The text lives in voice.toml under [profiles].
 FALLBACK_PROFILES = {
-    ROLE_SOLDIER: "You have been in the army for a few years and keep your head down. You miss a quiet cup of tea.",
-    ROLE_CIVILIAN: "You run a small place on the edge of town and know everyone's business. You worry about your family.",
+    ROLE_SOLDIER: PHRASES.profiles["soldier"],
+    ROLE_CIVILIAN: PHRASES.profiles["civilian"],
 }
 
 

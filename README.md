@@ -21,7 +21,11 @@ You need Arma 3 (Windows, 64-bit), a microphone, and a free [Gemini API key](htt
 Talk
 ----
 
-Hold Caps Lock, say a squadmate's name or give an order, then let go. You do not need to aim at anyone: the crosshair is not used to pick who you talk to. If you say neither a name nor an order, chat asks "Unrecognized command. Say a squadmate's name, or say squad or team, then a command."
+Hold Caps Lock, say a squadmate's name or give an order, then let go. You do not need to aim at anyone: the crosshair is not used to pick who you talk to. Chat shows "Listening..." while you hold the key.
+
+You do not have to repeat the name every sentence. For one minute after someone answers you, plain questions go to the same person (or to the whole squad, if you talked to the team). For example, after "Miller, what do you see?", you can just say "and what about the enemy?". Saying a new name switches to that person. Orders still go to the squad unless you name someone.
+
+If you say no name, no order, and nobody has answered you in the last minute, chat shows "Unrecognized."
 
 - Start speaking within 3 seconds of pressing. If you say nothing in that time, the press resets: chat shows "Didn't catch that. Press and speak again." Let go and press again.
 - Once you have started speaking, you can keep talking for up to 30 seconds. At 30 seconds your words are sent for an answer, as if you had let go.
@@ -51,6 +55,8 @@ Short orders run instantly, without the AI.
 
 Squadmates start relaxed in AWARE mode with no lasers, flashlights or silencers on their weapons, and they stay quiet (no spoken shouts or call-outs). "Lasers on" or "flashlights on" add them back. "Put away" removes the rail and muzzle attachments and stops the laser from coming back. Lasers and flashlights share the one rail, so "flashlights on" swaps the laser out. "Put away" alone is an order only when you say nothing else.
 
+Almost all the words the companion uses are in one file: `voice.toml`, next to `companion.exe`. That covers what you can say, what the NPC answers back, the rules that shape how the NPC talks, its fixed messages, and how long its replies can be. Open it in Notepad to see the full list. To change a phrase or add one, edit the file, save it, and restart `companion.exe`. Each order has a `[[command]]` block: `phrases` is what you say and `ack` is what the NPC answers. Use lower-case words and write numbers as words ("six", not "6").
+
 Marks
 -----
 
@@ -71,6 +77,8 @@ Voice marks go on your map. Say the word "mark" for every map mark:
 - "clear the marks" removes them all
 
 "Who is that" and "put that on my map" never place a marker.
+
+Ask "what is that?" about a marked object, such as a church, rock or tree, and your squadmate names it when the game gives it a name. If not, they say they can't tell.
 
 Looking and watching
 --------------------
@@ -98,6 +106,7 @@ Troubleshooting
 | Microphone problem | Windows Settings > Privacy & security > Microphone > allow desktop apps. |
 | API key is not valid | Delete `config.json` next to `companion.exe`, then start it again. |
 | Nothing happens | Check `@voicenpc` is ticked in the Launcher Mods tab. |
+| Phrase file error when starting | The message names the line, for example `command 'hold_fire': ...`. Fix that entry in `voice.toml` and start again. |
 
 Good to know
 ------------
@@ -105,7 +114,7 @@ Good to know
 - Speech is turned into text on your PC. Only that text and a short report of what the NPC can see are sent to Google Gemini.
 - The companion keeps your microphone open while it runs, so Windows may show the mic as in use. Close the companion window to release it.
 - Your key is stored in `config.json` next to `companion.exe`. Do not share it.
-- Settings such as the talk key, mark key and the talk timers (`speech_wait_s`, `max_hold_s`, `silence_margin_db`) are in `config.json`.
+- Settings such as the talk key, mark key, the talk timers (`speech_wait_s`, `max_hold_s`, `silence_margin_db`) and how long a conversation stays with one person (`focus_timeout_s`, 60) are in `config.json`.
 - Singleplayer only.
 
 Developers: see [DEVELOPER-README.md](DEVELOPER-README.md).

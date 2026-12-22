@@ -11,4 +11,5 @@
 VN_marked = objNull;
 VN_markedKind = "";
 VN_markedLabel = "";
+VN_markedAsset = "";
 VN_markPos = [0, 0, 0];

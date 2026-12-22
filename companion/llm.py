@@ -15,25 +15,23 @@ from typing import Callable, Sequence
 
 from history import Turn
 from context_slices import is_advice
+from phrases import PHRASES
 from prompts import normalize_relation, system_instruction
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 TIMEOUT_SECONDS = 30
 # Speech length: aim for TARGET chars, never more than HARD. ~4 chars per token,
 # so 120 tokens is about 480 chars and the character limits bite first.
-TARGET_REPLY_CHARS = 240
-HARD_REPLY_CHARS = 320
+TARGET_REPLY_CHARS = PHRASES.reply_target_chars
+HARD_REPLY_CHARS = PHRASES.reply_hard_chars
 MAX_OUTPUT_TOKENS = 120
 # Tactical advice (ADVICE_RULES) gets room for a short plan, still spoken-length.
-ADVICE_TARGET_CHARS = 400
-ADVICE_HARD_CHARS = 520
+ADVICE_TARGET_CHARS = PHRASES.advice_target_chars
+ADVICE_HARD_CHARS = PHRASES.advice_hard_chars
 ADVICE_MAX_OUTPUT_TOKENS = 200
 TEMPERATURE = 0.6
 PROFILE_MAX_TOKENS = 90
-PROFILE_RULES = (
-    "You write short, plain background facts for characters in a war game. "
-    "Output plain text only."
-)
+PROFILE_RULES = PHRASES.prompts.profile_rules
 
 _SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 
@@ -74,9 +72,9 @@ def _open(req: urllib.request.Request, timeout: float) -> tuple[int, bytes]:
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read()
     except urllib.error.URLError as exc:
-        raise GeminiError("Can't reach Gemini. Check your internet connection.") from exc
+        raise GeminiError(PHRASES.replies["gemini_unreachable"]) from exc
     except TimeoutError as exc:
-        raise GeminiError("Gemini took too long to answer. Try again.") from exc
+        raise GeminiError(PHRASES.replies["gemini_timeout"]) from exc
 
 
 def _default_transport(url: str, headers: dict[str, str], body: bytes, timeout: float) -> tuple[int, bytes]:
@@ -92,16 +90,16 @@ def describe_http_error(status: int, raw: bytes, model: str) -> str:
     detail = _error_detail(raw)
     text = raw.decode("utf-8", errors="replace")
     if status in (400, 401, 403) and ("API_KEY_INVALID" in text or "API key not valid" in detail):
-        return "Gemini API key is not valid. Put a working key in config.json."
+        return PHRASES.replies["gemini_key_invalid"]
     if status == 403:
-        return f"Gemini refused this API key: {detail}"
+        return PHRASES.replies["gemini_key_refused"].format(detail=detail)
     if status == 404:
-        return f"Gemini model {model} is not available. Change gemini_model in config.json."
+        return PHRASES.replies["gemini_model_missing"].format(model=model)
     if status == 429:
-        return "Too many requests to Gemini. Wait a minute and try again."
+        return PHRASES.replies["gemini_rate_limited"]
     if status >= 500:
-        return "Gemini is having problems right now. Try again shortly."
-    return f"Gemini returned HTTP {status}: {detail}"
+        return PHRASES.replies["gemini_server_error"]
+    return PHRASES.replies["gemini_http_error"].format(status=status, detail=detail)
 
 
 def check_key(api_key: str, model: str, get: GetTransport | None = None, timeout: float = 15) -> None:
@@ -144,7 +142,7 @@ class GeminiClient:
             contents.append({"role": "user", "parts": [{"text": turn.user}]})
             contents.append({"role": "model", "parts": [{"text": turn.assistant}]})
         situation = context.strip() or "unknown"
-        message = f"SITUATION:\n{situation}\n\nPLAYER SAYS: {user_text}"
+        message = PHRASES.prompts.situation_frame.format(situation=situation, user_text=user_text)
         contents.append({"role": "user", "parts": [{"text": message}]})
         max_tokens = ADVICE_MAX_OUTPUT_TOKENS if advice else MAX_OUTPUT_TOKENS
         return {
@@ -171,12 +169,7 @@ class GeminiClient:
 
     def make_profile(self, name: str, relation: str, role: str) -> str:
         """Ask the model for a short made-up life for one NPC. Raises GeminiError on failure."""
-        prompt = (
-            f"Invent a short life for a non-player character called {name} "
-            f"({relation}, a {role}). Write two or three short sentences: home life, one want, "
-            "and one personality trait. No hobbies, no backstory. "
-            "No names of real people, no markdown."
-        )
+        prompt = PHRASES.prompts.profile_request.format(name=name, relation=relation, role=role)
         body = {
             "systemInstruction": {"parts": [{"text": PROFILE_RULES}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -199,9 +192,9 @@ class GeminiClient:
             parts = data["candidates"][0]["content"]["parts"]
             text = "".join(p.get("text", "") for p in parts).strip()
         except (ValueError, KeyError, IndexError, TypeError) as exc:
-            raise GeminiError("Gemini response had an unexpected shape") from exc
+            raise GeminiError(PHRASES.replies["gemini_bad_shape"]) from exc
         if not text:
-            raise GeminiError("Gemini returned an empty reply")
+            raise GeminiError(PHRASES.replies["gemini_empty_reply"])
         return text
 
     def _scrub(self, text: str) -> str:

@@ -85,6 +85,7 @@ if (Test-Path -LiteralPath $addonSrc) { Remove-Item -LiteralPath $addonSrc -Recu
 New-Item -ItemType Directory -Force -Path (Join-Path $mod "addons"), $addonSrc | Out-Null
 
 Copy-Item -LiteralPath (Join-Path $root "build\exe\companion.exe") -Destination $dist
+Copy-Item -LiteralPath (Join-Path $root "companion\voice.toml") -Destination $dist
 Copy-Item -LiteralPath (Join-Path $root "README.md") -Destination (Join-Path $dist "README.txt")
 Copy-Item -LiteralPath (Join-Path $root "dll\build\vocal_bridge_x64.dll") -Destination $mod
 Copy-Item -LiteralPath (Join-Path $root "mod\config.cpp") -Destination $addonSrc
