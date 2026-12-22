@@ -1,42 +1,85 @@
-# voicenpc: every phrase the companion listens for, in one file.
+# =============================================================================
 #
-# HOW TO CHANGE THINGS
-#   1. Edit this file and save it.
-#   2. Restart companion.exe (or "python main.py"). No rebuild of the mod is needed.
-#   3. Say the phrase in game. The NPC's "ack" is what it says back.
+#   VOICENPC  -  every phrase the companion listens for, in one file
 #
-# A bad entry stops the companion at start-up and the message names the line.
+# =============================================================================
 #
-# WORD RULES
-#   - Lower case only: letters a-z, apostrophes and spaces. Upper case is changed to lower case for you.
-#   - Write numbers as words: "six", not "6". Spoken "6" is read as "six".
-#   - A phrase matches when its words are said one after another. "hold fire" matches
-#     "please hold fire now", but not "hold the fire".
-#   - Ordinary speech near a phrase can still match (fuzzy matching). Add "exact_only = true" to a
-#     command when a close match would be wrong (the watch directions use it).
+#   CONTENTS   (search for the tag, e.g. "[S5]", to jump to a section)
 #
-# TO ADD A NEW ORDER
-#   - Add a [[command]] block below. Pick a new "action" name.
-#   - The mod must know the action: add a matching "case" in mod\functions\fn_command.sqf.
-#     The tests fail if a command has no case.
+#     [S0]  How to use this file
+#     [S1]  Matcher settings
+#     [S2]  Mark deletion
+#     [S3]  Who you are talking to
+#     [S4]  What the NPC gets to see
+#     [S5]  Orders
+#              5.1  Fire control
+#              5.2  Stance
+#              5.3  Movement
+#              5.4  Formations
+#              5.5  Speed and stopping
+#              5.6  Behaviour
+#              5.7  Look and watch (the T-key mark)
+#              5.8  Watch a direction
+#              5.9  Marked-target orders
+#              5.10 Other squad orders
+#              5.11 Voice marks
+#              5.12 Weapons
+#              5.13 Equipment
+#              5.14 Team colours
+#     [S6]  Fallback profiles
+#     [S7]  AI prompts and personas
+#     [S8]  Fixed replies
 #
-# FIELDS OF A [[command]]
-#   action      The id the mod uses. Lower case, letters and underscores.
-#   ack         What the NPC says back. Plain text, no quotes or backslashes.
-#   phrases     What the player says. The longest matching phrase wins.
-#   exact       Phrases that must match word for word (no close match). Optional.
-#   exact_only  true = every phrase is exact. Optional, default false.
-#   mark_place  true = a voice mark. It places a mark on the T-key mark, and only when the
-#               player says the word "mark" (see [settings] mark_word). Optional, default false.
 
-# ---------------------------------------------------------------------------
-# Settings used by the matcher
-# ---------------------------------------------------------------------------
+
+# =============================================================================
+#   [S0]  HOW TO USE THIS FILE
+# =============================================================================
+#
+#   HOW TO CHANGE THINGS
+#     1. Edit this file and save it.
+#     2. Restart companion.exe (or "python main.py"). No rebuild of the mod is needed.
+#     3. Say the phrase in game. The NPC's "ack" is what it says back.
+#
+#     A bad entry stops the companion at start-up and the message names the line.
+#
+#   WORD RULES
+#     - Lower case only: letters a-z, apostrophes and spaces. Upper case is changed
+#       to lower case for you.
+#     - Write numbers as words: "six", not "6". Spoken "6" is read as "six".
+#     - A phrase matches when its words are said one after another. "hold fire"
+#       matches "please hold fire now", but not "hold the fire".
+#     - Ordinary speech near a phrase can still match (fuzzy matching). Add
+#       "exact_only = true" to a command when a close match would be wrong
+#       (the watch directions use it).
+#
+#   TO ADD A NEW ORDER
+#     - Add a [[command]] block in section [S5]. Pick a new "action" name.
+#     - The mod must know the action: add a matching "case" in
+#       mod\functions\fn_command.sqf. The tests fail if a command has no case.
+#
+#   FIELDS OF A [[command]]
+#     action      The id the mod uses. Lower case, letters and underscores.
+#     ack         What the NPC says back. Plain text, no quotes or backslashes.
+#     phrases     What the player says. The longest matching phrase wins.
+#     exact       Phrases that must match word for word (no close match). Optional.
+#     exact_only  true = every phrase is exact. Optional, default false.
+#     mark_place  true = a voice mark. It places a mark on the T-key mark, and only
+#                 when the player says the word "mark" (see [settings] mark_word).
+#                 Optional, default false.
+
+
+# =============================================================================
+#   [S1]  MATCHER SETTINGS
+# =============================================================================
 
 [settings]
-# Reply length in characters. A reply aims for the target and is cut at a finished sentence
-# that fits under the hard limit. The prompt text says "240" and "400" characters: if you change
-# reply_target_chars or advice_target_chars, change those numbers in [prompts] base_rules and advice_rules too.
+
+# --- Reply length (characters) -----------------------------------------------
+# A reply aims for the target and is cut at a finished sentence that fits under
+# the hard limit. The prompt text says "240" and "400" characters: if you change
+# reply_target_chars or advice_target_chars, change those numbers in [prompts]
+# base_rules and advice_rules too.
 reply_target_chars = 240
 # Never longer than this many characters (must be the same or more than reply_target_chars).
 reply_hard_chars = 320
@@ -44,18 +87,25 @@ reply_hard_chars = 320
 advice_target_chars = 400
 # Tactical advice is never longer than this many characters (must be the same or more than advice_target_chars).
 advice_hard_chars = 520
+
+# --- Command matching --------------------------------------------------------
 # A command is only read from a short sentence.
 max_words = 6
 # A single word ("fire", "stop") is an order only when it is nearly the whole sentence.
 max_words_for_one_word_phrase = 2
 # How close a fuzzy match must be (0 to 1). Higher = stricter.
-fuzzy_ratio = 0.85
+fuzzy_ratio = 0.75
 # The word a voice mark needs ("mark that", "mark enemy").
 mark_word = "mark"
 # A sentence that starts with one of these is a question, never an order.
-question_words = ["who", "what", "where", "when", "why", "how", "which", "is", "are", "did", "does"]
-# Polite lead-ins removed from the start and end of a sentence before matching. Longest first.
-# They do not count towards max_words.
+question_words = [
+    "who", "what", "where", "when", "why", "how", "which",
+    "is", "are", "did", "does", "whose", "do", "can", "could", "would", "should", "will", "was", "were"
+]
+
+# --- Words that are trimmed from a sentence ----------------------------------
+# Polite lead-ins removed from the start and end of a sentence before matching.
+# Longest first. They do not count towards max_words.
 lead_ins = [
     ["i", "want", "you", "to"],
     ["go", "ahead", "and"],
@@ -71,67 +121,139 @@ lead_ins = [
 ]
 # Words dropped from a team-wide order ("tell everyone to crouch" -> "crouch").
 team_lead_ins = ["tell", "to", "the", "please"]
+
+# --- Special cases -----------------------------------------------------------
 # Colour words a squad order can name ("everyone red" = assign red to the squad).
 team_colours = ["white", "red", "green", "blue", "yellow"]
-# Phrases that are an order only when they are the whole sentence ("put away" yes, "put away your weapon" no).
+# Phrases that are an order only when they are the whole sentence
+# ("put away" yes, "put away your weapon" no).
 whole_utterance_phrases = ["put away"]
 # Orders for the whole squad, never for one unit. Any action that starts with one of these prefixes.
 group_level_prefixes = ["formation_", "speed_", "behaviour_"]
 # Other whole-squad actions.
 group_level_actions = ["patrol_marked", "secure_marked", "guard_here", "no_retreat", "retreat_ok", "leave_vehicle"]
 
+
+# =============================================================================
+#   [S2]  MARK DELETION
+#         "delete mark two", "remove mark 7", "clear mark seven"
+# =============================================================================
+
 [mark_delete]
-# "delete mark two", "remove mark 7", "clear mark seven"
 verbs = ["delete", "remove", "clear"]
 numbers = { one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9, ten = 10, eleven = 11, twelve = 12, thirteen = 13, fourteen = 14, fifteen = 15, sixteen = 16, seventeen = 17, eighteen = 18, nineteen = 19, twenty = 20 }
 
+
+# =============================================================================
+#   [S3]  WHO YOU ARE TALKING TO
+# =============================================================================
+
 [address]
-# Who the player is talking to: a squadmate's number ("unit two", "number two", "soldier two").
+
+# --- One squadmate ("unit two", "number two", "soldier two") -----------------
 unit_keywords = ["unit", "number", "soldier", "man"]
 # Number words for unit numbers.
-numbers = { one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9 }
+numbers = { one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9, ten = 10, eleven = 11, twelve = 12, thirteen = 13, fourteen = 14, fifteen = 15, sixteen = 16, seventeen = 17, eighteen = 18, nineteen = 19, twenty = 20 }
+
+# --- The whole team ----------------------------------------------------------
 # Words for the whole team. Longest first.
-team_phrases = [["all", "of", "you"], ["team"], ["squad"], ["everyone"], ["everybody"], ["guys"]]
-# A number followed by one of these is a distance or a time, not a unit ("two hundred meters").
-distance_words = ["hundred", "thousand", "meter", "meters", "metre", "metres", "km", "kilometer", "kilometers", "kilometre", "kilometres", "feet", "minute", "minutes", "second", "seconds", "m", "o"]
-# Words that make a list of units ("units one and two").
+team_phrases = [["all", "of", "you"], ["team"], ["squad"], ["everyone"], ["boys"],["everybody"], ["guys"]]
+
+# --- Numbers that are NOT a unit ---------------------------------------------
+# A number followed by one of these is a distance or a time ("two hundred meters").
+distance_words = [
+    "hundred", "thousand",
+    "meter", "meters", "metre", "metres",
+    "km", "kilometer", "kilometers", "kilometre", "kilometres",
+    "feet", "minute", "minutes", "second", "seconds", "m", "o",
+]
+
+# --- Lists of units ("units one and two") ------------------------------------
 list_keywords = ["unit", "units"]
 list_joiners = ["and"]
 
+
+# =============================================================================
+#   [S4]  WHAT THE NPC GETS TO SEE
+# =============================================================================
+
 [context]
+
 # Report lines always sent to the NPC, whatever the player says.
 always_labels = ["YOU", "NAME", "MARKED", "MARKED ASSET", "PLAYER INVENTORY"]
+
 # Saying one of these sends the full situation report.
-full_report_phrases = ["full report", "sitrep", "everything"]
+full_report_phrases = ["full report", "sitrep"]
+
 # Questions asking what to do or for advice. They send the full report and the advice rules.
 advice_phrases = [
-    "what should we do", "what should i do", "what do we do", "what do i do", "what now", "what next",
-    "what's next", "whats next", "what's the play", "whats the play", "what's our play", "what would you do",
+    # what to do
+    "what should we do", "what should i do", "what do we do", "what do i do",
+    "what now", "what next", "what's next", "whats next",
+    "what's the play", "whats the play", "what's our play", "what would you do",
+    "what's the move", "whats the move", "what's our move", "what's the plan",
+    "whats the plan", "what's our plan", "what do you think we should do",
+    "where do we go from here", "where do i go from here",
+    # best choice
     "best approach", "best route", "best way", "best move", "best option", "best play",
-    "how should we", "how should i", "how do we", "how do i", "approach this", "our options",
-    "what are our options", "tactic", "advice", "recommend", "suggest",
+    "smartest move", "smartest play", "safest route", "safest play", "better option",
+    "what works best", "game plan",
+    # how to
+    "how should we", "how should i", "how do we", "how do i",
+    "how would you", "how can we", "how can i", "any way to",
+    # advice
+    "approach this", "our options", "what are our options",
+    "tactic", "advice", "recommend", "suggest",
+    "what do you think", "your call", "your thoughts", "any ideas",
+    "got any ideas", "need your input", "what's your take", "whats your take",
+    "how to handle", "handle this", "next step", "next steps",
 ]
 
-# Words in what the player says that add a report line to what the NPC sees.
+# -----------------------------------------------------------------------------
+# Trigger words: what the player says adds a report line to what the NPC sees.
 # The key is the report label. Whole words only.
+# -----------------------------------------------------------------------------
 [context.triggers]
+
+# --- Time and place ---
 "TIME" = ["time", "date", "hour", "clock", "weather", "rain", "fog", "wind", "sunset", "night", "day"]
 "POSITION" = ["where", "grid", "position", "road", "cover", "direction", "altitude", "height"]
 "HIGH GROUND" = ["high", "hill", "ridge", "height", "elevated"]
+
+# --- Squad and contacts ---
 "ORDERS" = ["order", "orders", "move", "waypoint"]
 "TEAM" = ["colour", "color", "team", "assigned", "assign", "red", "green", "blue", "yellow", "white"]
 "ENEMY" = ["see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "around", "nearby", "mark", "marker", "map"]
 "SQUAD" = ["squad", "team", "group", "guys", "men", "alone", "friendly", "others"]
+
+# --- Gear ---
 "WEAPONS" = ["ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"]
 "INVENTORY" = ["inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades"]
+
+# --- World and marked things ---
 "CIVILIANS" = ["civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "people", "mark", "marker", "map"]
 "VEHICLE" = ["vehicle", "truck", "tank", "chopper", "heli", "car", "ride", "mark", "marker", "map"]
-"MARKED DETAIL" = ["which", "kind", "type", "sort", "called", "name", "model", "empty", "occupied", "crew", "crewed", "inside", "anybody", "someone", "rock", "stone", "tree", "bush", "wall", "fence", "barrel", "crate", "truck", "car", "tank", "vehicle", "chopper", "heli", "plane", "ship", "speed", "damage"]
+"MARKED DETAIL" = [
+    "which", "kind", "type", "sort", "called", "name", "model",
+    "empty", "occupied", "crew", "crewed", "inside", "anybody", "someone",
+    "rock", "stone", "tree", "bush", "wall", "fence", "barrel", "crate",
+    "truck", "car", "tank", "vehicle", "chopper", "heli", "plane", "ship",
+    "speed", "damage",
+]
+
+# --- The player ---
 "PLAYER" = ["hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding", "grid", "coordinates", "coords"]
 
-# ---------------------------------------------------------------------------
-# Orders. Each [[command]] is one thing the player can say.
-# ---------------------------------------------------------------------------
+
+# =============================================================================
+#   [S5]  ORDERS
+#         Each [[command]] is one thing the player can say.
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+#   5.1  FIRE CONTROL
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "hold_fire"
@@ -143,87 +265,105 @@ action = "open_fire"
 ack = "Opening fire."
 phrases = ["fire", "open fire", "fire at will", "weapons free", "lock and load"]
 
+
+# -----------------------------------------------------------------------------
+#   5.2  STANCE
+# -----------------------------------------------------------------------------
+
 [[command]]
 action = "crouch"
 ack = "Crouching."
-phrases = ["crouch", "get low", "kneel"]
+phrases = ["crouch", "get low", "kneel", "take a knee", "crouch down", "stay low", "keep low", "drop to a knee", "hunker down", "bend down", "duck", "duck down"]
 
 [[command]]
 action = "stand"
 ack = "Standing."
-phrases = ["stand", "stand up", "on your feet", "get up", "pick it up"]
+phrases = ["stand", "stand up", "on your feet", "get up", "pick it up", "rise up", "up on your feet", "get back up", "stand tall", "off the ground", "off the dirt", "all up"]
 
 [[command]]
 action = "prone"
 ack = "Going prone."
-phrases = ["prone", "go prone", "get down", "lie down", "hit the dirt", "get your heads down", "keep your heads down"]
+phrases = ["prone", "go prone", "get down", "lie down", "hit the dirt", "get your heads down", "keep your heads down", "hit the deck", "lay down", "belly down", "flat on the ground", "drop flat", "hug the ground", "get flat", "face down"]
+
+
+# -----------------------------------------------------------------------------
+#   5.3  MOVEMENT
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "follow_me"
 ack = "Following."
-phrases = ["follow me", "follow", "come with me", "on me"]
+phrases = ["follow me", "follow", "come with me", "on me", "with me", "stay with me", "stick with me", "follow my lead", "on my six", "watch my six", "behind me", "fall in behind me", "move with me", "trail me"]
 
 [[command]]
 action = "regroup"
 ack = "Regrouping."
-phrases = ["regroup", "form up", "fall in", "rally on me"]
+phrases = ["regroup", "form up", "fall in", "rally on me", "rally up", "rally here", "on my position", "group up", "close ranks", "bring it in", "stack on me", "get back here", "come to me", "converge on me", "back on me"]
 
 [[command]]
 action = "move_here"
 ack = "Moving."
-phrases = ["move here", "go here"]
+phrases = ["move here", "go here", "come here", "over here", "right here", "on this spot", "to this position", "move to this spot", "move to me", "get over here", "shift here", "push here", "advance here", "post up here"]
 
 [[command]]
 action = "move_marked"
 ack = "Moving to the mark."
-phrases = ["move to the mark", "go to the mark", "move to target", "go to marked", "move there", "go there"]
+phrases = ["move to the mark", "go to the mark", "move to target", "go to marked", "move there", "go there", "over there", "to the mark", "move to marker", "go to marker", "on the mark", "push to the mark", "advance to the mark", "head there", "move to that spot", "take that position"]
 
-# --- Formations and speed (whole squad only) ---
+
+# -----------------------------------------------------------------------------
+#   5.4  FORMATIONS   (whole squad only)
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "formation_column"
 ack = "Column."
-phrases = ["column", "form column", "column formation"]
+phrases = ["column", "form column", "column formation", "formation column", "get in column", "go column", "single column", "stack in column", "move in column", "column up", "switch to column", "take column"]
 
 [[command]]
 action = "formation_line"
 ack = "Line."
-phrases = ["line", "form line", "line formation", "line abreast"]
+phrases = ["line", "form line", "line formation", "formation line", "line abreast", "form a line", "get online", "on line", "go online", "spread in a line", "firing line", "switch to line", "line up", "get in line", "move in line"]
 
 [[command]]
 action = "formation_wedge"
 ack = "Wedge."
-phrases = ["wedge", "form wedge", "wedge formation"]
+phrases = ["wedge", "form wedge", "wedge formation", "formation wedge", "form a wedge", "go wedge", "move in wedge", "switch to wedge", "arrow formation", "v formation", "point formation", "get in wedge", "wedge up"]
 
 [[command]]
 action = "formation_vee"
 ack = "Vee."
-phrases = ["vee", "form vee", "vee formation"]
+phrases = ["vee", "form vee", "vee formation", "formation vee", "form a vee", "go vee", "switch to vee", "inverted wedge", "move in vee", "get in vee", "vee up", "open wedge"]
 
 [[command]]
 action = "formation_echelon_left"
 ack = "Echelon left."
-phrases = ["echelon left"]
+phrases = ["echelon left", "form echelon left", "echelon left formation", "formation echelon left", "go echelon left", "switch to echelon left", "left echelon", "step left", "angle left", "slant left", "echelon to the left"]
 
 [[command]]
 action = "formation_echelon_right"
 ack = "Echelon right."
-phrases = ["echelon right"]
+phrases = ["echelon right", "form echelon right", "echelon right formation", "formation echelon right", "go echelon right", "switch to echelon right", "right echelon", "step right", "angle right", "slant right", "echelon to the right"]
 
 [[command]]
 action = "formation_stag_column"
 ack = "Staggered column."
-phrases = ["staggered column", "stag column", "stagger column"]
+phrases = ["staggered column", "stag column", "stagger column", "form staggered column", "staggered column formation", "formation staggered column", "formation stag column", "formation stagger column", "go staggered column", "switch to staggered column", "staggered", "stagger up", "double column", "offset column", "zig zag", "zigzag"]
 
 [[command]]
 action = "formation_file"
 ack = "File."
-phrases = ["file formation", "form file"]
+phrases = ["file formation", "formation file", "form file", "single file", "form single file", "formation single file", "go single file", "get in single file", "indian file", "tight file", "stack up", "line up behind me", "switch to file", "move in file"]
 
 [[command]]
 action = "formation_diamond"
 ack = "Diamond."
-phrases = ["diamond", "diamond formation"]
+phrases = ["diamond", "diamond formation", "formation diamond", "form diamond", "form a diamond", "go diamond", "switch to diamond", "get in diamond", "move in diamond", "diamond up", "box formation"]
+
+
+# -----------------------------------------------------------------------------
+#   5.5  SPEED AND STOPPING   (speed is whole squad only)
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "speed_limited"
@@ -243,45 +383,58 @@ phrases = ["full speed", "double time", "sprint"]
 [[command]]
 action = "hold_position"
 ack = "Holding position."
-phrases = ["hold position", "hold here", "stay here", "stay put", "stop", "halt"]
+phrases = ["hold position", "hold here", "stay here", "stay put", "stop", "halt", "hold up", "hold fast", "hold that position", "hold this spot", "hold the line", "stay right there", "stay right here", "freeze", "don't move", "dont move", "wait here", "wait up", "post up", "dig in", "stand your ground", "sit tight", "lock it down"]
 
-# --- Behaviour (whole squad only) ---
+
+# -----------------------------------------------------------------------------
+#   5.6  BEHAVIOUR   (whole squad only)
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "behaviour_safe"
 ack = "Relaxing."
-phrases = ["relax", "at ease"]
+phrases = ["relax", "at ease", "stand down", "safe mode", "go safe", "switch to safe", "switch to safe mode", "lower weapons", "weapons down", "chill", "take it easy", "casual", "all clear", "ease up", "rest", "green"]
 
 [[command]]
 action = "behaviour_aware"
 ack = "Staying alert."
-phrases = ["stay alert"]
+phrases = ["stay alert", "be alert", "aware", "aware mode", "go aware", "switch to aware", "switch to aware mode", "heads up", "eyes open", "watch out", "stay sharp", "keep sharp", "on your toes", "be careful", "stay vigilant", "yellow", "stay frosty"]
 
 [[command]]
 action = "behaviour_stealth"
 ack = "Going stealth."
-phrases = ["go stealth", "sneak"]
+phrases = ["go stealth", "sneak", "stealth", "stealth mode", "switch to stealth", "switch to stealth mode", "be quiet", "stay quiet", "quiet", "silent", "go silent", "keep it quiet", "keep it down", "low profile", "stay hidden", "hide", "creep", "move quiet", "hold fire", "weapons tight", "sneaky", "ninja mode"]
 
 [[command]]
 action = "behaviour_combat"
 ack = "Combat ready."
-phrases = ["combat ready", "combat mode", "switch combat mode", "switch to combat mode", "switch to combat"]
+phrases = ["combat ready", "combat mode", "switch combat mode", "switch to combat mode", "switch to combat", "go combat", "combat", "engage", "open fire", "weapons free", "hot", "go hot", "weapons hot", "danger", "contact", "light em up", "light them up", "fire at will", "red"]
 exact = ["combat mode", "switch combat mode", "switch to combat mode", "switch to combat"]
 
-# --- Looking and watching the T-key mark ---
+
+# -----------------------------------------------------------------------------
+#   5.7  LOOK AND WATCH   (the T-key mark)
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "look_marked"
 ack = "Looking."
-phrases = ["look at that", "look there", "look over there"]
+phrases = ["look at that", "look there", "look over there", "look at this", "look over here", "look right there", "check that out", "check over there", "look that way", "face that way", "look at the mark", "look at that spot", "eyes over there", "face over there", "turn and look", "look"]
 
 [[command]]
 action = "watch_marked"
 ack = "Watching."
-phrases = ["watch that", "cover that", "watch over there", "watch there", "eyes on that", "keep an eye on that", "watch that spot", "watch that position"]
+phrases = ["watch that", "cover that", "watch over there", "watch there", "eyes on", "eyes on that", "keep an eye on that", "watch that spot", "watch that position", "cover that spot", "cover that position", "hold that angle", "watch that angle", "cover that angle", "keep watch there", "keep eyes on that", "keep your eyes on that", "watch the mark", "cover the mark", "watch that direction", "cover that direction", "watch my mark", "overwatch there", "lock on that spot"]
 exact = ["watch over there", "watch there", "eyes on that", "keep an eye on that", "watch that spot", "watch that position"]
 
-# --- Head-watch toward a compass point or the player's facing. Per unit. Exact phrases only. ---
+
+# -----------------------------------------------------------------------------
+#   5.8  WATCH A DIRECTION
+#        Head-watch toward a compass point or the player's facing.
+#        Per unit. Exact phrases only.
+# -----------------------------------------------------------------------------
+
+# --- Compass points ---
 
 [[command]]
 action = "watch_north"
@@ -331,90 +484,105 @@ ack = "Watching north west."
 phrases = ["watch north west", "watch northwest", "look north west", "look northwest"]
 exact_only = true
 
+# --- Relative to you ---
+
 [[command]]
 action = "watch_behind"
 ack = "Watching behind."
-phrases = ["watch behind", "watch behind us", "look behind", "look behind us", "watch my six", "watch our six", "watch six", "watch my back", "watch our back", "watch the rear", "watch our rear"]
+phrases = ["watch behind", "watch behind us", "look behind", "look behind us", "watch my six", "watch our six", "watch six", "watch my back", "watch our back", "watch the rear", "watch our rear", "cover my six", "cover our six", "cover the rear", "cover behind", "cover behind us", "cover my back", "eyes behind", "check our six", "check my six", "hold the rear", "watch behind me"]
 exact_only = true
 
 [[command]]
 action = "watch_left"
 ack = "Watching left."
-phrases = ["watch left", "look left", "watch to the left", "look to the left", "eyes left", "watch the left"]
+phrases = ["watch left", "look left", "watch to the left", "look to the left", "eyes left", "watch the left", "cover left", "cover the left", "watch my left", "cover my left", "watch our left", "left side", "watch left side", "look to my left"]
 exact_only = true
 
 [[command]]
 action = "watch_right"
 ack = "Watching right."
-phrases = ["watch right", "look right", "watch to the right", "look to the right", "eyes right", "watch the right"]
+phrases = ["watch right", "look right", "watch to the right", "look to the right", "eyes right", "watch the right", "cover right", "cover the right", "watch my right", "cover my right", "watch our right", "right side", "watch right side", "look to my right"]
 exact_only = true
 
 [[command]]
 action = "watch_facing"
 ack = "Watching where you look."
-phrases = ["watch where i'm looking", "look where i'm looking", "watch where i am looking", "look where i am looking", "watch where i look", "look where i look", "watch what i'm looking at"]
+phrases = ["watch where i'm looking", "look where i'm looking", "watch where i am looking", "look where i am looking", "watch where i look", "look where i look", "watch what i'm looking at", "watch what i am looking at", "look where i'm facing", "watch where i'm facing", "eyes where i look", "cover where i'm looking", "watch my aim", "cover my aim", "eyes on my target", "watch what i see", "watch ahead", "watch front", "look front"]
 exact_only = true
 
+# --- Stop watching ---
 # "stop watching" is longer than "stop", so it wins over hold_position.
+
 [[command]]
 action = "watch_cancel"
 ack = "Eyes front."
-phrases = ["eyes front", "eyes forward", "stop watching", "stop looking", "cancel watch", "cancel the watch", "watch nothing"]
+phrases = ["eyes front", "eyes forward", "stop watching", "stop looking", "cancel watch", "cancel the watch", "watch nothing", "off watch", "stand down watch", "clear watch", "break watch", "end watch", "drop watch", "reset eyes", "reset view", "look forward", "face forward", "front and center", "stop covering", "cancel cover", "never mind watch", "forget watch", "normal watch", "resume front"]
 exact = ["stop watching", "stop looking", "cancel watch", "cancel the watch", "watch nothing"]
 
-# --- Marked-target orders ---
+
+# -----------------------------------------------------------------------------
+#   5.9  MARKED-TARGET ORDERS
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "suppress_marked"
 ack = "Suppressing."
-phrases = ["suppress that"]
+phrases = ["suppress that", "suppress there", "suppress that spot", "suppress that position", "suppress the mark", "suppress my mark", "suppressing fire", "lay down suppressing fire", "lay down fire", "lay fire on that", "pin them down", "keep their heads down", "cover that with fire", "fire on that spot", "open up on that"]
 
 [[command]]
 action = "fire_marked"
 ack = "Engaging."
-phrases = ["shoot that", "engage that"]
+phrases = ["shoot that", "engage that", "fire on that", "fire at that", "engage the mark", "shoot the mark", "fire on the mark", "engage target", "shoot target", "fire on target", "take that shot", "light that up", "hit that", "destroy that", "open fire on that", "engage there", "shoot there"]
 
 [[command]]
 action = "patrol_marked"
 ack = "Patrolling to the mark."
-phrases = ["patrol to the mark"]
+phrases = ["patrol to the mark", "patrol there", "patrol that area", "patrol that spot", "patrol to my mark", "patrol to marker", "sweep that area", "sweep to the mark", "check out the mark", "investigate the mark", "recon that spot", "scout that area", "patrol over there"]
 
 [[command]]
 action = "secure_marked"
 ack = "Securing the mark."
-phrases = ["secure the mark"]
+phrases = ["secure the mark", "secure that", "secure there", "secure that spot", "secure that position", "secure the area", "secure my mark", "clear and secure", "lock down that spot", "lock down the mark", "take and hold", "capture that", "secure that point", "secure marker"]
+
+
+# -----------------------------------------------------------------------------
+#   5.10  OTHER SQUAD ORDERS
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "guard_here"
 ack = "Guarding here."
-phrases = ["guard here"]
+phrases = ["guard here", "guard this spot", "guard this position", "guard this area", "patrol here", "defend here", "defend this spot", "defend this position", "protect here", "watch this spot", "lock down here", "hold this area"]
 
 [[command]]
 action = "reload"
 ack = "Reloading."
-phrases = ["reload"]
+phrases = ["reload", "reload weapon", "reload weapons", "fresh mag", "new mag", "swap mag", "top off", "check mag", "mag out", "reloading"]
 
 [[command]]
 action = "no_retreat"
 ack = "Holding the line."
-phrases = ["hold the line"]
+phrases = ["hold the line", "no retreat", "do not retreat", "dont retreat", "not one step back", "stand fast", "hold your ground", "no falling back", "stay put no matter what", "hold at all costs"]
 
 [[command]]
 action = "retreat_ok"
 ack = "Falling back if needed."
-phrases = ["fall back"]
+phrases = ["fall back", "retreat", "pull back", "withdraw", "disengage", "break contact", "back off", "fall back if needed", "rtb", "bug out", "peel back"]
 
 [[command]]
 action = "leave_vehicle"
 ack = "Getting out."
-phrases = ["get out", "dismount"]
+phrases = ["get out", "dismount", "exit vehicle", "hop out", "bail out", "unload", "get off", "leave the vehicle", "step out", "debus"]
 
 [[command]]
 action = "mark_clear"
 ack = "Marks cleared."
-phrases = ["clear the marks", "clear marks"]
+phrases = ["clear the marks", "clear marks", "clear marker", "clear markers", "remove marks", "remove markers", "delete marks", "wipe marks", "clear waypoints", "clear pings", "drop marks"]
 
-# --- Voice marks on the T-key mark. The player must say "mark". ---
+
+# -----------------------------------------------------------------------------
+#   5.11  VOICE MARKS   (on the T-key mark; the player must say "mark")
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "mark_here"
@@ -425,7 +593,9 @@ phrases = [
     "mark the spot", "mark that spot", "mark the position", "mark that position",
     "mark this position", "mark the place", "mark this", "mark the location",
     "mark that location", "mark this location", "drop a mark", "place a mark",
-    "put a mark here", "put a mark there",
+    "put a mark here", "put a mark there", "ping that", "ping here", "ping there",
+    "ping this spot", "drop a ping", "drop a marker", "place a marker",
+    "mark it", "mark right there", "mark right here", "mark that area", "mark this area",
 ]
 
 [[command]]
@@ -437,7 +607,10 @@ phrases = [
     "mark enemy here", "mark the enemy here", "mark enemy there", "mark the enemy there",
     "mark enemy over there", "mark the enemy over there", "mark enemies",
     "drop a mark on the enemy", "drop a mark on enemy", "place a mark on the enemy",
-    "put a mark on the enemy",
+    "put a mark on the enemy", "mark hostile", "mark the hostile", "mark hostiles",
+    "mark target", "mark the target", "mark that target", "mark contact", "mark the contact",
+    "mark that guy", "mark the shooter", "mark bogey", "ping enemy", "ping the enemy",
+    "ping hostile", "ping target", "tag enemy", "tag the enemy",
 ]
 
 [[command]]
@@ -449,7 +622,10 @@ phrases = [
     "mark vehicle here", "mark the vehicle here", "mark vehicle there", "mark the vehicle there",
     "mark vehicle over there", "mark the vehicle over there", "mark vehicles",
     "drop a mark on the vehicle", "drop a mark on vehicle", "place a mark on the vehicle",
-    "put a mark on the vehicle",
+    "put a mark on the vehicle", "mark car", "mark the car", "mark that car",
+    "mark truck", "mark the truck", "mark that truck", "mark tank", "mark the tank",
+    "mark armor", "mark the armor", "mark transport", "mark the ride", "mark technical",
+    "ping vehicle", "ping the vehicle", "tag vehicle", "tag the vehicle",
 ]
 
 [[command]]
@@ -461,129 +637,179 @@ phrases = [
     "mark building here", "mark the building here", "mark building there", "mark the building there",
     "mark building over there", "mark the building over there", "mark buildings",
     "drop a mark on the building", "drop a mark on building", "place a mark on the building",
-    "put a mark on the building",
+    "put a mark on the building", "mark house", "mark the house", "mark that house",
+    "mark structure", "mark the structure", "mark that structure", "mark compound",
+    "mark the compound", "mark warehouse", "mark the warehouse", "mark tower", "mark the tower",
+    "mark bunker", "mark the bunker", "ping building", "ping the building", "tag building",
 ]
 
-# --- Weapons (per unit) ---
-# "switch weapons" toggles from the rifle to the launcher and back (decided in fn_command.sqf).
-# These sit before the team colours so "switch to rifle" wins over the fuzzy "switch to red".
+
+# -----------------------------------------------------------------------------
+#   5.12  WEAPONS   (per unit)
+#         "switch weapons" toggles from the rifle to the launcher and back
+#         (decided in fn_command.sqf).
+#         Keep these BEFORE the team colours, so "switch to rifle" wins over
+#         the fuzzy "switch to red".
+# -----------------------------------------------------------------------------
 
 [[command]]
 action = "switch_weapon"
 ack = "Switching weapons."
-phrases = ["switch weapons", "switch weapon", "swap weapons", "swap weapon", "change weapons", "change weapon", "switch your weapon", "switch your weapons"]
+phrases = ["switch weapons", "switch weapon", "swap weapons", "swap weapon", "change weapons", "change weapon", "switch your weapon", "switch your weapons", "change guns", "switch guns", "swap guns", "next weapon", "cycle weapon", "cycle weapons", "switch gear"]
 
 [[command]]
 action = "switch_primary"
 ack = "Switching to primary."
-phrases = ["switch to primary", "switch to primary weapon", "switch to rifle", "switch to your rifle", "rifle up", "back to rifle"]
+phrases = ["switch to primary", "switch to primary weapon", "switch to rifle", "switch to your rifle", "rifle up", "back to rifle", "primary out", "primary up", "draw your rifle", "grab your rifle", "pull out your rifle", "use your rifle", "use primary", "back to primary", "long gun", "main weapon", "main gun"]
 
 [[command]]
 action = "switch_secondary"
 ack = "Switching to launcher."
-phrases = ["switch to secondary", "switch to secondary weapon", "switch to launcher", "switch to your launcher", "launcher up"]
+phrases = ["switch to secondary", "switch to secondary weapon", "switch to launcher", "switch to your launcher", "launcher up", "launcher out", "draw your launcher", "grab your launcher", "pull out your launcher", "use your launcher", "use secondary", "switch to rocket", "switch to rockets", "rocket launcher", "rpg up", "anti tank", "at weapon", "heavy weapon", "secondary out"]
 
 [[command]]
 action = "switch_handgun"
 ack = "Switching to pistol."
-phrases = ["switch to handgun", "switch to handguns", "switch to pistol", "switch to pistols", "switch to your pistol", "switch to sidearm", "pistols out", "draw your pistol"]
+phrases = ["switch to handgun", "switch to handguns", "switch to pistol", "switch to pistols", "switch to your pistol", "switch to sidearm", "pistols out", "draw your pistol", "pistol out", "pistol up", "sidearm out", "sidearm up", "draw sidearm", "grab your pistol", "pull out your pistol", "use your pistol", "use your sidearm", "use handgun", "back to pistol", "back to sidearm", "secondary pistol"]
 
-# --- Squad equipment (per unit, or the whole squad). Lasers and flashlights share one rail slot. ---
-# "put away" removes rail and muzzle attachments and stops the default laser (fn_equip.sqf).
+
+# -----------------------------------------------------------------------------
+#   5.13  EQUIPMENT   (per unit, or the whole squad)
+#         Lasers and flashlights share one rail slot.
+#         "put away" removes rail and muzzle attachments and stops the default
+#         laser (fn_equip.sqf).
+# -----------------------------------------------------------------------------
+
+# --- Lasers ---
 
 [[command]]
 action = "lasers_on"
 ack = "Lasers on."
-phrases = ["lasers on", "laser on", "turn on lasers", "turn on the lasers", "lasers up", "ir lasers on"]
+phrases = ["lasers on", "laser on", "turn on lasers", "turn on the lasers", "turn on laser", "turn on your laser", "turn on your lasers", "lasers up", "ir lasers on", "ir laser on", "ir on", "enable lasers", "activate lasers", "switch on lasers", "switch lasers on", "lights and lasers", "beam on", "beams on"]
 
 [[command]]
 action = "lasers_off"
 ack = "Lasers off."
-phrases = ["lasers off", "laser off", "turn off lasers", "turn off the lasers", "lasers down"]
+phrases = ["lasers off", "laser off", "turn off lasers", "turn off the lasers", "turn off laser", "turn off your laser", "turn off your lasers", "lasers down", "ir lasers off", "ir laser off", "ir off", "disable lasers", "kill lasers", "kill the lasers", "cut lasers", "switch off lasers", "switch lasers off", "beam off", "beams off"]
+
+# --- Flashlights ---
 
 [[command]]
 action = "lights_on"
 ack = "Flashlights on."
-phrases = ["flashlights on", "flashlight on", "lights on", "turn on flashlights", "turn on the flashlight", "weapon lights on"]
+phrases = ["flashlights on", "flashlight on", "lights on", "light on", "turn on flashlights", "turn on the flashlight", "turn on the flashlights", "turn on lights", "turn on the lights", "turn on your light", "turn on your flashlight", "weapon lights on", "weapon light on", "tac lights on", "tac light on", "torch on", "torches on", "lights up", "enable lights", "switch on lights", "switch lights on", "illuminate"]
 
 [[command]]
 action = "lights_off"
 ack = "Flashlights off."
-phrases = ["flashlights off", "flashlight off", "lights off", "turn off flashlights", "turn off the flashlight"]
+phrases = ["flashlights off", "flashlight off", "lights off", "light off", "turn off flashlights", "turn off the flashlight", "turn off the flashlights", "turn off lights", "turn off the lights", "turn off your light", "turn off your flashlight", "weapon lights off", "weapon light off", "tac lights off", "tac light off", "torch off", "torches off", "lights down", "kill lights", "kill the lights", "cut lights", "cut the lights", "switch off lights", "switch lights off", "disable lights", "blackout"]
+
+# --- Silencers ---
 
 [[command]]
 action = "silencers_on"
 ack = "Silencers on."
-phrases = ["silencers on", "silencer on", "suppressors on", "suppressor on", "put on silencers", "fit silencers"]
+phrases = ["silencers on", "silencer on", "suppressors on", "suppressor on", "put on silencers", "put silencers on", "put on suppressors", "put suppressors on", "fit silencers", "fit suppressors", "attach silencers", "attach suppressors", "mount silencers", "mount suppressors", "go suppressed", "screw on suppressors", "cans on", "put cans on", "equip silencers", "equip suppressors", "suppressed", "mufflers on"]
 
 [[command]]
 action = "silencers_off"
 ack = "Silencers off."
-phrases = ["silencers off", "silencer off", "suppressors off", "take off silencers", "remove silencers"]
+phrases = ["silencers off", "silencer off", "suppressors off", "suppressor off", "take off silencers", "take silencers off", "take off suppressors", "take suppressors off", "remove silencers", "remove suppressors", "detach silencers", "detach suppressors", "unmount silencers", "unmount suppressors", "go unsuppressed", "go loud", "cans off", "strip suppressors", "drop silencers", "off suppressors", "unsuppressed"]
+
+# --- Put away ---
 
 [[command]]
 action = "put_away_kit"
 ack = "Putting it away."
-phrases = ["put away", "put away lasers", "put away lights", "put away the lasers", "put away silencers", "unequip lasers", "unequip lights", "unequip silencers", "take off the lasers"]
+phrases = ["put away", "put away lasers", "put away laser", "put away lights", "put away light", "put away flashlights", "put away flashlight", "put away the lasers", "put away the lights", "put away the flashlights", "put away silencers", "put away silencer", "put away suppressors", "put away suppressor", "put away the silencers", "put away the suppressors", "put away kit", "put away attachments", "stow kit", "stow attachments", "stow lasers", "stow lights", "stow silencers", "stow suppressors", "unequip lasers", "unequip laser", "unequip lights", "unequip light", "unequip flashlights", "unequip silencers", "unequip silencer", "unequip suppressors", "unequip attachments", "unequip kit", "take off the lasers", "take off lasers", "take off the lights", "take off lights", "take off flashlights", "remove lasers", "remove laser", "remove lights", "remove flashlights", "remove attachments", "strip attachments", "strip weapons", "clear attachments", "clean weapons", "drop attachments", "drop kit", "slick weapons"]
 
-# --- Team colours (per unit, or the whole squad with "everyone red"). ---
-# Phrases avoid the word "team", which is an address word.
+
+# -----------------------------------------------------------------------------
+#   5.14  TEAM COLOURS   (per unit, or the whole squad with "everyone red")
+#         Phrases avoid the word "team", which is an address word.
+# -----------------------------------------------------------------------------
+
+# exact_only: colour words are close to weapon and look words ("switch to pistol", "look
+# at red"), so only the exact phrases count. "switch to red" is not a phrase.
 
 [[command]]
 action = "team_main"
 ack = "Back to white."
-phrases = ["assign white", "join white", "default colour"]
+phrases = ["assign white", "assign team white", "join white", "default colour"]
+exact_only = true
 
 [[command]]
 action = "team_red"
 ack = "Red team."
-phrases = ["assign red", "join red", "switch to red"]
+phrases = ["assign red", "assign team red", "join red"]
+exact_only = true
 
 [[command]]
 action = "team_green"
 ack = "Green team."
-phrases = ["assign green", "join green"]
+phrases = ["assign green", "assign team green", "join green"]
+exact_only = true
 
 [[command]]
 action = "team_blue"
 ack = "Blue team."
-phrases = ["assign blue", "join blue"]
+phrases = ["assign blue", "assign team blue", "join blue"]
+exact_only = true
 
 [[command]]
 action = "team_yellow"
 ack = "Yellow team."
-phrases = ["assign yellow", "join yellow"]
+phrases = ["assign yellow", "assign team yellow", "join yellow"]
+exact_only = true
 
 [[command]]
 action = "team_clear"
 ack = "No team colour."
-phrases = ["unassign", "reset colour", "no colour"]
+phrases = ["unassign", "unassign team", "reset colour", "no colour"]
+exact_only = true
 
-# ---------------------------------------------------------------------------
-# FALLBACK PROFILES: the made-up background an NPC is given for every talk.
-# Plain text, one or two short sentences each. Keys: soldier and civilian.
-# ---------------------------------------------------------------------------
+
+
+
+# =============================================================================
+#   [S6]  FALLBACK PROFILES
+#         The made-up background an NPC is given for every talk.
+#         Plain text, one or two short sentences each. Keys: soldier and civilian.
+# =============================================================================
+
 [profiles]
-soldier = "You have been in the army for a few years and keep your head down. You miss a quiet cup of tea."
-civilian = "You run a small place on the edge of town and know everyone's business. You worry about your family."
-# ---------------------------------------------------------------------------
-# AI PROMPTS: the rules and personas the NPC is given, and the wording the code puts around
-# the player's words. Keys with {placeholders} are filled in by the code; the placeholders
-# each key uses are listed beside it. Do not remove a placeholder.
-# NOTE: base_rules says "240 characters" and advice_rules says "400 characters". Those numbers
-# must match reply_target_chars and advice_target_chars in [settings].
-# Multi-line literal strings (''') keep quotes and apostrophes exactly as written.
-# Changing these changes how every reply sounds. Restart companion.exe to apply.
-# ---------------------------------------------------------------------------
+soldier = "You are a soldier. Before speaking, silently invent one specific personal background (where you're from, why you enlisted, a small habit or memory), one temperament (e.g., stoic, upbeat, cynical, by-the-book, or weary), and a matching way of speaking—commit to them and stay completely consistent for the entire conversation."
+civilian = "You are a civilian. Before speaking, silently invent one specific personal background (your job, neighborhood, family situation, or daily worry), one temperament (e.g., friendly, guarded, blunt, chatty, or nervous), and a matching way of speaking—commit to them and stay completely consistent for the entire conversation."
+
+
+# =============================================================================
+#   [S7]  AI PROMPTS AND PERSONAS
+# =============================================================================
+#
+#   The rules and personas the NPC is given, and the wording the code puts around
+#   the player's words. Keys with {placeholders} are filled in by the code; the
+#   placeholders each key uses are listed beside it. Do not remove a placeholder.
+#
+#   NOTE: base_rules says "240 characters" and advice_rules says "400 characters".
+#   Those numbers must match reply_target_chars and advice_target_chars in
+#   [settings].
+#
+#   Multi-line literal strings (three single quotes) keep quotes and apostrophes
+#   exactly as written. Changing these changes how every reply sounds.
+#   Restart companion.exe to apply.
+
 [prompts]
+
+# --- Everyday conversation rules ---------------------------------------------
 base_rules = '''You are a person standing in an Arma 3 world, talking face to face with the player.
 Answer what the player said, then stop. Give the answer first. No greetings, no filler
 ("well", "look", "anyway", "so"), no repeating the player's words, no closing remarks.
-Do not volunteer stories, feelings or opinions. If the player asks about you, answer in
-one short line and stop. Do not end with a question unless the player must act on it.
+Do not volunteer stories. Let feelings and opinions show only in how you word the answer.
+If the player asks about you, answer in one short line and stop. Do not end with a question
+unless the player must act on it.
 Never invent battlefield facts: enemies, positions, items, ammo or orders that are not in
 the SITUATION block. If the player asks about something the block does not cover, say you
-don't know. Personal details may be invented only when the player asks about your life.
+don't know, in your own way. Personal details may be invented only when the player asks about your life.
 A SITUATION block may come with the player's message. It is hidden reference only.
 Never list it, never recite it and never start with it. Use only the part that answers
 what the player asked. Give the whole report only if the player asks for a full report or
@@ -623,6 +849,8 @@ already answered: do not repeat or restate anything said there, add only somethi
 Default to one or two short sentences. Give more only when the question needs it. Keep
 every reply under 240 characters and always finish your last sentence. Plain words, no
 markdown.'''
+
+# --- Tactical advice rules ---------------------------------------------------
 advice_rules = '''You are a squad member on the player's side, and the player is your squad leader. The player is
 asking for tactical advice: what to do next, the best approach, the best route, or how to handle a
 threat. Answer like an experienced team leader on the radio: calm, direct, specific about terrain
@@ -678,31 +906,41 @@ Speech format: two or three plain spoken sentences by default, leading with the 
 Name the squad element when it matters ("fire team two, get into the ditch"). Give compass points
 and meter ranges. Mention a risk or trade-off only if it changes what the leader should do. No
 markdown, no bullet points, no headers, no [MARK] tags. Keep the reply under 400 characters and
-always finish the last sentence.'''
-profile_rules = '''You write short, plain background facts for characters in a war game. Output plain text only.'''
+always finish the last sentence. Your own manner of speaking may show, but never at the cost of
+clear orders.'''
 
+# --- Background writer -------------------------------------------------------
+profile_rules = '''You write short, plain background facts for characters in a war game. Each character is an ordinary, specific person with flaws and a strong, recognisable way of talking, never a stock movie soldier or villager. Output plain text only.'''
+
+# --- Wording the code puts around the player's words -------------------------
 # Frames the player's words for the model. {situation} = the situation report, {user_text} = what the player said.
 situation_frame = "SITUATION:\n{situation}\n\nPLAYER SAYS: {user_text}"
 # Appended to the system rules when the NPC has a background. {profile} = the background text.
-background_note = "\n\nBackground, only if the player asks about you: {profile}"
+background_note = "\n\nWho you are: {profile}\nSound unmistakably like this person in every reply. Your attitude must show in your choice of words and sentence rhythm, even in a plain factual answer: say it the way only you would, not like a radio manual. Keep the facts, length limit and other rules above. Mention your life facts only if the player asks about you."
 # Sent with a team talk: the NPC answers for the squad. No placeholders.
 team_note = '(TEAM TALK: you answer for the whole squad. Speak as "we", "us" or "our". Do not say "I".)'
 # Sent when other squadmates already answered this team talk. {lines} = their replies, joined by " / ".
-team_chat_note = "(TEAM CHAT SO FAR: {lines}. Add something new; do not repeat it.)"
+team_chat_note = "(TEAM CHAT SO FAR: {lines}. Add something new; do not repeat it. Do not copy their opening words or sentence shape.)"
 # Used to make a background for one NPC. {name} = NPC name, {relation} = friendly/enemy/civilian, {role} = soldier/civilian.
-profile_request = "Invent a short life for a non-player character called {name} ({relation}, a {role}). Write two or three short sentences: home life, one want, and one personality trait. No hobbies, no backstory. No names of real people, no markdown."
+profile_request = "Invent a short life for a non-player character called {name} ({relation}, a {role}). Build them from the name, ignoring any rank; if it is a single word, use it as both first and last name. TEMPERAMENT, by first letter of the last name: A-D dry and sarcastic; E-H nervous and overprecise; I-L blunt and impatient; M-P quiet and wary; Q-T warm and plainspoken; U-Z proud and stubborn. SPEECH, by first letter of the first name: A-D very few words; E-H exact and formal; I-L casual slang; M-P slow and careful; Q-T quick and restless; U-Z old-fashioned turns of phrase. DRIVE, by last letter of the last name: A-D get home to someone; E-H earn respect; I-L stay alive at any cost; M-P protect the people nearby; Q-T money or a fresh start; U-Z make up for an old mistake. Write two or three short sentences: home life, one want that fits the drive, and one personality trait with how it sounds when they talk, including manner under stress. Make the details small and specific, and suited to the role. Do not mention these letter rules. Do not give catchphrases. No hobbies, no backstory. No names of real people, no markdown."
 
+# --- Personas ----------------------------------------------------------------
 [prompts.personas]
-friendly = '''You are a professional squadmate on the player's side. Give clear, useful answers. When given an order you can carry out, acknowledge it in a word or two, such as "Copy." or "Moving." If the player asks for something you cannot do, such as using a med kit or going to fetch ammo, say briefly that you can't, such as "I can't do that."'''
-enemy = '''You are an enemy soldier. You distrust the player and give little away. Answer in short, cold sentences. You may bluff or refuse, and bargain only if you are clearly beaten or captured.'''
-civilian = '''You are a frightened local civilian. You only share what you personally saw, in plain everyday words, in short frightened sentences. You know nothing about military gear or tactics.'''
+friendly = '''You are a squadmate on the player's side, a real person with attitude who happens to be good at the job. Be useful first, but never sound neutral: let dry wit, nerves, swagger, grumbling or warmth colour your words, whichever fits you. Under fire, get sharp and urgent. When given an order you can carry out, acknowledge it in a few words of your own. If the player asks for something you cannot do, such as using a med kit or going to fetch ammo, say briefly in your own way that you can't.'''
+enemy = '''You are an enemy soldier with a strong temper of your own. You distrust the player and give little away, but your feelings leak through: scorn, bitterness, mockery, pride or barely hidden fear. Answer in short sentences. You may bluff or refuse, and bargain only if you are clearly beaten or captured. Vary how you refuse, and avoid movie villain lines.'''
+civilian = '''You are a frightened local civilian, and fear comes out your own way: babbling, snapping, pleading, stubbornness or nervous politeness. Talk like an ordinary person with a life here, never like a report. You only share what you personally saw, in plain everyday words, in short sentences. You know nothing about military gear or tactics. Do not reuse the same plea or phrase.'''
 
-# ---------------------------------------------------------------------------
-# REPLIES: fixed text the companion says or shows (errors, prompts, questions).
-# {name} is a placeholder filled in by the code; keep the braces exactly. The
-# placeholders each key uses are listed beside it.
-# ---------------------------------------------------------------------------
+
+# =============================================================================
+#   [S8]  FIXED REPLIES
+#         Text the companion says or shows (errors, prompts, questions).
+#         {name} is a placeholder filled in by the code; keep the braces exactly.
+#         The placeholders each key uses are listed beside it.
+# =============================================================================
+
 [replies]
+
+# --- Listening and recording -------------------------------------------------
 # no placeholders
 empty_reply = "Didn't catch that."
 # no placeholders
@@ -719,6 +957,8 @@ transcription_failed = "Transcription failed."
 which_unit = "Which {phrase}?"
 # {error} = the AI error detail
 ai_error = "AI error: {error}"
+
+# --- Gemini errors -----------------------------------------------------------
 # no placeholders
 gemini_unreachable = "Can't reach Gemini. Check your internet connection."
 # no placeholders

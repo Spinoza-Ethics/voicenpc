@@ -21,13 +21,15 @@ You need Arma 3 (Windows, 64-bit), a microphone, and a free [Gemini API key](htt
 Talk
 ----
 
-Hold Caps Lock, say a squadmate's name or give an order, then let go. You do not need to aim at anyone: the crosshair is not used to pick who you talk to. Chat shows "Listening..." while you hold the key.
+Hold Caps Lock, say a squadmate's name or give an order, then let go. You do not need to aim at anyone: the crosshair is not used to pick who you talk to. The screen shows "Listening..." while you hold the key, and it goes away when you let go.
 
 You do not have to repeat the name every sentence. For one minute after someone answers you, plain questions go to the same person (or to the whole squad, if you talked to the team). For example, after "Miller, what do you see?", you can just say "and what about the enemy?". Saying a new name switches to that person. Orders still go to the squad unless you name someone.
 
-If you say no name, no order, and nobody has answered you in the last minute, chat shows "Unrecognized."
+If you say no name, no order, and nobody has answered you in the last minute, the screen shows "Unrecognized." for a few seconds.
 
-- Start speaking within 3 seconds of pressing. If you say nothing in that time, the press resets: chat shows "Didn't catch that. Press and speak again." Let go and press again.
+A squadmate who carries out an order says nothing, so the order just happens. If an order cannot be done, the screen shows why for a few seconds. Talk replies still appear in chat under the squadmate's name.
+
+- Start speaking within 3 seconds of pressing. If you say nothing in that time, the press resets: the screen shows "Didn't catch that. Press and speak again." Let go and press again.
 - Once you have started speaking, you can keep talking for up to 30 seconds. At 30 seconds your words are sent for an answer, as if you had let go.
 
 | Say | Result |
@@ -52,6 +54,9 @@ Short orders run instantly, without the AI.
 | Pace and mood | slow down, full speed, relax, stay alert, go stealth, combat ready, combat mode |
 | Weapons | switch weapons (rifle and launcher, said again switches back), switch to pistol, switch to rifle, switch to launcher |
 | Equipment | lasers on, lasers off, flashlights on, flashlights off, silencers on, silencers off, put away |
+| Team colours | "Miller, assign red" (one squadmate), "everyone blue" (whole squad), "unassign" (named or everyone). Colours: white, red, green, blue, yellow |
+
+Team colours are not combat modes. "Hold fire" and "open fire" set how the squad shoots. "Assign red" only sets the squadmate's team colour, and it does not change how they fire. An order with a colour and no name ("assign red") is refused with "Say a squadmate's name, or everyone."
 
 Squadmates start relaxed in AWARE mode with no lasers, flashlights or silencers on their weapons, and they stay quiet (no spoken shouts or call-outs). "Lasers on" or "flashlights on" add them back. "Put away" removes the rail and muzzle attachments and stops the laser from coming back. Lasers and flashlights share the one rail, so "flashlights on" swaps the laser out. "Put away" alone is an order only when you say nothing else.
 
@@ -92,6 +97,8 @@ Say where the squad should watch with their heads:
 
 Say "Miller, watch north" to move one squadmate's head. Without a name, the whole team turns.
 
+The watch stays on until you change it. Orders like "hold fire", "crouch" or "reload" do not stop it. Orders that move the squad ("go there", "follow me", "regroup", "hold position") do. A squadmate who is standing still turns their body too for a big turn.
+
 Troubleshooting
 ---------------
 
@@ -103,6 +110,7 @@ Troubleshooting
 | Press T to mark something, then speak. | Press T on the thing or place first, then give the order. |
 | Didn't catch that. | Hold the key the whole time you speak. Check your default microphone in Windows Sound settings. |
 | Didn't catch that. Press and speak again. | Nothing was heard within 3 seconds. Press the key, then speak. |
+| Say a squadmate's name, or everyone. | A colour order needs a name ("Miller, assign red") or "everyone" ("everyone red"). |
 | Microphone problem | Windows Settings > Privacy & security > Microphone > allow desktop apps. |
 | API key is not valid | Delete `config.json` next to `companion.exe`, then start it again. |
 | Nothing happens | Check `@voicenpc` is ticked in the Launcher Mods tab. |

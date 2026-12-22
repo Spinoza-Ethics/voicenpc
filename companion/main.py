@@ -17,22 +17,41 @@ import json
 import logging
 import sys
 import time
+import traceback
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable
 
-from config import (
-    DEFAULT_PORT,
-    PLACEHOLDER_KEY,
-    Config,
-    ConfigError,
-    TalkSettings,
-    load_config,
-)
-from engine import EngineError, Result
-from keys import ARMA_CONFLICTS, capture_key, key_is_down
-from llm import GeminiError, check_key
-from server import make_server
+
+def hold_window_open() -> None:
+    """Keep a double-clicked console window open so the error can be read."""
+    try:
+        input("Press Enter to close...")
+    except (EOFError, KeyboardInterrupt, OSError):
+        pass
+
+
+# Imports come after hold_window_open(). phrases.py loads voice.toml at import
+# time, so a bad or missing voice.toml fails here, before main() runs.
+try:
+    from config import (
+        DEFAULT_PORT,
+        PLACEHOLDER_KEY,
+        Config,
+        ConfigError,
+        TalkSettings,
+        load_config,
+    )
+    from engine import EngineError, Result
+    from keys import ARMA_CONFLICTS, capture_key, key_is_down
+    from llm import GeminiError, check_key
+    from server import make_server
+except Exception:
+    print("", file=sys.stderr)
+    print("voicenpc companion could not start. Error:", file=sys.stderr)
+    traceback.print_exc()
+    hold_window_open()
+    raise SystemExit(1)
 
 HERE = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 
@@ -377,11 +396,14 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    code = main()
-    if code != 0 and getattr(sys, "frozen", False):
-        # Double-clicked exe: keep the window open so the message can be read.
-        try:
-            input("Press Enter to close...")
-        except (EOFError, KeyboardInterrupt):
-            pass
+    try:
+        code = main()
+    except BaseException:  # noqa: BLE001 - any crash must leave the error visible
+        print("", file=sys.stderr)
+        print("voicenpc companion crashed. Error:", file=sys.stderr)
+        traceback.print_exc()
+        code = 1
+    if code != 0:
+        # Double-clicked exe or script: keep the window open so the message can be read.
+        hold_window_open()
     raise SystemExit(code)

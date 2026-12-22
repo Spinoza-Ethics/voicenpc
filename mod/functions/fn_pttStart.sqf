@@ -26,7 +26,8 @@ if (_res != "ok") exitWith {
 
 VN_target = objNull;
 VN_recording = true;
-["Voicenpc", "Listening..."] call VN_fnc_chatLine;
+// On screen while held, not in chat: cleared on release, on the empty reset, or on the first result.
+["Listening...", 0] call VN_fnc_toast;
 
 // Ends the take on its own if no speech comes (3 s) or speech runs to the cap (30 s).
 [] spawn VN_fnc_pttWatch;

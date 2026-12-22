@@ -19,6 +19,8 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <winhttp.h>
 
@@ -29,6 +31,7 @@
 #include <string>
 
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "ws2_32.lib")
 
 namespace {
 
@@ -37,6 +40,7 @@ constexpr DWORD kResolveMs = 500;
 constexpr DWORD kConnectMs = 500;
 constexpr DWORD kSendMs = 2000;
 constexpr DWORD kReceiveMs = 3000;
+constexpr DWORD kProbeMs = 50;        // longest wait for the port probe below
 const char* const kUnreachable = "error|companion unreachable";
 const char* const kBadCommand = "error|unknown command";
 const char* const kVersion = "voicenpc bridge 0.2";
@@ -48,6 +52,43 @@ INTERNET_PORT ResolvePort() {
     long value = wcstol(buf, nullptr, 10);
     if (value < 1 || value > 65535) return kDefaultPort;
     return static_cast<INTERNET_PORT>(value);
+}
+
+// True if something accepts connections on the companion port.
+// Why this exists: on some Windows setups a refused localhost connection takes about
+// 2 s to report, and every callExtension runs on Arma's main thread, so a WinHTTP
+// call to a closed companion froze the game. This probe is a non-blocking connect that
+// waits at most kProbeMs. A live companion completes a loopback connect at once.
+bool CompanionListening() {
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return true;  // cannot probe: let WinHTTP try
+
+    bool listening = false;
+    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s != INVALID_SOCKET) {
+        u_long nonBlocking = 1;
+        ioctlsocket(s, FIONBIO, &nonBlocking);
+
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons(ResolvePort());
+        inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+        connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));  // WSAEWOULDBLOCK is expected
+
+        fd_set writable;
+        FD_ZERO(&writable);
+        FD_SET(s, &writable);
+        timeval wait{0, static_cast<long>(kProbeMs * 1000)};
+        if (select(0, nullptr, &writable, nullptr, &wait) == 1) {
+            int err = 0;
+            int len = sizeof(err);
+            getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&err), &len);
+            listening = (err == 0);
+        }
+        closesocket(s);
+    }
+    WSACleanup();
+    return listening;
 }
 
 // Copies text into Arma's output buffer, always NUL-terminated.
@@ -72,6 +113,8 @@ struct Handle {
 // POSTs payload to http://127.0.0.1:<port>/<route> and returns the body.
 // Returns kUnreachable on any transport failure.
 std::string Forward(const std::string& route, const std::string& payload) {
+    if (!CompanionListening()) return kUnreachable;
+
     Handle session(WinHttpOpen(L"voicenpc/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY,
                                WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
     if (!session) return kUnreachable;

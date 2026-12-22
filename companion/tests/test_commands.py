@@ -332,7 +332,6 @@ def test_new_group_level_orders_go_to_the_team():
     [
         ("assign red", "team_red"),
         ("join blue", "team_blue"),
-        ("switch to red", "team_red"),
         ("assign green", "team_green"),
         ("assign yellow", "team_yellow"),
         ("assign white", "team_main"),
@@ -394,9 +393,26 @@ def test_weapon_switch_phrases_map_to_their_action(said, action):
     assert command.ack
 
 
-def test_switch_to_red_is_still_the_team_colour_and_rifle_is_not():
-    assert resolve("switch to red").action == "team_red"
+def test_switch_to_red_is_not_a_team_colour_and_rifle_is_not():
+    assert resolve("switch to red") is None or resolve("switch to red").action != "team_red"
     assert resolve("switch to rifle").action == "switch_primary"
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "switch to pistol",
+        "read the map",
+        "blue skies ahead",
+        "join the fight",
+        "assign me a task",
+        "look at the red roof",
+        "unassign the sniper team",
+    ],
+)
+def test_ordinary_speech_is_not_a_team_colour(said):
+    command = resolve(said)
+    assert command is None or not command.action.startswith("team_"), said
 
 
 def test_a_typo_in_switch_to_rifle_is_the_primary_switch_not_red():

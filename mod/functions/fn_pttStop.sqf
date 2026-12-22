@@ -14,6 +14,7 @@
 
 if (!VN_recording) exitWith {};
 VN_recording = false;
+["", 0] call VN_fnc_toast;
 
 // Facing at release, for "watch behind / left / right" (body) and "look where I'm looking"
 // (camera heading, a point 100 m ahead of the camera). The crosshair hit point is not used.

@@ -109,7 +109,9 @@ Basics
 - [ ] "voicenpc loaded" appears in chat at mission start.
 - [ ] Companion start shows the talk key. Press a key, choose F, and within about 10 s chat says "talk key is now F" and F works.
 - [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds, in chat as "[<real name>] text" (never the squad callsign). Long replies wrap onto indented lines under the tag.
-- [ ] Tap the talk key without speaking. After about 3 s chat says "Didn't catch that. Press and speak again." Letting go after that does nothing, and pressing again listens.
+- [ ] Tap the talk key without speaking. After about 3 s the on-screen notice (not chat) says "Didn't catch that. Press and speak again." and "Listening..." is gone. Letting go after that does nothing, and pressing again listens.
+- [ ] Quiet orders: "crouch" with a named squadmate gives no chat line, the stance changes, and "Listening..." clears on release. "Crouch" with a bad name shows the reason on screen, not in chat. Each notice is also logged to the RPT as `[voicenpc] notice: ...` (search `voicenpc`).
+- [ ] Notices: "Listening..." and "Unrecognized." show on screen and clear after about 4 s (or on release / the first result). They do not stack: a newer notice replaces an older one.
 - [ ] Hold the talk key and speak within 3 s, then let go. The reply arrives as before (the take is not reset).
 - [ ] Hold the talk key, speak, and keep holding past 30 s. The take is answered at 30 s without releasing the key; releasing afterwards does nothing more.
 - [ ] Alt-tab out during a silent hold. The take resets within about 3 s, so the mic is not left listening.
@@ -140,12 +142,12 @@ Addressing
 - [ ] Say a name slightly wrong ("Millar, hold fire"). The companion log shows "Heard ..., read as ..." and the order runs.
 - [ ] With a squadmate T-marked, a shared name ("Miller, what do you see?") goes to the marked Miller instead of asking "Which Miller?". A shared name with no marked Miller still asks.
 - [ ] "Miller, follow me" moves only Miller.
-- [ ] "Unit 2, hold position" and "Miller, hold position": only that unit stops, and it always acknowledges. Unit numbers match the command bar (verify in game).
+- [ ] "Unit 2, hold position" and "Miller, hold position": only that unit stops, and chat stays quiet (orders are silent). Unit numbers match the command bar (verify in game).
 - [ ] "Two, follow me" moves only unit 2 (a bare number first). "Two hundred meters north" addresses nobody.
-- [ ] "One and three, hold fire": units 1 and 3 change combat mode, unit 2 does not, and one acknowledgement is heard. "Miller and Sam, move here" names both.
-- [ ] "Team, follow me": everyone follows, with 0 to 2 acknowledgements.
+- [ ] "One and three, hold fire": units 1 and 3 change combat mode, unit 2 does not, and chat stays quiet. "Miller and Sam, move here" names both.
+- [ ] "Team, follow me": everyone follows, and chat stays quiet.
 - [ ] "Team, what do you see?" (a team talk, live Gemini): replies use "we"/"us"/"our" and no "I". "Miller, what do you see?" still answers in "I".
-- [ ] "Tell everyone to crouch" and "hey team, hold fire": the squad obeys, and chat shows "[Team] ..." for the acknowledgements.
+- [ ] "Tell everyone to crouch" and "hey team, hold fire": the squad obeys, and chat stays quiet (no acknowledgement line).
 - [ ] "Team, how are you holding up?": one or two different squadmates reply, and the second does not repeat the first.
 - [ ] Unaddressed "crouch" and "follow me" behave as before.
 
@@ -160,12 +162,12 @@ Orders
 - [ ] "Patrol to the mark", "secure the mark", "guard here": the squad takes the matching waypoint (verify each in game).
 - [ ] "Reload", "hold the line", "fall back", "get out": reload and dismount apply to the addressed unit or the squad. "Hold the line" and "fall back" change the squad's retreat behaviour.
 - [ ] "Use a med kit" or "go fetch ammo": the NPC says "I can't do that." (not "Copy."). Real orders still get "Copy." or "Moving.". If the model still says "Copy." to an impossible order, the canned-line fallback is the next step.
-- [ ] "Assign red" to one unit, then "everyone blue": the unit's team colour changes (per unit; "everyone red" sets the whole squad). "Unassign" clears it. Check the colour shows on other clients: `assignTeam` may need a `remoteExec` in multiplayer (unverified). `unassignTeam _unit` is a unary command (confirmed from the RPT).
+- [ ] "Miller, assign red" changes only Miller's team colour. "Everyone blue" changes the whole squad. "Assign red" with no name is refused on screen with "Say a squadmate's name, or everyone." and changes nobody. "Unassign" clears it. Speech with no order ("read the map", "blue skies ahead", "switch to pistol") changes no colour. Check the colour shows on other clients: `assignTeam` may need a `remoteExec` in multiplayer (unverified). `unassignTeam _unit` is a unary command (confirmed from the RPT).
 - [ ] "Switch weapons" with a rifle and launcher carried: the unit holds the launcher; said again, it holds the rifle.
 - [ ] "Switch to pistol" / "switch to handgun": the unit holds the handgun.
 - [ ] A unit with no launcher hears "No launcher." when toggled from the rifle.
 - [ ] "<name>, switch weapons" changes only that unit.
-- [ ] "Switch to red" still assigns the team colour; "switch to rifle" switches to the rifle.
+- [ ] "Switch to red" is no longer a colour order (removed); "switch to rifle" switches to the rifle. Team colour words are exact-only, so they are not fuzzy-matched. "Hold fire" / "open fire" change combat mode (GREEN / RED), which is separate from team colour (`assignTeam`).
 - [ ] Weapon switches: check the unit holds the weapon a few seconds after the order (selectWeapon timing), and that secondaryWeapon is "" for units with no launcher on every faction (unverified).
 
 Squad equipment (lasers, flashlights, silencers)
@@ -190,7 +192,9 @@ Watch directions
 - [ ] "Watch that" uses the T mark. With nothing marked it says "Press T to mark something, then speak." and nobody turns.
 - [ ] "Miller, watch north" moves only Miller's head. "Watch north" with no name turns the whole team.
 - [ ] "Stop watching" / "eyes front" clears the watch.
-- [ ] Unverified in game: `BIS_fnc_dirTo` sign for the camera direction; `doWatch` holding a 100 m point through combat; head turn for a unit in a vehicle.
+- [ ] A watch survives "hold fire", "crouch" and "reload"; "go there", "follow me", "regroup" and "hold position" clear it.
+- [ ] A standing unit given a turn of more than 60 degrees (e.g. "watch behind") turns its body; a moving unit turns only its head.
+- [ ] Unverified in game: `BIS_fnc_dirTo` sign for the camera direction; `lookAt` on a 100 m point holding through combat; `lookAt objNull` clearing it; body turn and `setFormDir` side effects on the rest of the squad; head turn for a unit in a vehicle.
 
 The T mark
 - [ ] Press T on an empty car, a crewed car, a building and a crate. Each is marked, labelled and drawn. "Move to the mark" walks the squad next to it. Pressing T on another thing re-places the mark (there is no toggle-off).
@@ -252,7 +256,7 @@ Statuses: `pending`, `idle`, `reply`, `empty`, `error`, plus:
 - `ask`: two squadmates share the spoken name, and the text is "Which Miller?". The unit is empty (not the unit being looked at), and the mod shows the question under the "Voicenpc" tag.
 - `nobody`: nobody was in range and no squadmate was named.
 - `need_context`: the player named a squadmate other than the one the mod picked. `<unit id>` is that unit's net id. The mod builds that unit's report, sends it with `context`, and keeps polling.
-- `empty` while a take is open: no speech within `speech_wait_s` (3 s). The companion has dropped the take and `<text>` is "Didn't catch that. Press and speak again.". The mod shows it and stops listening (`mod\functions\fn_pttWatch.sqf`).
+- `empty` while a take is open: no speech within `speech_wait_s` (3 s). The companion has dropped the take and `<text>` is "Didn't catch that. Press and speak again.". The mod shows it on screen (`VN_fnc_toast`) and stops listening (`mod\functions\fn_pttWatch.sqf`).
 - `cap` while a take is open: speech has run for `max_hold_s` (30 s). The mod runs its normal stop (`VN_fnc_pttStop`), so the take is answered.
 - `reply` with `<action>` `mark_ref`: removed. A reply is spoken text only and never places a map mark. Map marks come from the command table (`companion\commands.py`) and act on the T mark.
 - `command` with `<action>` `mark_delete`: the player said "delete mark N". `<unit id>` is the mark number N (for example `2`). The mod deletes that voice mark (`VN_fnc_markAi`) and says "Mark N removed.", or "No mark N." when there is none. `<text>` is empty.
@@ -277,7 +281,7 @@ Who is addressed (`companion\address.py`, odds in `companion\team.py`)
 - Ways to address: a lead list of two or more squadmates ("one and three, hold fire", "Miller and Sam, move here"), a squadmate's name, a unit number ("unit 2", "number two", "soldier 3"), a bare unit number first ("two, follow me"), or the team ("team", "squad", "everyone", "everybody", "guys", "all of you") anywhere in the sentence.
 - Priority: lead list, then name, then unit number, then bare number, then team.
 - A bare number followed by any word addresses that unit, so "three guys are coming" is talk to unit 3. Say the number with a comma or an order.
-- A named or numbered order goes to that unit only (a lead list to each unit named). A team order gets 0 to 2 acknowledgements (60% one, 20% two, 20% none). Team conversation gets one or two answers (65% one, 35% two), never none. Team results show as "Team" in chat.
+- A named or numbered order goes to that unit only (a lead list to each unit named). A team order gets 0 to 2 acknowledgements (60% one, 20% two, 20% none). Team conversation gets one or two answers (65% one, 35% two), never none. Team results show as "Team" in chat. The mod does not show order acknowledgements (`fn_pollReply.sqf` drops the text of a successful order); a refused order's reason goes to the on-screen notice (`fn_toast.sqf`).
 
 Marks
 - Marking with T takes what the crosshair is on: a person, vehicle, building or object. If the crosshair is in the air or on empty ground, it snaps to the object nearest the crosshair ray within `VN_snapRadius` (5 m, `mod\functions\fn_init.sqf`). Otherwise it places a ground mark at the crosshair point. A T press always places a new mark, and the mark has no timer. Orders that use the mark ("shoot that", "move to the mark") use it for as long as it is there.

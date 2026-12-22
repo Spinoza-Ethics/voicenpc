@@ -48,6 +48,11 @@ if (_scope == "unit" && {_groupOrder}) exitWith {
     "Group orders are for the whole team."
 };
 
+// Team colours need a name or "everyone": an unnamed "assign red" would otherwise colour the whole squad.
+if (_scope == "" && {isNull _npc} && {(_action select [0, 5]) == "team_"}) exitWith {
+    "Say a squadmate's name, or everyone."
+};
+
 // Several units named in one order ("one and three, hold fire"): only squadmates count.
 _picked = _picked select { _x in _men };
 // The ones a stance order applies to.
@@ -101,6 +106,21 @@ private _watchAt = {
     private _p = getPosATL _unit;
     [(_p select 0) + 100 * sin _b, (_p select 1) + 100 * cos _b, (_p select 2) + 1.5]
 };
+// Body turn for a watch more than 60 degrees off the unit's facing. Only stopped units on foot are turned
+// (setDir resets velocity); a moving unit keeps its body and turns only its head. The group's formation
+// heading follows, so the AI does not turn back toward formation direction.
+private _turnBodyTo = {
+    params ["_b"];
+    private _turned = 0;
+    {
+        private _diff = abs (((_b - getDir _x) + 540) mod 360 - 180);
+        if (_diff > 60 && {speed _x < 1} && {vehicle _x == _x}) then {
+            _x setDir _b;
+            _turned = _turned + 1;
+        };
+    } forEach _addressed;
+    if (_turned > 0) then { _grp setFormDir _b; };
+};
 
 // Replaces the group's waypoints with one of the given type at a position.
 private _setWaypoint = {
@@ -137,8 +157,18 @@ private _equip = {
     if (_equipped == 0) then { _problem = _equipReason; };
 };
 
-// A new order cancels the head-watch of the units it applies to (doWatch objNull); look and watch set it again.
-{ _x doWatch objNull; } forEach _addressed;
+// Only orders that move a unit, or set a watch, cancel its head-watch (doWatch objNull and lookAt objNull).
+// Stance, fire, equipment, speed, formation, team colour and weapon orders keep the watch.
+private _isWatch = (_action select [0, 6]) == "watch_";
+private _cancelsWatch = _isWatch || {_action in [
+    "follow_me", "regroup", "move_here", "move_marked", "patrol_marked", "secure_marked", "guard_here",
+    "hold_position", "look_marked", "watch_cancel"
+]};
+if (_cancelsWatch) then {
+    // Watch and look orders act on the addressed units; movement orders on everyone they move.
+    private _watchScope = if (_isWatch || {_action == "look_marked"}) then { _addressed } else { _movers };
+    { _x doWatch objNull; _x lookAt objNull; } forEach _watchScope;
+};
 
 switch (_action) do {
     case "hold_fire": { ["GREEN"] call _combat; };
@@ -159,10 +189,12 @@ switch (_action) do {
         [_addressed, _lookTo] spawn VN_fnc_lookMarked;
     };
     case "watch_marked": {
-        // Watch the marked object, else the mark point.
-        { _x doWatch (if (isNull _markObj) then { _pointPos } else { _markObj }); } forEach _addressed;
+        // Watch the marked object (doWatch: the unit keeps the object in view). A ground mark is a point:
+        // lookAt on a point only turns the head, it reveals nothing.
+        { if (isNull _markObj) then { _x lookAt _pointPos } else { _x doWatch _markObj }; } forEach _addressed;
     };
     // Head-watch toward a bearing. Each unit looks at its own point 100 m away on that bearing.
+    // lookAt keeps the head on the point until the next order; a large turn also turns the body first.
     case "watch_north";
     case "watch_north_east";
     case "watch_east";
@@ -176,9 +208,10 @@ switch (_action) do {
     case "watch_right";
     case "watch_facing": {
         private _b = _bearings get _action;
-        { _x doWatch ([_x, _b] call _watchAt); } forEach _addressed;
+        [_b] call _turnBodyTo;
+        { _x lookAt ([_x, _b] call _watchAt); } forEach _addressed;
     };
-    // The watch was cancelled at the top of this file (doWatch objNull); nothing more to do.
+    // The watch was cancelled at the top of this file; nothing more to do.
     case "watch_cancel": {};
     case "suppress_marked": {
         if (isNull _markObj) then {
@@ -305,12 +338,12 @@ switch (_action) do {
     case "speed_full": { _grp setSpeedMode "FULL"; };
     case "hold_position": { { doStop _x; } forEach _movers; };
     // Team colour is per unit: a named unit, a multi-select, or the whole squad ("everyone red").
-    case "team_main": { { _x assignTeam "MAIN"; } forEach _movers; };
-    case "team_red": { { _x assignTeam "RED"; } forEach _movers; };
-    case "team_green": { { _x assignTeam "GREEN"; } forEach _movers; };
-    case "team_blue": { { _x assignTeam "BLUE"; } forEach _movers; };
-    case "team_yellow": { { _x assignTeam "YELLOW"; } forEach _movers; };
-    case "team_clear": { { unassignTeam _x; } forEach _movers; };
+    case "team_main": { { _x assignTeam "MAIN"; } forEach _addressed; };
+    case "team_red": { { _x assignTeam "RED"; } forEach _addressed; };
+    case "team_green": { { _x assignTeam "GREEN"; } forEach _addressed; };
+    case "team_blue": { { _x assignTeam "BLUE"; } forEach _addressed; };
+    case "team_yellow": { { _x assignTeam "YELLOW"; } forEach _addressed; };
+    case "team_clear": { { unassignTeam _x; } forEach _addressed; };
     default { _problem = "Unknown order."; };
 };
 

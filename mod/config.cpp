@@ -46,6 +46,7 @@ class CfgFunctions
             class objectFamily {};
             class hasMark {};
             class chatLine {};
+            class toast {};
             class drawMarks {};
             class lookMarked {};
             class equip {};

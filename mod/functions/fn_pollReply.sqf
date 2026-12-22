@@ -7,6 +7,8 @@
     relation (side chat would show the squad callsign instead). Team results show
     as "Team" instead of the squadmate's name. Gives up after 45 s.
     Every line goes through VN_fnc_chatLine, which tags and wraps it.
+    On-screen only: "Listening..." is cleared here on the first result, "Unrecognized."
+    and a refused order's reason are shown by VN_fnc_toast. A successful order is silent.
 
     One talk can produce several results (a team talk has one or two speakers).
     Every result but the last has more = "1"; keep polling while it is set.
@@ -21,7 +23,7 @@
                     then show each acknowledgement; empty text shows nothing. A "mark_delete"
                     command deletes the voice mark numbered in the unit id field instead
                     (VN_fnc_markAi)
-      nobody        nobody was addressed
+      nobody        nobody was addressed (text shown on screen)
       need_context  the player named a squadmate: build that unit's report, post it back, keep waiting
       idle          nothing to wait for; stop
 */
@@ -34,6 +36,7 @@ private _deadline = time + 45;
 private _done = false;
 private _ran = false;      // the squad order has run; only the first command result runs it
 private _problem = "";     // why the order could not be carried out, if it could not
+private _heard = false;    // the first non-pending result has arrived; the listening notice is cleared once
 
 while {!_done && time < _deadline} do {
     sleep 0.15;
@@ -50,6 +53,12 @@ while {!_done && time < _deadline} do {
             ["_scope", ""], ["_more", "0"]
         ];
         private _last = _more != "1";
+
+        // The first real result ends "Listening..." on screen.
+        if (!_heard && {_status != "pending"}) then {
+            _heard = true;
+            ["", 0] call VN_fnc_toast;
+        };
 
         // The unit addressed: the one the companion names, else the one we talked to.
         // objNull when the player addressed nobody in particular.
@@ -105,19 +114,17 @@ while {!_done && time < _deadline} do {
                         private _res = [_target, _action, _scope, _picked] call VN_fnc_command;
                         _problem = if (isNil "_res") then { "" } else { _res };
                     };
-                    // A failure is said once, by the first speaker, in place of the acknowledgement.
-                    if (_problem != "") then { _text = _problem; };
-                } else {
-                    // Later speakers of a failed order stay quiet.
-                    if (_problem != "") then { _text = ""; };
+                    // A successful order is silent: the squad just does it. A refused one shows its reason on screen.
+                    if (_problem != "") then { [_problem, 4] call VN_fnc_toast; };
                 };
-                if (_text != "") then { [_who, _text] call VN_fnc_chatLine; };
                 if (_last) then { _done = true; };
             };
             case "nobody": {
-                ["Voicenpc", _text] call VN_fnc_chatLine;
+                // Nobody was addressed: a short on-screen notice, not a chat line.
+                [_text, 4] call VN_fnc_toast;
                 _done = true;
             };
+
             case "reply";
             case "empty";
             case "error": {

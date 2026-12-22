@@ -28,12 +28,19 @@ while { VN_recording && {_token == VN_watchToken} } do {
         _parsed params [["_status", ""], ["_text", ""]];
         switch (_status) do {
             case "empty": {
-                ["Voicenpc", _text] call VN_fnc_chatLine;
+                // The reset is a notice, not a chat line; it clears "Listening...".
+                [_text, 4] call VN_fnc_toast;
                 VN_recording = false;
             };
             case "cap": {
                 call VN_fnc_pttStop;
             };
         };
+    } else {
+        // The companion is down or failed: end the take here, or the watcher would loop forever
+        // and leave the talk key refused until the game restarts.
+        VN_recording = false;
+        ["", 0] call VN_fnc_toast;
+        [_raw] call VN_fnc_notifyError;
     };
 };

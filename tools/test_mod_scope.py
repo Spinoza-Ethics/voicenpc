@@ -137,9 +137,14 @@ def test_shoot_that_reveals_the_mark_fires_red_and_reissues_until_stopped():
     assert '"That one is down."' in fire, "a dead marked target is refused, not acknowledged"
 
 
-def test_a_new_order_cancels_the_head_watch_and_clear_the_marks_clears_the_t_mark():
+def test_a_movement_order_cancels_the_head_watch_and_clear_the_marks_clears_the_t_mark():
     handler = _read("fn_command.sqf")
-    assert "{ _x doWatch objNull; } forEach _addressed;" in handler
+    assert "_x doWatch objNull; _x lookAt objNull;" in handler
+    cancel = handler[handler.index("private _cancelsWatch"):handler.index("switch (_action)")]
+    for action in ('"follow_me"', '"regroup"', '"move_here"', '"hold_position"', '"look_marked"', '"watch_cancel"'):
+        assert action in cancel, f"{action} must cancel the watch"
+    for action in ('"hold_fire"', '"open_fire"', '"crouch"', '"reload"', '"formation_line"', '"speed_full"'):
+        assert action not in cancel, f"{action} must keep the watch"
     mark_clear = handler[handler.index('case "mark_clear"'):handler.index('case "formation_column"')]
     assert "call VN_fnc_clearMark;" in mark_clear and "VN_fnc_markAi" in mark_clear
 
@@ -350,10 +355,47 @@ def test_command_takes_the_picked_units_and_only_squadmates_count():
 
 def test_every_team_colour_action_assigns_or_clears_per_unit():
     handler = _read("fn_command.sqf")
-    assert 'case "team_red": { { _x assignTeam "RED"; } forEach _movers; };' in handler
-    assert 'case "team_clear": { { unassignTeam _x; } forEach _movers; };' in handler
+    assert 'case "team_red": { { _x assignTeam "RED"; } forEach _addressed; };' in handler
+    assert 'case "team_clear": { { unassignTeam _x; } forEach _addressed; };' in handler
     for colour in ("MAIN", "GREEN", "BLUE", "YELLOW"):
         assert f'assignTeam "{colour}"' in handler
+    team_lines = [line for line in handler.splitlines() if line.strip().startswith('case "team_')]
+    assert len(team_lines) == 6
+    for line in team_lines:
+        assert "_movers" not in line, f"team colour must use _addressed: {line.strip()}"
+
+
+def test_unnamed_team_colour_is_refused_before_any_unit_changes():
+    handler = _read("fn_command.sqf")
+    assert "Say a squadmate's name, or everyone." in handler
+    refusal = handler.index("Say a squadmate's name, or everyone.")
+    assert handler.index('(_action select [0, 5]) == "team_"') < refusal
+    assert refusal < handler.index("switch (_action) do {"), "the refusal must run before the switch"
+    assert '_scope == "" && {isNull _npc}' in handler
+
+
+def test_a_successful_order_is_silent_and_only_refusals_show_a_notice():
+    poll = _read("fn_pollReply.sqf")
+    command = poll[poll.index('case "command": {'):poll.index('case "nobody": {')]
+    assert "chatLine" not in command, "a successful order must not post an acknowledgement"
+    assert "[_problem, 4] call VN_fnc_toast" in command
+    assert "_text" not in command, "the acknowledgement text is not shown"
+
+
+def test_listening_and_unrecognised_speech_use_the_on_screen_notice():
+    assert "VN_fnc_toast" in _read("fn_pttStart.sqf") and "Listening..." in _read("fn_pttStart.sqf")
+    assert "chatLine" not in _read("fn_pttStart.sqf").split("Listening...")[1].split("\n")[0]
+    assert "VN_fnc_toast" in _read("fn_pttStop.sqf")
+    watch = _read("fn_pttWatch.sqf")
+    assert watch.count("VN_fnc_toast") >= 2, "the take end and the notice both clear the listening text"
+    poll = _read("fn_pollReply.sqf")
+    nobody = poll[poll.index('case "nobody": {'):poll.index('case "reply";')]
+    assert "VN_fnc_toast" in nobody and "chatLine" not in nobody
+    assert "VN_fnc_toast" in _read("fn_toast.sqf") and "cutText" in _read("fn_toast.sqf")
+
+
+def test_toast_is_registered_in_the_config():
+    assert "class toast {};" in (MOD / "config.cpp").read_text()
 
 
 def test_the_situation_report_says_the_units_team_colour():
@@ -422,5 +464,8 @@ def test_watch_directions_capture_facing_at_release_and_use_one_bearing_map():
     assert '["watch_left", _body - 90]' in handler and '["watch_right", _body + 90]' in handler
     assert "100 * sin _b" in handler and "100 * cos _b" in handler
     watch = handler[handler.index('case "watch_north";'):handler.index('case "watch_cancel"')]
-    assert "doWatch" in watch and "lookAt" not in watch
+    assert "lookAt" in watch and "doWatch" not in watch
+    assert "[_b] call _turnBodyTo;" in watch, "a large turn turns the body first"
+    body = handler[handler.index("private _turnBodyTo"):handler.index("// Replaces the group's waypoints")]
+    assert "speed _x < 1" in body and "setDir _b" in body and "_grp setFormDir _b" in body
     assert "watch_marked" not in watch, "direction watches ignore the T mark"
