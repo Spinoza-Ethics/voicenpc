@@ -318,7 +318,8 @@ def test_marks_and_ai_marks_are_routed_through_the_command_handler_without_a_squ
 def test_chat_helper_wraps_and_tags_every_line():
     chat = _read("fn_chatLine.sqf")
     assert "_maxLen = 90" in chat
-    assert '"[%1] %2"' in chat
+    assert '"%1: %2"' in chat
+    assert 'remoteExec ["systemChat", 0]' in chat, "chat must reach every player"
     assert '"    "' in chat, "continuation lines are indented under their tag"
 
 

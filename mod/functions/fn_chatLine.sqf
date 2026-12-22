@@ -1,6 +1,6 @@
 /*
     VN_fnc_chatLine
-    Params: [tag, text]. Shows text in system chat as "[tag] text". Long text is
+    Params: [tag, text]. Shows text to all players in system chat as "tag: text" (remoteExec). Long text is
     wrapped at word boundaries into lines of at most 90 characters; the first line
     carries the tag and the rest are indented under it.
 
@@ -32,7 +32,7 @@ private _cur = "";
 if (_cur != "") then { _lines pushBack _cur; };
 if (count _lines == 0) exitWith {};
 
-systemChat format ["[%1] %2", _tag, _lines select 0];
+format ["%1: %2", _tag, _lines select 0] remoteExec ["systemChat", 0];
 {
-    systemChat ("    " + _x);
+    ("    " + _x) remoteExec ["systemChat", 0];
 } forEach (_lines select [1, (count _lines) - 1]);

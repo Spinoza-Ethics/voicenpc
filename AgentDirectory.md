@@ -65,7 +65,7 @@ Arma 3 mod (SQF) --callExtension--> vocal_bridge_x64.dll --HTTP 127.0.0.1:8765--
 
 - Python: `from __future__ import annotations`, type hints, module docstrings, mypy-clean list in README; tests mirror modules as `companion\tests\test_<module>.py`.
 - SQF functions: one file per function `fn_<name>.sqf`, called as `VN_fnc_<name>`.
-- Chat tags: `[Name]` squadmate, `[Team]` team, `[Voicenpc]` system notes.
+- Chat prefixes: `Name:` squadmate, `Team:` team, `Voicenpc:` system notes. Sent to all players via `remoteExec ["systemChat", 0]`.
 - Labels on marks are classifications (Enemy, Truck...), never model names. A marked object's asset name (`VN_markedAsset`) goes only on the `MARKED ASSET` report line, for the NPC's reply.
 - Text is data: put spoken phrases, AI prompts and fixed replies in `companion\voice.toml`, not in Python. Spoken phrases are lower-case words only, numbers as words (`six`). Replies use `{name}` placeholders, listed beside each key.
 - Reply text sent to SQF is printable ASCII only, no quotes or backslashes (`server.sanitize`).
