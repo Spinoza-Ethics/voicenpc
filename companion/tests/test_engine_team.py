@@ -266,3 +266,27 @@ def test_an_unnamed_watch_direction_goes_to_the_whole_team():
     assert results and all(r.status == "command" and r.scope == "team" and r.action == "watch_north_east" for r in results)
     assert eng.poll().status == "idle"
     assert llm.calls == []
+
+
+def test_a_named_list_of_squadmates_all_reply_to_talk():
+    results, _, llm = say("Miller and Ana, how you doing today", seed=0)
+    replies = [r for r in results if r.status == "reply"]
+    assert [r.unit_id for r in replies] == ["n1", "n3"]
+    assert [r.more for r in replies] == [True, False]
+    assert all(r.scope == "" for r in replies)
+
+
+def test_a_unit_number_list_colours_every_listed_unit_in_one_order():
+    results, eng, llm = say("2, 3 assign team blue", seed=0)
+    assert [(r.status, r.action, r.unit_id, r.scope) for r in results] == [
+        ("command", "team_blue", "n2,n3", "unit"),
+    ]
+    assert eng.poll().status == "idle"
+    assert llm.calls == []
+
+
+def test_a_number_list_with_should_colours_the_listed_units():
+    results, _, _ = say("2, 3 should assign team red", seed=0)
+    assert [(r.status, r.action, r.unit_id, r.scope) for r in results] == [
+        ("command", "team_red", "n2,n3", "unit"),
+    ]

@@ -79,10 +79,17 @@ def is_direction_watch(action: str) -> bool:
 WHOLE_UTTERANCE_PHRASES = PHRASES.whole_utterance
 
 # (phrase words, command, may match fuzzily), longest phrase first.
+def _may_fuzzy(command: Command, phrase: str) -> bool:
+    """Watch and look orders match only exactly: their extras ("eyes on the road") are not orders."""
+    if command.action.startswith(("watch_", "look_")):
+        return False
+    return phrase not in command.exact
+
+
 _TABLE: tuple[tuple[tuple[str, ...], Command, bool], ...] = tuple(
     sorted(
         (
-            (tuple(phrase.split()), command, phrase not in command.exact)
+            (tuple(phrase.split()), command, _may_fuzzy(command, phrase))
             for command in COMMANDS
             for phrase in command.phrases
         ),
@@ -113,13 +120,15 @@ def strip_fillers(words: list[str]) -> list[str]:
 
 
 def _near(words: list[str], phrase: tuple[str, ...]) -> bool:
-    """True when a run of two or more words is close to a multi-word phrase (typos, a slurred word)."""
-    target = " ".join(phrase)
-    for size in range(max(2, len(phrase) - 1), min(len(words), len(phrase) + 1) + 1):
-        for start in range(len(words) - size + 1):
-            window = " ".join(words[start : start + size])
-            if SequenceMatcher(None, window, target).ratio() >= FUZZY_RATIO:
-                return True
+    """True when a run of words matches a multi-word phrase word for word, each word close (typos, a slurred word).
+
+    The run has the same number of words as the phrase, so one different word cannot pass
+    ("put away the map" is not "put away the lasers").
+    """
+    size = len(phrase)
+    for start in range(len(words) - size + 1):
+        if all(SequenceMatcher(None, word, target).ratio() >= FUZZY_RATIO for word, target in zip(words[start : start + size], phrase)):
+            return True
     return False
 
 
@@ -141,9 +150,13 @@ def resolve(transcript: str) -> Command | None:
     matches are only tried for multi-word phrases.
     """
     raw = _words(transcript)
-    if not raw or _is_question(raw[0]):
+    if not raw:
         return None
     words = strip_fillers(raw)
+    # A question ("what time is it", "can you see the wedge") is not an order. A lead-in
+    # ("can you", "could you") is stripped only so that an order said politely still counts.
+    if _is_question(raw[0]) and words == raw:
+        return None
     if not words or len(words) > MAX_WORDS or _is_question(words[0]):
         return None
     for phrase, command, _fuzzy in _TABLE:

@@ -4,8 +4,8 @@ Address words are recognised in this order (the most specific wins):
 
   1. A lead list: two or more squadmates at the start of the utterance, joined by
      "and" ("one and three, hold fire", "Miller and Sam, move here", "units one and
-     two"). Each item is a name or a unit number. Orders go to all of them; talk
-     goes to the first one named.
+     two") or by unit numbers said in a row ("2, 3 assign team blue"). Each item is a
+     name or a unit number. Orders go to all of them; talk is answered by all of them.
   2. A squadmate's name, matched by roster.match_name ("Miller", "Sam Carter").
   3. A unit number: a keyword ("unit", "number", "soldier", "man") followed by a
      digit or word from one to nine ("unit 2", "number two").
@@ -43,6 +43,7 @@ TEAM_PHRASES: tuple[tuple[str, ...], ...] = PHRASES.address_team_phrases
 DISTANCE_WORDS = PHRASES.address_distance_words
 LIST_KEYWORDS = PHRASES.address_list_keywords
 LIST_JOINERS = PHRASES.address_list_joiners
+LIST_FILLERS = PHRASES.address_list_fillers
 
 # Tokens are words and digits, so "unit 2" and "unit two" are read the same way.
 _TOKEN = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
@@ -79,19 +80,26 @@ def _entry_for_number(value: int | None, roster: list[RosterEntry]) -> RosterEnt
     return matches[0] if matches else None
 
 
-def _lead_item(words: list[str], at: int, roster: list[RosterEntry]) -> tuple[RosterEntry, int] | None:
-    """One item of a lead list: a squadmate by name, or a unit number. The entry and the words it takes."""
+def _lead_item(words: list[str], at: int, roster: list[RosterEntry]) -> tuple[RosterEntry, int, bool] | None:
+    """One item of a lead list: a squadmate by name, or a unit number.
+
+    The entry, the words it takes, and whether it was a unit number.
+    """
     if at >= len(words):
         return None
     named = match_at(words, at, roster)
     if named is not None:
-        return named
+        return named[0], named[1], False
     entry = _entry_for_number(_number(words[at]), roster)
-    return (entry, 1) if entry is not None else None
+    return (entry, 1, True) if entry is not None else None
 
 
 def _lead_list(transcript: str, roster: list[RosterEntry]) -> Address | None:
-    """Two or more squadmates named at the start: "one and three, hold fire"."""
+    """Two or more squadmates named at the start: "one and three, hold fire", "2, 3 assign team blue".
+
+    Items are joined by "and", or a unit number may follow another unit number directly.
+    Fillers after the list ("3, 4 should assign team red") belong to the address.
+    """
     words = _TOKEN.findall(fold(transcript))
     at = 1 if words[:1] and words[0] in LIST_KEYWORDS else 0
     entries: list[RosterEntry] = []
@@ -100,7 +108,7 @@ def _lead_list(transcript: str, roster: list[RosterEntry]) -> Address | None:
         item = _lead_item(words, at, roster)
         if item is None:
             break
-        entry, size = item
+        entry, size, is_number = item
         if entry not in entries:
             entries.append(entry)
         at += size
@@ -108,7 +116,13 @@ def _lead_list(transcript: str, roster: list[RosterEntry]) -> Address | None:
         if at < len(words) and words[at] in LIST_JOINERS:
             at += 1
             continue
+        if is_number:
+            following = _lead_item(words, at, roster)
+            if following is not None and following[2]:
+                continue
         break
+    while end < len(words) and words[end] in LIST_FILLERS:
+        end += 1
     if len(entries) < 2 or end >= len(words):
         return None
     return Address(KIND_UNIT, entries, " ".join(words[:end]))

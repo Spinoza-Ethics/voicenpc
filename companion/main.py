@@ -6,8 +6,8 @@
   python main.py --verbose              show technical logs
 
 On first run (or when the key is missing) it asks for a Gemini API key in the
-console, checks it with Google, and saves it to config.json. Each start it also
-lets you change the push-to-talk key for 30 seconds.
+console, checks it with Google, and saves it to config.json. While it runs, click
+the console window and press K to change the talk key, or H for help.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import argparse
 import json
 import logging
 import sys
+import threading
 import time
 import traceback
 from dataclasses import replace
@@ -161,6 +162,10 @@ class DeferredEngine:
     def talk_settings(self) -> TalkSettings:
         return self._talk
 
+    def set_talk_key(self, key: int, key_name: str) -> None:
+        """Served by /config from now on; the mod picks it up on its next refresh."""
+        self._talk = replace(self._talk, key=key, key_name=key_name)
+
     def start(self, unit_id: str = "", name: str = "") -> None:
         self._ready().start(unit_id=unit_id, name=name)
 
@@ -242,17 +247,20 @@ def load_or_setup(path: Path, interactive: bool) -> Config | None:
         return None
 
 
-# -- talk key --------------------------------------------------------------------
+# -- talk key and console keys --------------------------------------------------
 
 
-def console_key_pressed() -> bool:
-    """True once if a key was pressed in this console (the key is consumed)."""
+def console_read_key() -> str | None:
+    """The next key typed in this console window, or None. Arrow and function keys are skipped."""
     import msvcrt
 
-    if msvcrt.kbhit():
-        msvcrt.getch()
-        return True
-    return False
+    if not msvcrt.kbhit():
+        return None
+    ch = msvcrt.getwch()
+    if ch in ("\x00", "\xe0"):  # first half of an arrow or function key: drop the second half too
+        msvcrt.getwch()
+        return None
+    return ch
 
 
 def _save_talk_key(path: Path, dik: int, name: str) -> None:
@@ -262,38 +270,67 @@ def _save_talk_key(path: Path, dik: int, name: str) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def choose_talk_key(
+def change_talk_key(
     path: Path,
-    cfg: Config,
-    pressed: Callable[[], bool],
+    engine: DeferredEngine,
     capture: Callable[[], tuple[int, str] | None],
-    wait: float = 30.0,
-    sleep: Callable[[float], None] = time.sleep,
-    clock: Callable[[], float] = time.monotonic,
-) -> Config:
-    """Show the current talk key, give the player 30 seconds to change it."""
-    say(_paint(f"Talk key: {cfg.ptt_key_name}. Press any key within {wait:g} s to change it.", YELLOW))
-    deadline = clock() + wait
-    changing = False
-    while clock() < deadline:
-        if pressed():
-            changing = True
-            break
-        sleep(0.05)
-    if not changing:
-        return cfg
-
-    say("Press the new talk key now (Esc to cancel).")
+) -> None:
+    """Ask for a new talk key, save it, and hand it to the running companion."""
+    old = engine.talk_settings().key_name
+    say("Press the new talk key now. Esc cancels.")
     picked = capture()
     if picked is None:
-        say(f"Talk key unchanged: {cfg.ptt_key_name}.")
-        return cfg
+        say(f"Talk key unchanged: {old}.")
+        return
     dik, name = picked
     if name in ARMA_CONFLICTS:
         say(f"Warning: {name} is already used by Arma 3. It still works, but Arma may also react to it.")
     _save_talk_key(path, dik, name)
-    say(f"Talk key set to {name}. Saved to {path}.")
-    return replace(cfg, ptt_key=dik, ptt_key_name=name)
+    engine.set_talk_key(dik, name)
+    say(f"Talk key set to {name} and saved. The game picks it up within about 10 seconds.")
+
+
+def show_help(engine: DeferredEngine) -> None:
+    say()
+    say("Quick help")
+    say(f"  Talk:  hold {engine.talk_settings().key_name}, say \"Miller, hold fire\", let go.")
+    say("  K      change the talk key (Esc cancels)")
+    say("  H      show this help")
+    say("  Close this window to stop the companion.")
+    say()
+
+
+def handle_console_key(
+    key: str,
+    path: Path,
+    engine: DeferredEngine,
+    capture: Callable[[], tuple[int, str] | None],
+) -> None:
+    key = key.lower()
+    if key == "k":
+        change_talk_key(path, engine, capture)
+    elif key == "h":
+        show_help(engine)
+
+
+def watch_console(
+    path: Path,
+    engine: DeferredEngine,
+    capture: Callable[[], tuple[int, str] | None],
+    stop: threading.Event,
+    read_key: Callable[[], str | None] = console_read_key,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Background loop: K changes the talk key and H shows help, at any time while the window is open."""
+    while not stop.is_set():
+        try:
+            key = read_key()
+        except OSError:
+            return  # no console to read from
+        if key is None:
+            sleep(0.05)
+            continue
+        handle_console_key(key, path, engine, capture)
 
 
 # -- startup --------------------------------------------------------------------
@@ -356,15 +393,12 @@ def main(argv: list[str] | None = None) -> int:
     _enable_ansi_on_windows()
 
     cfg: Config | None = None
+    interactive = False
     if not args.echo:
         interactive = sys.stdin is not None and sys.stdin.isatty()
         cfg = load_or_setup(args.config, interactive)
         if cfg is None:
             return EXIT_CONFIG
-        if interactive:
-            cfg = choose_talk_key(
-                args.config, cfg, console_key_pressed, lambda: capture_key(key_is_down)
-            )
         log.debug("config: %s", json.dumps(cfg.redacted()))
 
     port = args.port if args.port is not None else (cfg.port if cfg else DEFAULT_PORT)
@@ -386,13 +420,30 @@ def main(argv: list[str] | None = None) -> int:
 
     say()
     say("voicenpc companion is READY." + ("  (echo test mode)" if cfg is None else ""))
-    say(f"  - Talk key: {talk.key_name}. Hold it, speak, then let go.")
-    say(f"  - No speech within {cfg.speech_wait_s if cfg else 3:g} s of pressing: it resets, press again.")
-    say("  - Say a squadmate's name or an order while holding the key. You do not need to aim at anyone.")
-    say("  - To place a map mark, press T on the thing, then say \"mark that\".")
-    say("  - Leave this window open while you play. To stop: close this window.")
     say()
-    return serve(server)
+    say("  BEFORE YOU PLAY")
+    say("    1. Start Arma 3. In the Launcher, tick @voicenpc under Mods (BattlEye must be off).")
+    say("    2. Start a singleplayer mission. \"voicenpc loaded\" appears in chat when it works.")
+    say()
+    say("  WHILE YOU PLAY")
+    say(f"    Hold {talk.key_name}, say a name and an order, then let go.  Example: \"Miller, hold fire\"")
+    say("    Say a name first, or \"everyone\" for the whole squad. No need to aim at anyone.")
+    say("    Press K in this window to change the talk key. Press H for help.")
+    say("    Leave this window open while you play. Close it to stop.")
+    say()
+
+    stop = threading.Event()
+    if cfg is not None and interactive:
+        threading.Thread(
+            target=watch_console,
+            args=(args.config, engine, lambda: capture_key(key_is_down), stop),
+            daemon=True,
+        ).start()
+    try:
+        return serve(server)
+    finally:
+        stop.set()
+
 
 
 if __name__ == "__main__":

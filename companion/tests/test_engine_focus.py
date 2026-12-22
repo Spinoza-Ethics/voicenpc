@@ -70,10 +70,12 @@ def test_an_unnamed_order_still_goes_to_the_squad_and_not_the_focus():
     assert (res[0].status, res[0].action, res[0].unit_id) == ("command", "hold_fire", "")
 
 
-def test_a_lead_list_focus_is_answered_by_the_first_unit_named():
+def test_a_lead_list_focus_is_answered_by_every_unit_named():
     eng = make()
     say(eng, "Sam and Pete, what do you see")
-    assert pairs(say(eng, "anything else")) == [("need_context", "n2"), ("reply", "n2")]
+    assert pairs(say(eng, "anything else")) == [
+        ("need_context", "n2"), ("reply", "n2"), ("need_context", "n3"), ("reply", "n3"),
+    ]
 
 
 def test_a_team_address_makes_the_follow_up_a_team_talk():

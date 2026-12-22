@@ -63,7 +63,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 It runs all tests, builds the DLL and `companion.exe`, packs the mod, and makes:
 
 - `dist\voicenpc\`: the release folder, for testing
-- `dist\voicenpc-v<version>.zip`: the file you give players
+- `dist\<name>.zip`: the file you give players. The name is the one you type when build.ps1 asks for a GitHub Release (or `dist\voicenpc-v<version>.zip` when you answer No)
 
 Notes:
 - Close Arma 3 first. It locks the mod files.
@@ -71,7 +71,7 @@ Notes:
 - `-SkipTests` builds faster. `-NoBump` rebuilds the same version number.
 - Every build bumps `VERSION` first: 1.0, 1.1, ... 1.9, 2.0. A failed build still uses up its number.
 
-Every build also records a request for a GitHub Release `v<version>`. When you push `main`, the `pre-push` hook (`tools\release_on_push.ps1`, needs the `gh` CLI) waits for the push to land, then publishes the release with the zip attached. If the zip is missing the push is cancelled. If that version already has a release, nothing new is made. Progress is logged in `build\release-on-push.log`.
+Each build asks `Make a GitHub Release from this build? (y/N)`. On Yes it asks for a release name, which becomes the release title and the zip file name (spaces become `-` in the tag). Use `-ReleaseName "<name>"` or `-NoRelease` to skip the questions. When you push `main`, the `pre-push` hook (`tools\release_on_push.ps1`, needs the `gh` CLI) waits for the push to land, then publishes the release with the zip attached. If the zip is missing the push is cancelled. If a release with that tag already exists, nothing new is made and a warning is shown. Progress is logged in `build\release-on-push.log`.
 
 Tests
 -----
@@ -90,7 +90,7 @@ Run this on the built zip before sharing it, ideally on a PC or Windows user acc
 
 Install:
 
-- [ ] Unzip `dist\voicenpc-v<version>.zip` to a new folder. It contains `companion.exe`, `voice.toml`, `README.txt`, `@voicenpc\` and no `config.json`.
+- [ ] Unzip the zip in `dist\` to a new folder. It contains `companion.exe`, `voice.toml`, `README.txt`, `@voicenpc\` and no `config.json`.
 - [ ] In the Arma 3 Launcher, add `@voicenpc` as a local mod (Mods, Add local mod), following `README.txt` word for word.
 
 First start of the companion:
@@ -107,7 +107,7 @@ Setup: BattlEye off, `@voicenpc` ticked, singleplayer or Editor Preview, an AI s
 
 Basics
 - [ ] "voicenpc loaded" appears in chat at mission start.
-- [ ] Companion start shows the talk key. Press a key, choose F, and within about 10 s chat says "talk key is now F" and F works.
+- [ ] Companion start shows the talk key and the K/H hints. Click the companion window, press K, press F. Within about 10 s the new key works (old key no longer does), and `config.json` holds `ptt_key` 33 with the API key unchanged.
 - [ ] Hold the talk key, ask a question, let go. The NPC answers within a few seconds, in chat as "[<real name>] text" (never the squad callsign). Long replies wrap onto indented lines under the tag.
 - [ ] Tap the talk key without speaking. After about 3 s the on-screen notice (not chat) says "Didn't catch that. Press and speak again." and "Listening..." is gone. Letting go after that does nothing, and pressing again listens.
 - [ ] Quiet orders: "crouch" with a named squadmate gives no chat line, the stance changes, and "Listening..." clears on release. "Crouch" with a bad name shows the reason on screen, not in chat. Each notice is also logged to the RPT as `[voicenpc] notice: ...` (search `voicenpc`).
@@ -160,7 +160,7 @@ Orders
 - [ ] "Slow down", "normal speed", "full speed": the squad changes speed.
 - [ ] "Relax", "stay alert", "go stealth", "combat ready": the squad's behaviour changes (verify each in game; ROE and behaviour names are unverified).
 - [ ] "Patrol to the mark", "secure the mark", "guard here": the squad takes the matching waypoint (verify each in game).
-- [ ] "Reload", "hold the line", "fall back", "get out": reload and dismount apply to the addressed unit or the squad. "Hold the line" and "fall back" change the squad's retreat behaviour.
+- [ ] "Reload", "hold the line", "fall back", "get out": reload and dismount apply to the addressed unit or the squad. "Hold the line" is now `hold_position` (the squad holds its spot); "no retreat" is `no_retreat`. "Fall back" changes the squad's retreat behaviour.
 - [ ] "Use a med kit" or "go fetch ammo": the NPC says "I can't do that." (not "Copy."). Real orders still get "Copy." or "Moving.". If the model still says "Copy." to an impossible order, the canned-line fallback is the next step.
 - [ ] "Miller, assign red" changes only Miller's team colour. "Everyone blue" changes the whole squad. "Assign red" with no name is refused on screen with "Say a squadmate's name, or everyone." and changes nobody. "Unassign" clears it. Speech with no order ("read the map", "blue skies ahead", "switch to pistol") changes no colour. Check the colour shows on other clients: `assignTeam` may need a `remoteExec` in multiplayer (unverified). `unassignTeam _unit` is a unary command (confirmed from the RPT).
 - [ ] "Switch weapons" with a rifle and launcher carried: the unit holds the launcher; said again, it holds the rifle.
@@ -272,7 +272,7 @@ Tuning the NPCs
 
 Squad orders (`companion\commands.py`)
 - Every spoken phrase, order ack, word list, AI prompt, fixed reply, fallback background and reply length limit lives in `companion\voice.toml` (loaded and checked by `companion\phrases.py`). Add or edit a `[[command]]` there and restart. A bad entry stops start-up and the message names the field. A new order also needs a matching `case` in `mod\functions\fn_command.sqf`; `python -m pytest tools` fails if one is missing.
-- Orders only match short speech (6 words or fewer) that is not a question. Polite lead-ins ("can you", "please", "tell everyone to") are dropped, and close matches to order phrases are accepted. Speech outside the table goes to the NPC.
+- Orders only match short speech (6 words or fewer). A question ("what time is it", "can you see the wedge") is not an order. Polite lead-ins ("can you", "could you", "please", "tell everyone to") are dropped only when the rest is an order. Close matches are word by word (same word count, each word at ratio >= 0.75); `watch_*` and `look_*` orders are never fuzzy-matched. Speech outside the table goes to the NPC.
 - Orders for the whole squad (formations, speed, behaviour, patrol, secure, guard, hold the line, fall back, dismount) are routed to the team even when named.
 - "Clear the marks", "mark here" and "delete mark N" are for the player's own map work (`fn_markAi.sqf`: voice marks kept in a list, capped at 20). They run with no squad in range and for any relation of the unit in range. "Delete mark N" (digits or "one" to "twenty") is read before the address check, so "delete mark number two" is not read as unit two.
 - "Mark that" is an order, not an NPC answer. `companion\commands.py` maps it to `mark_here`, which the mod places on the T mark. The NPC's reply is spoken text only (`base_rules` under `[prompts]` in `companion\voice.toml` says it cannot place marks). Every voice mark phrase must contain the word "mark" (`commands.MARK_WORD`).
@@ -293,7 +293,7 @@ Marks
 Other
 - Chat lines are tagged and wrapped by `mod\functions\fn_chatLine.sqf`: `[Name]` for a squadmate, `[Team]` for team results, `[Voicenpc]` for system notes.
 - Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are under `[prompts]` in `companion\voice.toml`; `companion\prompts.py` reads them. Fixed replies (errors, "Unrecognized.") are under `[replies]` in the same file, and `phrases.py` checks that each one uses only the placeholders listed beside it. Fallback backgrounds are under `[profiles]`. Reply length limits are `reply_target_chars`, `reply_hard_chars`, `advice_target_chars` and `advice_hard_chars` under `[settings]`; the prompt text states 240 and 400 characters, so change those numbers too if you change the limits. Edit them there and restart the companion.
-- Talk key and mark key: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) in `config.json`. `talk_range_m` is still sent to the mod in `/config` for protocol compatibility but is no longer used to pick a talk target. The companion offers a new talk key at each start. The mod picks up changes within about 10 s.
+- Talk key and mark key: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) in `config.json`. `talk_range_m` is still sent to the mod in `/config` for protocol compatibility but is no longer used to pick a talk target. The player changes the talk key any time from the companion console: click the window, press K, press the key (Esc cancels). `main.watch_console` runs the K/H keys on a background thread and `DeferredEngine.set_talk_key` serves the new key on `/config`. The mod picks up changes within about 10 s.
 - Speech: `whisper_model` defaults to `base.en` (about 150 MB on the first run). It decodes with beam search (size 5) and is given the squad names and order words as its initial prompt (`companion\stt.py`, `companion\transcript_fix.py`). Set `small.en` in `config.json` for better recognition at the cost of latency on every command. The companion corrects a misheard squadmate name to the nearest roster name.
 - Take timers: `speech_wait_s` (3), `max_hold_s` (30) and `silence_margin_db` (12) in `config.json`, validated in `companion\config.py`. The microphone stream opens once at start (`companion\audio.py`). The noise floor is the quietest block of the first 0.3 s of each take, and speech starts at the first block more than `silence_margin_db` above it. The engine checks the timers in `poll()`, which the mod calls every 0.25 s while the key is held.
 - Conversation focus: `focus_timeout_s` (60, range 5-600) in `config.json`, validated in `companion\config.py`. It is companion-only and is not sent in `/config`. `engine._Focus` holds the last addressee (a unit, a lead list, or the team). Named, numbered, lead-list and team addresses (orders too) set it; each answered talk restarts the timeout. Unnamed plain speech goes to the focus; unnamed orders never do. An ambiguous name or an expired focus leaves the rules as before. A focused unit missing from the roster clears the focus.

@@ -47,7 +47,8 @@ def test_rules_forbid_filler_and_unprompted_chat():
 
 def test_profile_is_framed_as_background_only_when_asked():
     text = system_instruction("friendly", "Has a dog named Rex.")
-    assert "Background, only if the player asks about you: Has a dog named Rex." in text
+    assert "Who you are: Has a dog named Rex." in text
+    assert "Mention your life facts only if the player asks about you." in text
 
 
 def test_profile_is_added_to_the_instruction():
@@ -110,8 +111,8 @@ def test_rules_tell_the_npc_it_cannot_place_map_marks():
 def test_friendly_persona_acknowledges_only_orders_it_can_carry_out():
     persona = PERSONAS["friendly"]
     assert "order you can carry out" in persona
-    assert "\"Copy.\"" in persona, "real orders still get the short acknowledgement"
-    assert "I can't do that." in persona, "an impossible order is refused, not acknowledged"
+    assert "acknowledge it" in persona, "real orders still get a short acknowledgement"
+    assert "you can't" in persona, "an impossible order is refused, not acknowledged"
     assert "med kit" in persona and "fetch ammo" in persona
 
 

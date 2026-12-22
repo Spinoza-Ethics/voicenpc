@@ -171,6 +171,9 @@ distance_words = [
 # --- Lists of units ("units one and two") ------------------------------------
 list_keywords = ["unit", "units"]
 list_joiners = ["and"]
+# Words that may sit between a list and the order ("3, 4 should assign team red").
+# They are removed with the address, so "should" does not make the order a question.
+list_fillers = ["should", "could", "would", "will", "can", "please", "now"]
 
 
 # =============================================================================
@@ -293,7 +296,7 @@ phrases = ["prone", "go prone", "get down", "lie down", "hit the dirt", "get you
 [[command]]
 action = "follow_me"
 ack = "Following."
-phrases = ["follow me", "follow", "come with me", "on me", "with me", "stay with me", "stick with me", "follow my lead", "on my six", "watch my six", "behind me", "fall in behind me", "move with me", "trail me"]
+phrases = ["follow me", "follow", "come with me", "on me", "with me", "stay with me", "stick with me", "follow my lead", "on my six", "behind me", "fall in behind me", "move with me", "trail me"]
 
 [[command]]
 action = "regroup"
@@ -403,12 +406,12 @@ phrases = ["stay alert", "be alert", "aware", "aware mode", "go aware", "switch 
 [[command]]
 action = "behaviour_stealth"
 ack = "Going stealth."
-phrases = ["go stealth", "sneak", "stealth", "stealth mode", "switch to stealth", "switch to stealth mode", "be quiet", "stay quiet", "quiet", "silent", "go silent", "keep it quiet", "keep it down", "low profile", "stay hidden", "hide", "creep", "move quiet", "hold fire", "weapons tight", "sneaky", "ninja mode"]
+phrases = ["go stealth", "sneak", "stealth", "stealth mode", "switch to stealth", "switch to stealth mode", "be quiet", "stay quiet", "quiet", "silent", "go silent", "keep it quiet", "keep it down", "low profile", "stay hidden", "hide", "creep", "move quiet", "weapons tight", "sneaky", "ninja mode"]
 
 [[command]]
 action = "behaviour_combat"
 ack = "Combat ready."
-phrases = ["combat ready", "combat mode", "switch combat mode", "switch to combat mode", "switch to combat", "go combat", "combat", "engage", "open fire", "weapons free", "hot", "go hot", "weapons hot", "danger", "contact", "light em up", "light them up", "fire at will", "red"]
+phrases = ["combat ready", "combat mode", "switch combat mode", "switch to combat mode", "switch to combat", "go combat", "combat", "engage", "hot", "go hot", "weapons hot", "danger", "contact", "light em up", "light them up"]
 exact = ["combat mode", "switch combat mode", "switch to combat mode", "switch to combat"]
 
 
@@ -424,7 +427,7 @@ phrases = ["look at that", "look there", "look over there", "look at this", "loo
 [[command]]
 action = "watch_marked"
 ack = "Watching."
-phrases = ["watch that", "cover that", "watch over there", "watch there", "eyes on", "eyes on that", "keep an eye on that", "watch that spot", "watch that position", "cover that spot", "cover that position", "hold that angle", "watch that angle", "cover that angle", "keep watch there", "keep eyes on that", "keep your eyes on that", "watch the mark", "cover the mark", "watch that direction", "cover that direction", "watch my mark", "overwatch there", "lock on that spot"]
+phrases = ["watch that", "cover that", "watch over there", "watch there", "eyes on that", "keep an eye on that", "watch that spot", "watch that position", "cover that spot", "cover that position", "hold that angle", "watch that angle", "cover that angle", "keep watch there", "keep eyes on that", "keep your eyes on that", "watch the mark", "cover the mark", "watch that direction", "cover that direction", "watch my mark", "overwatch there", "lock on that spot"]
 exact = ["watch over there", "watch there", "eyes on that", "keep an eye on that", "watch that spot", "watch that position"]
 
 
@@ -562,7 +565,7 @@ phrases = ["reload", "reload weapon", "reload weapons", "fresh mag", "new mag", 
 [[command]]
 action = "no_retreat"
 ack = "Holding the line."
-phrases = ["hold the line", "no retreat", "do not retreat", "dont retreat", "not one step back", "stand fast", "hold your ground", "no falling back", "stay put no matter what", "hold at all costs"]
+phrases = ["no retreat", "do not retreat", "dont retreat", "not one step back", "stand fast", "hold your ground", "no falling back", "stay put no matter what", "hold at all costs"]
 
 [[command]]
 action = "retreat_ok"
@@ -735,39 +738,67 @@ phrases = ["put away", "put away lasers", "put away laser", "put away lights", "
 [[command]]
 action = "team_main"
 ack = "Back to white."
-phrases = ["assign white", "assign team white", "join white", "default colour"]
+phrases = [
+  "assign white", "assigned white", "assigning white", "assigns white",
+  "assign team white", "assigned team white", "assigning team white", "assigns team white",
+  "assign to white", "assigned to white", "assigning to white", "assigns to white",
+  "join white", "default colour"
+]
 exact_only = true
 
 [[command]]
 action = "team_red"
 ack = "Red team."
-phrases = ["assign red", "assign team red", "join red"]
+phrases = [
+  "assign red", "assigned red", "assigning red", "assigns red",
+  "assign team red", "assigned team red", "assigning team red", "assigns team red",
+  "assign to red", "assigned to red", "assigning to red", "assigns to red",
+  "join red"
+]
 exact_only = true
 
 [[command]]
 action = "team_green"
 ack = "Green team."
-phrases = ["assign green", "assign team green", "join green"]
+phrases = [
+  "assign green", "assigned green", "assigning green", "assigns green",
+  "assign team green", "assigned team green", "assigning team green", "assigns team green",
+  "assign to green", "assigned to green", "assigning to green", "assigns to green",
+  "join green"
+]
 exact_only = true
 
 [[command]]
 action = "team_blue"
 ack = "Blue team."
-phrases = ["assign blue", "assign team blue", "join blue"]
+phrases = [
+  "assign blue", "assigned blue", "assigning blue", "assigns blue",
+  "assign team blue", "assigned team blue", "assigning team blue", "assigns team blue",
+  "assign to blue", "assigned to blue", "assigning to blue", "assigns to blue",
+  "join blue"
+]
 exact_only = true
 
 [[command]]
 action = "team_yellow"
 ack = "Yellow team."
-phrases = ["assign yellow", "assign team yellow", "join yellow"]
+phrases = [
+  "assign yellow", "assigned yellow", "assigning yellow", "assigns yellow",
+  "assign team yellow", "assigned team yellow", "assigning team yellow", "assigns team yellow",
+  "assign to yellow", "assigned to yellow", "assigning to yellow", "assigns to yellow",
+  "join yellow"
+]
 exact_only = true
 
 [[command]]
 action = "team_clear"
 ack = "No team colour."
-phrases = ["unassign", "unassign team", "reset colour", "no colour"]
+phrases = [
+  "unassign", "unassigned", "unassigning", "unassigns",
+  "unassign team", "unassigned team", "unassigning team", "unassigns team",
+  "reset colour", "no colour"
+]
 exact_only = true
-
 
 
 

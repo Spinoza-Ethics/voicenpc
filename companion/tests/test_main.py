@@ -1,4 +1,5 @@
 import json
+import threading
 
 import pytest
 
@@ -124,83 +125,87 @@ def test_deferred_engine_forwards_named_unit_context_once_ready():
     assert deferred.target.got == ("n2", "Sam", "friendly", "YOU: x")
 
 
-class FakeTime:
-    """Fake clock: sleep() advances time instead of waiting."""
-
-    def __init__(self):
-        self.now = 0.0
-
-    def clock(self):
-        return self.now
-
-    def sleep(self, seconds):
-        self.now += seconds
-
-
 def write_key_config(path):
     path.write_text(json.dumps({"gemini_api_key": "AIzaGOODKEY"}), encoding="utf-8")
     return load_config(path)
 
 
-def test_no_key_pressed_keeps_the_default_and_leaves_file_alone(tmp_path, capsys):
-    path = tmp_path / "config.json"
-    cfg = write_key_config(path)
-    t = FakeTime()
-    out = main.choose_talk_key(
-        path, cfg, pressed=lambda: False,
-        capture=lambda: pytest.fail("must not capture"), wait=5, sleep=t.sleep, clock=t.clock,
-    )
-    assert out.ptt_key == 58
-    assert json.loads(path.read_text(encoding="utf-8")) == {"gemini_api_key": "AIzaGOODKEY"}
-    assert "Talk key: Caps Lock" in capsys.readouterr().err
+def test_set_talk_key_is_served_by_config_right_away():
+    deferred = main.DeferredEngine()
+    deferred.set_talk_key(0x21, "F")
+    settings = deferred.talk_settings()
+    assert (settings.key, settings.key_name) == (0x21, "F")
 
 
-def test_pressed_key_is_saved_and_the_api_key_is_kept(tmp_path, capsys):
+def test_change_talk_key_saves_hands_it_to_the_engine_and_keeps_the_api_key(tmp_path, capsys):
     path = tmp_path / "config.json"
-    cfg = write_key_config(path)
-    presses = iter([True])
-    t = FakeTime()
-    out = main.choose_talk_key(
-        path, cfg, pressed=lambda: next(presses, False), capture=lambda: (0x21, "F"),
-        wait=5, sleep=t.sleep, clock=t.clock,
-    )
-    assert (out.ptt_key, out.ptt_key_name) == (0x21, "F")
+    write_key_config(path)
+    deferred = main.DeferredEngine()
+    main.change_talk_key(path, deferred, capture=lambda: (0x21, "F"))
+    assert deferred.talk_settings().key == 0x21
     assert json.loads(path.read_text(encoding="utf-8")) == {
         "gemini_api_key": "AIzaGOODKEY", "ptt_key": 0x21, "ptt_key_name": "F",
     }
-    assert "AIzaGOODKEY" not in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "Talk key set to F" in err
+    assert "AIzaGOODKEY" not in err
 
 
-def test_cancelled_capture_changes_nothing(tmp_path):
+def test_cancelled_change_keeps_the_key_and_leaves_the_file_alone(tmp_path, capsys):
     path = tmp_path / "config.json"
-    cfg = write_key_config(path)
-    presses = iter([True])
-    t = FakeTime()
-    out = main.choose_talk_key(
-        path, cfg, pressed=lambda: next(presses, False), capture=lambda: None,
-        wait=5, sleep=t.sleep, clock=t.clock,
-    )
-    assert out.ptt_key == 58
+    write_key_config(path)
+    deferred = main.DeferredEngine()
+    main.change_talk_key(path, deferred, capture=lambda: None)
+    assert deferred.talk_settings().key == 58
     assert "ptt_key" not in json.loads(path.read_text(encoding="utf-8"))
+    assert "Talk key unchanged: Caps Lock" in capsys.readouterr().err
 
 
 def test_arma_conflict_warns_but_still_saves(tmp_path, capsys):
     path = tmp_path / "config.json"
-    cfg = write_key_config(path)
-    presses = iter([True])
-    t = FakeTime()
-    out = main.choose_talk_key(
-        path, cfg, pressed=lambda: next(presses, False), capture=lambda: (0x11, "W"),
-        wait=5, sleep=t.sleep, clock=t.clock,
-    )
-    assert out.ptt_key_name == "W"
+    write_key_config(path)
+    deferred = main.DeferredEngine()
+    main.change_talk_key(path, deferred, capture=lambda: (0x11, "W"))
+    assert deferred.talk_settings().key_name == "W"
     assert "already used by Arma" in capsys.readouterr().err
 
 
-def test_talk_key_prompt_waits_30_seconds_by_default():
-    import inspect
+def test_k_key_starts_a_change_and_h_shows_help(tmp_path, capsys):
+    path = tmp_path / "config.json"
+    write_key_config(path)
+    deferred = main.DeferredEngine()
+    main.handle_console_key("K", path, deferred, capture=lambda: (0x21, "F"))
+    assert deferred.talk_settings().key_name == "F"
+    main.handle_console_key("h", path, deferred, capture=lambda: pytest.fail("help must not capture"))
+    assert "Quick help" in capsys.readouterr().err
 
-    assert inspect.signature(main.choose_talk_key).parameters["wait"].default == 30
+
+def test_other_keys_do_nothing(tmp_path, capsys):
+    path = tmp_path / "config.json"
+    write_key_config(path)
+    deferred = main.DeferredEngine()
+    main.handle_console_key("x", path, deferred, capture=lambda: pytest.fail("must not capture"))
+    assert deferred.talk_settings().key == 58
+    assert capsys.readouterr().err == ""
+
+
+def test_console_watcher_reacts_to_keys_until_stopped(tmp_path):
+    path = tmp_path / "config.json"
+    write_key_config(path)
+    deferred = main.DeferredEngine()
+    stop = threading.Event()
+    keys = iter(["k", None])
+
+    def read_key():
+        try:
+            return next(keys)
+        except StopIteration:
+            stop.set()
+            return None
+
+    main.watch_console(path, deferred, capture=lambda: (0x21, "F"), stop=stop,
+                       read_key=read_key, sleep=lambda s: None)
+    assert deferred.talk_settings().key_name == "F"
 
 
 @pytest.mark.parametrize("flag", ["--echo"])

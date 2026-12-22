@@ -35,7 +35,7 @@ _SETTING_KEYS = frozenset({
 LIMIT_KEYS = ("reply_target_chars", "reply_hard_chars", "advice_target_chars", "advice_hard_chars")
 _MARK_DELETE_KEYS = frozenset({"verbs", "numbers"})
 _ADDRESS_KEYS = frozenset({
-    "unit_keywords", "numbers", "team_phrases", "distance_words", "list_keywords", "list_joiners",
+    "unit_keywords", "numbers", "team_phrases", "distance_words", "list_keywords", "list_joiners", "list_fillers",
 })
 _CONTEXT_KEYS = frozenset({"always_labels", "full_report_phrases", "advice_phrases", "triggers"})
 _COMMAND_KEYS = frozenset({"action", "ack", "phrases", "exact", "exact_only", "mark_place"})
@@ -127,6 +127,7 @@ class Phrases:
     address_distance_words: frozenset[str]
     address_list_keywords: frozenset[str]
     address_list_joiners: frozenset[str]
+    address_list_fillers: frozenset[str]
     context_always: frozenset[str]
     context_full_report: tuple[str, ...]
     context_advice: tuple[str, ...]
@@ -436,6 +437,7 @@ def parse_phrases(data: dict[str, Any]) -> Phrases:
         address_distance_words=_word_set(address.get("distance_words", []), "[address] distance_words"),
         address_list_keywords=_word_set(address.get("list_keywords", []), "[address] list_keywords"),
         address_list_joiners=_word_set(address.get("list_joiners", []), "[address] list_joiners"),
+        address_list_fillers=_word_set(address.get("list_fillers", []), "[address] list_fillers"),
         context_always=_label_set(context.get("always_labels", []), "[context] always_labels"),
         context_full_report=_phrase_list(context.get("full_report_phrases", []), "[context] full_report_phrases"),
         context_advice=_phrase_list(context.get("advice_phrases", []), "[context] advice_phrases"),

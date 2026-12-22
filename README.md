@@ -1,128 +1,243 @@
-voicenpc
-========
+# voicenpc
 
-An Arma 3 mod that lets you speak to your AI squadmates. Hold a key, talk, let go. They answer in chat or carry out the order.
+**Talk to your squad in Arma 3 with your voice.**
 
-Install
--------
+Think of it like a walkie-talkie: hold the button, talk, let go. Your squadmates answer you, or they carry out your order.
 
-You need Arma 3 (Windows, 64-bit), a microphone, and a free [Gemini API key](https://aistudio.google.com/apikey).
+---
 
-1. Start the companion.
-   Run `companion.exe` and follow the prompts. On first run it asks for your Gemini key and downloads a speech model (about 150 MB). Wait for READY and leave the window open.
-   If Windows says "Windows protected your PC", click "More info", then "Run anyway".
+## Quick start
 
-2. Add the mod.
-   In the Arma 3 Launcher, turn BattlEye off, open Mods, choose "Add local mod", and select the `@voicenpc` folder. Make sure it is ticked. Keep the folder where it is.
+1. Run `companion.exe` and wait for **READY**. Keep the window open.
+2. In the Arma 3 Launcher, turn **BattlEye off**, then in the mod loader press Load Local Mod and load the **@voicenpc** folder.
+3. Start a singleplayer mission.
+4. Hold **Caps Lock**, say **"Miller, hold fire"**, then let go.
 
-3. Play.
-   Start a singleplayer mission or the Editor. "voicenpc loaded" appears in chat.
+---
 
-Talk
-----
+## What you need
 
-Hold Caps Lock, say a squadmate's name or give an order, then let go. You do not need to aim at anyone: the crosshair is not used to pick who you talk to. The screen shows "Listening..." while you hold the key, and it goes away when you let go.
+- Windows (64-bit), Arma 3, and a microphone.
+- A free **Gemini key**. Get one at https://aistudio.google.com/apikey and click **Create API key**.
 
-You do not have to repeat the name every sentence. For one minute after someone answers you, plain questions go to the same person (or to the whole squad, if you talked to the team). For example, after "Miller, what do you see?", you can just say "and what about the enemy?". Saying a new name switches to that person. Orders still go to the squad unless you name someone.
+---
 
-If you say no name, no order, and nobody has answered you in the last minute, the screen shows "Unrecognized." for a few seconds.
+## First-time setup
 
-A squadmate who carries out an order says nothing, so the order just happens. If an order cannot be done, the screen shows why for a few seconds. Talk replies still appear in chat under the squadmate's name.
+1. **Run `companion.exe`.** The first time, it asks for your Gemini key. Copy it, right-click in the window to paste, and press Enter.
+2. **Wait for READY.** The first run downloads a speech model (about 150 MB). This only happens once.
+3. **If Windows says "Windows protected your PC":** click **More info**, then **Run anyway**.
+4. **Add the mod in Arma 3.** In the Launcher, go to **Mods**, click **Add local mod**, and pick the **@voicenpc** folder. Make sure it is ticked.
+5. **Start a mission.** When you see "voicenpc loaded" in chat, you are ready.
 
-- Start speaking within 3 seconds of pressing. If you say nothing in that time, the press resets: the screen shows "Didn't catch that. Press and speak again." Let go and press again.
-- Once you have started speaking, you can keep talking for up to 30 seconds. At 30 seconds your words are sent for an answer, as if you had let go.
+---
 
-| Say | Result |
+## How to talk
+
+1. **Hold** Caps Lock (the talk key).
+2. **Say** a squadmate's name and what you want.
+3. **Let go.**
+
+| Rule | What it means |
 |---|---|
-| "Miller, what do you see?" | Talk to a squadmate by name, from any distance |
-| "Where are the enemies?" | Direction, distance and grid |
-| "How should we take that hill?" | Advice that uses the real terrain |
-| "Team, follow me" | Order the whole squad |
-| "Unit 2, hold position" | Order one unit |
-| "One and three, hold fire" | Order several units |
+| Name someone | "Miller, what do you see?" talks to Miller. |
+| Use a number | "Unit two, hold position" talks to unit two. |
+| Name several | "Jones and Davis, how are you?" – both answer, one after the other. |
+| No name | Orders go to the whole squad. |
+| Everyone | "Everyone, follow me" or "Team, follow me" talks to the whole squad. |
+| Start fast | Start speaking within 3 seconds, or the press resets. |
+| Max time | Each press lasts up to 30 seconds. |
+| Skip the name | For one minute after someone answers, plain questions go to them. |
 
-Orders
-------
+**On screen:** "Listening..." shows while you hold the key. "Unrecognized." means you did not name anyone or give an order.
 
-Short orders run instantly, without the AI.
+A squadmate who carries out an order stays quiet. If an order can't be done, the screen tells you why.
 
-| Type | Say |
+---
+
+## All the commands
+
+Say the phrase in the middle column. You don't need the exact words. Name a squadmate first to send an order to one person.
+
+### Fire
+
+| Say | What happens |
 |---|---|
-| Combat | hold fire, open fire, hold position, fall back, reload |
-| Movement | follow me, regroup, move here, crouch, stand up, get down |
-| Formations | column, line, wedge, vee, diamond, echelon left, echelon right |
-| Pace and mood | slow down, full speed, relax, stay alert, go stealth, combat ready, combat mode |
-| Weapons | switch weapons (rifle and launcher, said again switches back), switch to pistol, switch to rifle, switch to launcher |
-| Equipment | lasers on, lasers off, flashlights on, flashlights off, silencers on, silencers off, put away |
-| Team colours | "Miller, assign red" (one squadmate), "everyone blue" (whole squad), "unassign" (named or everyone). Colours: white, red, green, blue, yellow |
+| "Hold fire" | Stop shooting. |
+| "Open fire" | Shoot at will. |
 
-Team colours are not combat modes. "Hold fire" and "open fire" set how the squad shoots. "Assign red" only sets the squadmate's team colour, and it does not change how they fire. An order with a colour and no name ("assign red") is refused with "Say a squadmate's name, or everyone."
+### Stance and movement
 
-Squadmates start relaxed in AWARE mode with no lasers, flashlights or silencers on their weapons, and they stay quiet (no spoken shouts or call-outs). "Lasers on" or "flashlights on" add them back. "Put away" removes the rail and muzzle attachments and stops the laser from coming back. Lasers and flashlights share the one rail, so "flashlights on" swaps the laser out. "Put away" alone is an order only when you say nothing else.
-
-Almost all the words the companion uses are in one file: `voice.toml`, next to `companion.exe`. That covers what you can say, what the NPC answers back, the rules that shape how the NPC talks, its fixed messages, and how long its replies can be. Open it in Notepad to see the full list. To change a phrase or add one, edit the file, save it, and restart `companion.exe`. Each order has a `[[command]]` block: `phrases` is what you say and `ack` is what the NPC answers. Use lower-case words and write numbers as words ("six", not "6").
-
-Marks
------
-
-Press T while looking at something to mark it. The squad is told, and a dot appears over it. The T mark is the only thing orders use: the crosshair is not used for anything else.
-
-| Colour | Meaning |
+| Say | What happens |
 |---|---|
-| Blue | Your side |
-| Red | Any other side |
-| Purple | Civilians |
-| Orange | Objects and ground |
+| "Crouch" | Crouch down. |
+| "Stand up" | Stand up. |
+| "Get down" | Lie prone. |
+| "Follow me" | Follow you. |
+| "Regroup" | Gather around you. |
+| "Hold position" | Stay where they are. |
 
-Then say "go there", "look at that", "watch that", "suppress that" or "shoot that". With nothing marked, these say "Press T to mark something, then speak." and nobody moves.
+### Formations (whole squad)
 
-Voice marks go on your map. Say the word "mark" for every map mark:
-- "mark that" or "mark here" puts a numbered marker on your T mark
-- "delete mark two" removes one
-- "clear the marks" removes them all
-
-"Who is that" and "put that on my map" never place a marker.
-
-Ask "what is that?" about a marked object, such as a church, rock or tree, and your squadmate names it when the game gives it a name. If not, they say they can't tell.
-
-Looking and watching
---------------------
-
-Say where the squad should watch with their heads:
-
-- Compass: "watch north", "watch north east", "watch southwest" (all eight points)
-- Around you: "watch my six" or "watch behind", "watch left", "watch right"
-- Where you look: "look where I'm looking"
-- Back to normal: "eyes front" or "stop watching"
-
-Say "Miller, watch north" to move one squadmate's head. Without a name, the whole team turns.
-
-The watch stays on until you change it. Orders like "hold fire", "crouch" or "reload" do not stop it. Orders that move the squad ("go there", "follow me", "regroup", "hold position") do. A squadmate who is standing still turns their body too for a big turn.
-
-Troubleshooting
----------------
-
-| Message | Fix |
+| Say | What happens |
 |---|---|
-| companion is not running | Start `companion.exe` and wait for READY. |
-| mod DLL did not load | Turn BattlEye off and restart Arma 3. |
-| no squadmate alive to talk to | Your squad needs a living squadmate in your group. |
-| Press T to mark something, then speak. | Press T on the thing or place first, then give the order. |
-| Didn't catch that. | Hold the key the whole time you speak. Check your default microphone in Windows Sound settings. |
-| Didn't catch that. Press and speak again. | Nothing was heard within 3 seconds. Press the key, then speak. |
-| Say a squadmate's name, or everyone. | A colour order needs a name ("Miller, assign red") or "everyone" ("everyone red"). |
-| Microphone problem | Windows Settings > Privacy & security > Microphone > allow desktop apps. |
-| API key is not valid | Delete `config.json` next to `companion.exe`, then start it again. |
-| Nothing happens | Check `@voicenpc` is ticked in the Launcher Mods tab. |
-| Phrase file error when starting | The message names the line, for example `command 'hold_fire': ...`. Fix that entry in `voice.toml` and start again. |
+| "Column" | Line up in a column. |
+| "Line" | Spread out in a line. |
+| "Wedge" | Form a wedge. |
+| "Vee" | Form a vee. |
+| "Diamond" | Form a diamond. |
+| "File" | Walk single file. |
+| "Staggered column" | Walk in a staggered column. |
+| "Echelon left" | Angle left. |
+| "Echelon right" | Angle right. |
 
-Good to know
-------------
+### Speed (whole squad)
 
-- Speech is turned into text on your PC. Only that text and a short report of what the NPC can see are sent to Google Gemini.
-- The companion keeps your microphone open while it runs, so Windows may show the mic as in use. Close the companion window to release it.
-- Your key is stored in `config.json` next to `companion.exe`. Do not share it.
-- Settings such as the talk key, mark key, the talk timers (`speech_wait_s`, `max_hold_s`, `silence_margin_db`) and how long a conversation stays with one person (`focus_timeout_s`, 60) are in `config.json`.
-- Singleplayer only.
+| Say | What happens |
+|---|---|
+| "Slow down" | Walking pace. |
+| "Normal speed" | Normal pace. |
+| "Full speed" | Sprint. |
+
+### Mood (whole squad)
+
+| Say | What happens |
+|---|---|
+| "Relax" | Relaxed, weapons lowered. |
+| "Stay alert" | Alert, weapons ready. |
+| "Go stealth" | Quiet, low profile. |
+| "Combat mode" | Combat ready. |
+
+### Weapons
+
+| Say | What happens |
+|---|---|
+| "Switch weapons" | Swap between rifle and launcher. Say it again to switch back. |
+| "Switch to rifle" | Use the rifle. |
+| "Switch to launcher" | Use the launcher. |
+| "Switch to pistol" | Use the pistol. |
+
+### Equipment
+
+| Say | What happens |
+|---|---|
+| "Lasers on" / "Lasers off" | Turn laser sights on or off. |
+| "Flashlights on" / "Flashlights off" | Turn weapon lights on or off. |
+| "Silencers on" / "Silencers off" | Fit or remove silencers. |
+| "Put away" | Remove rail and muzzle attachments. |
+
+### Other orders
+
+| Say | What happens |
+|---|---|
+| "Guard here" | Guard the marked spot. Needs a T mark. |
+| "Reload" | Reload. |
+| "No retreat" | Hold the line. |
+| "Fall back" | Retreat if needed. |
+| "Get out" | Leave the vehicle. |
+| "Clear the marks" | Remove all voice marks. |
+
+### Team colours
+
+| Say | What happens |
+|---|---|
+| "Miller, assign red" | Give Miller the red team colour. |
+| "Everyone blue" | Give the whole squad blue. |
+| "Unassign" | Remove team colours. |
+
+Colours: white, red, green, blue, yellow. Team colours do not change how anyone shoots. "Hold fire" and "open fire" do that.
+
+### Ask questions
+
+| Say | What happens |
+|---|---|
+| "Miller, what do you see?" | Miller answers from what he can see. |
+| "Where are the enemies?" | Direction, distance and grid. |
+| "What should we do?" | Tactical advice based on the terrain. |
+| "Full report" | Everything the squad knows. |
+
+---
+
+## Points and marks
+
+Orders that point at a place (like "go there" or "shoot that") need a **mark** first.
+
+1. **Look** at the thing or place.
+2. **Press T.** A dot appears on it, and the squad knows where you mean.
+3. **Say the order**, such as "Go there", "Shoot that", or "Watch that".
+
+With nothing marked, these orders do nothing, and the companion says: "Press T to mark something, then speak."
+
+**Voice marks** put a numbered marker on your map. Say the word **mark**:
+
+| Say | What happens |
+|---|---|
+| "Mark that" | Marks the spot you pointed at with T. |
+| "Mark enemy" | Marks an enemy. |
+| "Mark vehicle" | Marks a vehicle. |
+| "Mark building" | Marks a building. |
+| "Delete mark two" | Removes marker two. |
+
+Ask "What is that?" about a marked object, and your squadmate names it if they can.
+
+---
+
+## Looking and watching
+
+Tell the squad where to watch with their heads.
+
+| Say | What happens |
+|---|---|
+| "Watch north" | Look north. Also: north east, east, south east, south, south west, west, north west. |
+| "Watch my six" | Watch behind you. |
+| "Watch left" / "Watch right" | Watch to that side. |
+| "Watch that" | Watch the spot you marked with T. |
+| "Look where I'm looking" | Watch where you are looking. |
+| "Eyes front" | Stop watching and face forward. |
+
+Add a name to move one squadmate's head: "Miller, watch north". Without a name, the whole squad turns.
+
+The watch stays on until you change it. Moving orders like "follow me" or "go there" cancel it.
+
+---
+
+## Change the talk key
+
+You can change the talk key at any time. No restart needed.
+
+1. **Click** the companion window.
+2. **Press K.**
+3. **Press the new key.** Press **Esc** to cancel.
+
+The game picks up the new key within about 10 seconds.
+
+Press **H** in the same window for a quick help list.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Nothing happens when I talk | Check that the companion says READY and that **@voicenpc** is ticked in the Launcher. |
+| The mod did not load | Turn **BattlEye off** and restart Arma 3. |
+| "Didn't catch that." | Hold the key the whole time you talk. Check your microphone in Windows Sound settings. |
+| "Didn't catch that. Press and speak again." | Nothing was heard within 3 seconds. Press the key, then talk. |
+| "Press T to mark something, then speak." | Look at the thing and press T first. |
+| "Say a squadmate's name, or everyone." | Colour orders need a name ("Miller, assign red") or "everyone" ("everyone red"). |
+| Microphone problem | Go to Windows Settings > Privacy & security > Microphone, and allow desktop apps. |
+| "API key is not valid" | Delete `config.json` next to `companion.exe`, then start the companion again. |
+| "The companion is already running" | Use the window that is already open. |
+| Phrase file error at start-up | The message names the line. Fix that entry in `voice.toml` and start again. |
+
+---
+
+## Good to know
+
+- **Your voice stays on your PC.** Speech becomes text on your computer. Only that text, and a short report of what the squad can see, is sent to Google Gemini.
+- **Your key is private.** It is saved in `config.json` next to `companion.exe`. Do not share that file.
+- **The microphone stays open** while the companion runs, so Windows may show it as in use. Close the companion window to release it.
+- **Singleplayer only.**
+- **Want different words?** Open `voice.toml` next to `companion.exe` in Notepad. Edit a phrase, save, then restart the companion.
 
 Developers: see [DEVELOPER-README.md](DEVELOPER-README.md).

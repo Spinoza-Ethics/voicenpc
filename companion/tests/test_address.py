@@ -180,3 +180,25 @@ def test_a_dangling_and_is_not_taken_into_the_address():
 def test_a_single_name_is_not_a_lead_list():
     a = resolve_address("Miller hold fire", NUMBERED)
     assert a.entries == [NUMBERED[0]]
+
+
+def test_consecutive_unit_numbers_form_a_list_without_and():
+    a = resolve_address("2, 3 assign team blue", NUMBERED)
+    assert (a.kind, a.entries) == (KIND_UNIT, [NUMBERED[1], NUMBERED[2]])
+    assert a.remove_from("2, 3 assign team blue") == "assign team blue"
+
+
+def test_fillers_after_a_number_list_belong_to_the_address():
+    a = resolve_address("3, 4 should assign team red", NUMBERED + [RosterEntry("n4", "Ben Ross", 4)])
+    assert [e.unit_id for e in a.entries] == ["n3", "n4"]
+    assert a.remove_from("3, 4 should assign team red") == "assign team red"
+
+
+def test_a_name_then_a_number_is_not_a_list():
+    assert resolve_address("Miller 2 follow me", NUMBERED).entries == [NUMBERED[0]]
+
+
+def test_a_named_list_is_recognised_for_talk_without_an_order():
+    roster = [RosterEntry("n1", "John Jones", 1), RosterEntry("n2", "Sam Davis", 2)]
+    a = resolve_address("Jones and Davis, how you doing today?", roster)
+    assert [e.unit_id for e in a.entries] == ["n1", "n2"]

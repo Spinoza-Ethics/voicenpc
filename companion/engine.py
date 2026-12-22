@@ -7,8 +7,11 @@ Flow:
 
 Before any AI call the transcript is routed (see address.py):
   1. A squadmate was named, or a unit number, or the team was addressed.
-     - Named or numbered: that squadmate is the addressee, at any distance.
-       Two with the same name: status "ask".
+      - Named or numbered: that squadmate is the addressee, at any distance.
+        A list ("Jones and Davis", "2, 3") addresses each of them: orders go to all,
+        and talk is answered by each one in turn.
+        Two with the same name: status "ask".
+
      - Team: a short order goes to the team (one to two squadmates acknowledge,
        or nobody). Anything else is team conversation: one or two squadmates answer.
      - Every named, numbered or team address (orders too) becomes the focus.
@@ -109,7 +112,7 @@ class Result:
 class _Focus:
     """Who the last talk or order was addressed to. Unnamed talk follows it until it expires.
 
-    `entries` is one unit or a lead list (the first one answers); `team` means the whole squad.
+    `entries` is one unit or a lead list (every one of them answers); `team` means the whole squad.
     `last_at` is the clock time of the last address or answered talk.
     """
 
@@ -382,7 +385,7 @@ class Engine:
                     final=True,
                 )
                 return
-            self._talk_to(transcript, (entry,), job, t_stt)
+            self._talk_to(transcript, tuple(address.entries), job, t_stt)
             return
 
         if address.kind == KIND_TEAM:
@@ -414,9 +417,10 @@ class Engine:
             if focus.team:
                 self._team_talk(transcript, roster, job, t_stt)
             else:
-                self._talk_to(transcript, (focus.entries[0],), job, t_stt)
+                self._talk_to(transcript, focus.entries, job, t_stt)
             return
         if not job.unit_id:
+            log.info('No squadmate was named. Start with a name, e.g. "Miller, hold fire".')
             self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True)
             return
         self._talk_to(transcript, (RosterEntry(job.unit_id, job.name),), job, t_stt)
@@ -444,7 +448,7 @@ class Engine:
             gone = (
                 not focus.team
                 and bool(roster)
-                and focus.entries[0].unit_id not in {entry.unit_id for entry in roster}
+                and not any(entry.unit_id in {item.unit_id for item in roster} for entry in focus.entries)
             )
             if expired or gone:
                 self._focus = None

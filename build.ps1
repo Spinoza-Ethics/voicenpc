@@ -1,37 +1,80 @@
 # Builds the player release.
 #
-#   powershell -ExecutionPolicy Bypass -File build.ps1              tests + build + zip, then requests a GitHub Release
-#   powershell -ExecutionPolicy Bypass -File build.ps1 -SkipTests   build + zip only
-#   powershell -ExecutionPolicy Bypass -File build.ps1 -NoBump      rebuild the same version number
+#   powershell -ExecutionPolicy Bypass -File build.ps1                   asks "Make a GitHub Release? (y/N)", then tests + build + zip
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -SkipTests       build + zip only (still asks about the release)
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -NoBump          rebuild the same version number
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -ReleaseName "My Name"   release without asking
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -NoRelease       no release, without asking
 #
 # Every build bumps VERSION first: 1.0 -> 1.1 -> ... -> 1.9 -> 2.0.
 #
-# Every build requests a GitHub Release v<version> to be created when main is
-# pushed (tools\release_on_push.ps1). Pushing is done manually by you.
+# If you say Yes, the name you type is used as-is for the GitHub Release title
+# and the zip file name. Spaces become "-" in the tag and zip file name.
+# The release is created when main is pushed (tools\release_on_push.ps1).
 #
 # Output:
-#   dist\voicenpc\                 the release folder (the Arma launcher can point at @voicenpc inside it)
-#   dist\voicenpc-v<version>.zip    the file you give to players
+#   dist\voicenpc\                  the release folder (the Arma launcher can point at @voicenpc inside it)
+#   dist\<name>.zip                 the file you give to players, when you chose a release name
+#   dist\voicenpc-v<version>.zip    the file you give to players, when you did not
 #
 # The release never contains config.json, so your API key is never shipped.
 
-param([switch]$SkipTests, [switch]$NoBump)
+param([switch]$SkipTests, [switch]$NoBump, [string]$ReleaseName, [switch]$NoRelease)
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
+
+function Test-ReleaseName($name) {
+    $n = $name.Trim()
+    if (-not $n) { return "The name cannot be empty." }
+    if ($n -match '[\\/:*?"<>|~^\[\]{}@\x00-\x1f]' -or $n.Contains("..")) {
+        return 'Not allowed: \ / : * ? " < > | ~ ^ [ ] { } @ ".." or control characters.'
+    }
+    return $null
+}
+function Get-ReleaseTag($name) { return ($name.Trim() -replace '\s+', '-') }
+
+# Ask before anything else, so the build can run unattended afterwards.
+$releaseName = $null
+if ($NoRelease) {
+    $releaseName = $null
+} elseif ($ReleaseName) {
+    $problem = Test-ReleaseName $ReleaseName
+    if ($problem) { throw "-ReleaseName: $problem" }
+    $releaseName = $ReleaseName.Trim()
+} elseif (-not [Console]::IsInputRedirected) {
+    $answer = Read-Host "Make a GitHub Release from this build? (y/N)"
+    if ($answer -match '^(y|yes)$') {
+        while ($true) {
+            $candidate = Read-Host "Release name (also used as the zip file name)"
+            $problem = Test-ReleaseName $candidate
+            if (-not $problem) { $releaseName = $candidate.Trim(); break }
+            Write-Host $problem -ForegroundColor Yellow
+        }
+    }
+} else {
+    Write-Host "No console to ask in: building without a GitHub Release (use -ReleaseName to make one)."
+}
+
 $bumpArgs = @()
 if ($NoBump) { $bumpArgs += "--no-bump" }
 $version = (& python (Join-Path $root "tools\bump_version.py") @bumpArgs).Trim()
 if ($LASTEXITCODE -ne 0) { throw "Could not bump VERSION (see above)." }
 Write-Host "Building voicenpc v$version"
+if ($releaseName) { Write-Host "GitHub Release: '$releaseName' (tag $(Get-ReleaseTag $releaseName))" }
+else { Write-Host "GitHub Release: none" }
+
 $dist = Join-Path $root "dist\voicenpc"
-$zip = Join-Path $root "dist\voicenpc-v$version.zip"
+$zipName = if ($releaseName) { "$(Get-ReleaseTag $releaseName).zip" } else { "voicenpc-v$version.zip" }
+$zip = Join-Path $root "dist\$zipName"
+$nameFile = Join-Path $root "build\publish-name.txt"
 
 function Step($text) { Write-Host ""; Write-Host "== $text" -ForegroundColor Cyan }
 function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (see above)." } }
 
 # A build that fails part-way must not leave an earlier Yes in place for this version.
 python (Join-Path $root "tools\release_marker.py") clear; Check "Clearing the release request"
+if (Test-Path -LiteralPath $nameFile) { Remove-Item -LiteralPath $nameFile -Force }
 
 Step "Checking nothing is holding the files open"
 if (Get-Process -Name arma3_x64, arma3 -ErrorAction SilentlyContinue) {
@@ -116,9 +159,15 @@ foreach ($f in $files) {
 }
 Write-Host "No key found."
 
-Step "GitHub Release for v$version"
-python (Join-Path $root "tools\release_marker.py") set $version; Check "Recording the release request"
-Write-Host "Release v$version will be published when main is pushed."
+Step "GitHub Release"
+if ($releaseName) {
+    python (Join-Path $root "tools\release_marker.py") set $version; Check "Recording the release request"
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $nameFile) | Out-Null
+    [IO.File]::WriteAllText($nameFile, $releaseName + "`n", (New-Object Text.UTF8Encoding($false)))
+    Write-Host "Release '$releaseName' will be published when main is pushed."
+} else {
+    Write-Host "No GitHub Release for this build."
+}
 
 Step "Done: voicenpc v$version"
 Write-Host "Give players:   $zip"

@@ -206,7 +206,7 @@ def test_formation_and_speed_actions_are_group_level_and_others_are_not():
         ("secure the mark", "secure_marked"),
         ("guard here", "guard_here"),
         ("reload", "reload"),
-        ("hold the line", "no_retreat"),
+        ("hold the line", "hold_position"),
         ("fall back", "retreat_ok"),
         ("get out", "leave_vehicle"),
         ("dismount", "leave_vehicle"),
@@ -225,9 +225,14 @@ def test_talk_without_the_word_mark_is_never_a_mark_order(said):
     assert resolve(said) is None or resolve(said).action not in MARK_PLACE_ACTIONS, said
 
 
-@pytest.mark.parametrize("said", ["mark that", "mark that on the map", "mark this", "mark that truck"])
+@pytest.mark.parametrize("said", ["mark that", "mark that on the map", "mark this"])
 def test_mark_that_places_a_voice_mark_on_the_t_mark(said):
     assert resolve(said).action == "mark_here", said
+
+
+def test_mark_that_truck_is_the_mark_vehicle_phrase_in_voice_toml():
+    # voice.toml lists "mark that truck" under mark_vehicle, and the phrase file wins.
+    assert resolve("mark that truck").action == "mark_vehicle"
 
 
 @pytest.mark.parametrize("said", ["park there"])
@@ -308,12 +313,13 @@ def test_existing_orders_still_win_over_the_new_phrases(said, action):
     assert resolve(said).action == action
 
 
-def test_look_at_that_is_a_marked_look_order_and_plain_look_is_not():
+def test_look_at_that_is_a_marked_look_order_and_plain_look_is_too():
+    # voice.toml lists a bare "look" under look_marked, so the phrase file wins.
     assert resolve("look at that").action == "look_marked"
     assert resolve("look there").action == "look_marked"
     assert resolve("look over there").action == "look_marked"
     assert resolve("team look there").action == "look_marked"
-    assert resolve("look") is None
+    assert resolve("look").action == "look_marked"
 
 
 def test_new_group_level_orders_go_to_the_team():
@@ -657,7 +663,7 @@ def test_direction_and_extra_watch_phrases_are_not_matched_fuzzily(said):
 
 
 
-@pytest.mark.parametrize("said", ["north", "left", "right", "behind", "front", "watch", "look", "eyes"])
+@pytest.mark.parametrize("said", ["north", "left", "right", "behind", "front", "watch", "eyes"])
 def test_bare_direction_words_are_not_orders(said):
     assert resolve(said) is None
 
