@@ -25,10 +25,23 @@ Think of it like a walkie-talkie: hold the button, talk, let go. Your squadmates
 ## First-time setup
 
 1. **Run `companion.exe`.** The first time, it asks for your Gemini key. Copy it, right-click in the window to paste, and press Enter.
-2. **Wait for READY.** The first run downloads a speech model (about 150 MB). This only happens once.
-3. **If Windows says "Windows protected your PC":** click **More info**, then **Run anyway**.
-4. **Add the mod in Arma 3.** In the Launcher, go to **Mods**, click **Add local mod**, and pick the **@voicenpc** folder. Make sure it is ticked.
-5. **Start a mission.** When you see "voicenpc loaded" in chat, you are ready.
+2. **Wait for the download.** The first run downloads two AI model folders into `RequiredAiModels` next to `companion.exe`. It needs the internet once, about 1.8 GB in total. The window shows each one:
+
+   ```
+   AI models:
+     Speech to text (Parakeet v2)   Downloading 40%   [...\RequiredAiModels\Parakeet STT]
+     Voice (Kokoro)                 Not downloaded   [...\RequiredAiModels\KOKORO TTS]
+   ```
+
+   Both must say **Ready** (or the voice says **Off** or **Failed**, which is fine: replies then show as text only). Later starts skip the download.
+3. **Wait for READY.** Speech to text must be Ready before the companion says READY. If it says **Failed**, check your internet and start again.
+4. **If Windows says "Windows protected your PC":** click **More info**, then **Run anyway**.
+5. **Add the mod in Arma 3.** In the Launcher, go to **Mods**, click **Add local mod**, and pick the **@voicenpc** folder. Make sure it is ticked.
+6. **Start a mission.** When you see "voicenpc loaded" in chat, you are ready.
+
+Press **H** in the companion window at any time to see the model status again.
+
+**Spoken replies:** your squadmates talk back with their own voice. Turn this off with `"speak_replies": false` in `config.json`. Turn the volume up or down with `tts_volume` (1.0 is normal, up to 2.0).
 
 ---
 
@@ -76,6 +89,12 @@ Say the phrase in the middle column. You don't need the exact words. Name a squa
 | "Follow me" | Follow you. |
 | "Regroup" | Gather around you. |
 | "Hold position" | Stay where they are. |
+| "Flank left" / "Flank right" | Move out 50 metres to that side of you. |
+| "Advance" | Move 40 metres forward of you. |
+| "Stay back" | Hold 40 metres behind you. |
+| "Radio move" (with a T mark) | Move to the mark and call it out. |
+| "Mount up" | Get in the nearest vehicle within 60 metres. |
+| "Careless" | Relaxed: weapons held, no alert. |
 
 ### Formations (whole squad)
 
@@ -168,6 +187,8 @@ Orders that point at a place (like "go there" or "shoot that") need a **mark** f
 
 With nothing marked, these orders do nothing, and the companion says: "Press T to mark something, then speak."
 
+To clear your T mark, stand within about 15 metres of it, aim near it, and press **T** again. A press aimed somewhere else places a new mark. You can also say **"Clear the marks"**.
+
 **Voice marks** put a numbered marker on your map. Say the word **mark**:
 
 | Say | What happens |
@@ -220,6 +241,8 @@ Press **H** in the same window for a quick help list.
 | Problem | Fix |
 |---|---|
 | Nothing happens when I talk | Check that the companion says READY and that **@voicenpc** is ticked in the Launcher. |
+| "Speech to text could not start" | No internet, or a damaged download. Check your connection, then delete the `RequiredAiModels\Parakeet STT` folder and start again. |
+| Voice says **Failed** or **Off** | Replies still show as text. Check the connection and start again to retry the download. |
 | The mod did not load | Turn **BattlEye off** and restart Arma 3. |
 | "Didn't catch that." | Hold the key the whole time you talk. Check your microphone in Windows Sound settings. |
 | "Didn't catch that. Press and speak again." | Nothing was heard within 3 seconds. Press the key, then talk. |
@@ -234,7 +257,7 @@ Press **H** in the same window for a quick help list.
 
 ## Good to know
 
-- **Your voice stays on your PC.** Speech becomes text on your computer. Only that text, and a short report of what the squad can see, is sent to Google Gemini.
+- **Your voice stays on your PC.** Speech becomes text, and text becomes a spoken voice, on your computer. Only the text you said, and a short report of what the squad can see, is sent to Google Gemini.
 - **Your key is private.** It is saved in `config.json` next to `companion.exe`. Do not share that file.
 - **The microphone stays open** while the companion runs, so Windows may show it as in use. Close the companion window to release it.
 - **Singleplayer only.**

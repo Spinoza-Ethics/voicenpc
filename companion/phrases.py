@@ -36,6 +36,7 @@ LIMIT_KEYS = ("reply_target_chars", "reply_hard_chars", "advice_target_chars", "
 _MARK_DELETE_KEYS = frozenset({"verbs", "numbers"})
 _ADDRESS_KEYS = frozenset({
     "unit_keywords", "numbers", "team_phrases", "distance_words", "list_keywords", "list_joiners", "list_fillers",
+    "greetings",
 })
 _CONTEXT_KEYS = frozenset({"always_labels", "full_report_phrases", "advice_phrases", "triggers"})
 _COMMAND_KEYS = frozenset({"action", "ack", "phrases", "exact", "exact_only", "mark_place"})
@@ -43,6 +44,7 @@ _COMMAND_KEYS = frozenset({"action", "ack", "phrases", "exact", "exact_only", "m
 PROMPT_KEYS = frozenset({
     "base_rules", "advice_rules", "profile_rules",
     "background_note", "situation_frame", "team_note", "team_chat_note", "profile_request",
+    "memory_rules", "memory_request",
 })
 # Placeholders each code-filled prompt must use (and no others). Prompts not listed here have none.
 PROMPT_PLACEHOLDERS: dict[str, frozenset[str]] = {
@@ -51,6 +53,7 @@ PROMPT_PLACEHOLDERS: dict[str, frozenset[str]] = {
     "team_note": frozenset(),
     "team_chat_note": frozenset({"lines"}),
     "profile_request": frozenset({"name", "relation", "role"}),
+    "memory_request": frozenset({"existing", "exchanges"}),
 }
 PERSONA_KEYS = frozenset({"friendly", "enemy", "civilian"})
 PROFILE_KEYS = frozenset({"soldier", "civilian"})
@@ -102,6 +105,8 @@ class Prompts:
     team_note: str
     team_chat_note: str
     profile_request: str
+    memory_rules: str
+    memory_request: str
     personas: dict[str, str]
 
 
@@ -128,6 +133,7 @@ class Phrases:
     address_list_keywords: frozenset[str]
     address_list_joiners: frozenset[str]
     address_list_fillers: frozenset[str]
+    address_greetings: frozenset[str]
     context_always: frozenset[str]
     context_full_report: tuple[str, ...]
     context_advice: tuple[str, ...]
@@ -316,6 +322,8 @@ def _prompts(section: dict[str, Any]) -> Prompts:
         team_note=texts["team_note"],
         team_chat_note=texts["team_chat_note"],
         profile_request=texts["profile_request"],
+        memory_rules=texts["memory_rules"],
+        memory_request=texts["memory_request"],
         personas={relation: _prompt_text(personas_raw[relation], f"[prompts.personas] {relation}") for relation in sorted(PERSONA_KEYS)},
     )
 
@@ -438,6 +446,7 @@ def parse_phrases(data: dict[str, Any]) -> Phrases:
         address_list_keywords=_word_set(address.get("list_keywords", []), "[address] list_keywords"),
         address_list_joiners=_word_set(address.get("list_joiners", []), "[address] list_joiners"),
         address_list_fillers=_word_set(address.get("list_fillers", []), "[address] list_fillers"),
+        address_greetings=_word_set(address.get("greetings", []), "[address] greetings"),
         context_always=_label_set(context.get("always_labels", []), "[context] always_labels"),
         context_full_report=_phrase_list(context.get("full_report_phrases", []), "[context] full_report_phrases"),
         context_advice=_phrase_list(context.get("advice_phrases", []), "[context] advice_phrases"),

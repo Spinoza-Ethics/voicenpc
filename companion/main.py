@@ -43,9 +43,27 @@ try:
         TalkSettings,
         load_config,
     )
-    from engine import EngineError, Result
+    from engine import EngineError, NullSpeech, Result
     from keys import ARMA_CONFLICTS, capture_key, key_is_down
     from llm import GeminiError, check_key
+    from models import (
+        KOKORO_FILES,
+        KOKORO_LABEL,
+        PARAKEET_FILES,
+        PARAKEET_LABEL,
+        STATE_DOWNLOADED,
+        STATE_DOWNLOADING,
+        STATE_FAILED,
+        STATE_LOADING,
+        STATE_OFF,
+        STATE_READY,
+        ModelError,
+        ModelFile,
+        ModelStatus,
+        ensure_files,
+        is_ready,
+        model_folders,
+    )
     from server import make_server
 except Exception:
     print("", file=sys.stderr)
@@ -68,7 +86,8 @@ TEMPLATE = {
     "talk_range_m": 20,
     "mark_key": 20,
     "mark_key_name": "T",
-    "whisper_model": "base.en",
+    "speak_replies": True,
+    "tts_volume": 1.0,
     "speech_wait_s": 3,
     "max_hold_s": 30,
     "silence_margin_db": 12,
@@ -153,6 +172,7 @@ class DeferredEngine:
     def __init__(self, talk: TalkSettings | None = None) -> None:
         self.target: Any | None = None
         self._talk = talk or TalkSettings()
+        self.models: list[ModelStatus] = []  # shown by H; filled in by build_engine
 
     def _ready(self) -> Any:
         if self.target is None:
@@ -295,9 +315,10 @@ def show_help(engine: DeferredEngine) -> None:
     say("Quick help")
     say(f"  Talk:  hold {engine.talk_settings().key_name}, say \"Miller, hold fire\", let go.")
     say("  K      change the talk key (Esc cancels)")
-    say("  H      show this help")
+    say("  H      show this help and the AI model status")
     say("  Close this window to stop the companion.")
     say()
+    print_model_status(engine.models)
 
 
 def handle_console_key(
@@ -336,15 +357,90 @@ def watch_console(
 # -- startup --------------------------------------------------------------------
 
 
-def build_engine(cfg: Config) -> Any:
+MB = 1024 * 1024
+
+
+def print_model_status(models: list[ModelStatus]) -> None:
+    """The AI model block: one line per model with its state and folder."""
+    if not models:
+        return
+    say("AI models:")
+    for item in models:
+        say(f"  {item.line()}")
+    say()
+
+
+def _fetch(status: ModelStatus, files: tuple[ModelFile, ...]) -> None:
+    """Download the model files that are missing, printing progress every 10 %. Raises ModelError."""
+    if is_ready(status.folder, files):
+        status.state = STATE_DOWNLOADED
+        status.percent = 100
+        return
+    status.state = STATE_DOWNLOADING
+    status.percent = 0
+    say(f"{status.label}: downloading to {status.folder}. This happens once.")
+    shown = [-1]
+
+    def progress(done: int, total: int) -> None:
+        pct = done * 100 // total if total else 100
+        status.percent = pct
+        if pct // 10 != shown[0] // 10:
+            shown[0] = pct
+            say(f"  {status.label}: {pct}% ({done // MB} of {total // MB} MB)")
+
+    ensure_files(status.folder, files, progress)
+    status.state = STATE_DOWNLOADED
+    status.percent = 100
+
+
+def build_engine(cfg: Config, engine: DeferredEngine, base: Path = HERE) -> Any:
+    """Set up the AI models, then the engine. Speech to text is required; the voice is optional."""
     from audio import MicrophoneError, Recorder
     from engine import Engine
     from llm import GeminiClient
-    from stt import WhisperTranscriber
+    from stt import ParakeetTranscriber
+    from tts import KokoroSynth, Speaker, SoundDevicePlayer
+    from voices import VoiceBook
 
-    transcriber = WhisperTranscriber(cfg.whisper_model)
-    say("Loading the speech model (the first time this downloads about 150 MB)...")
-    transcriber.preload()
+    parakeet_dir, kokoro_dir = model_folders(base)
+    parakeet = ModelStatus(PARAKEET_LABEL, parakeet_dir)
+    kokoro = ModelStatus(KOKORO_LABEL, kokoro_dir)
+    engine.models = [parakeet, kokoro]
+    print_model_status(engine.models)
+
+    transcriber = ParakeetTranscriber(parakeet_dir)
+    try:
+        _fetch(parakeet, PARAKEET_FILES)
+        parakeet.state = STATE_LOADING
+        transcriber.preload()
+        parakeet.state = STATE_READY
+    except Exception as exc:  # noqa: BLE001 - the player needs the reason and the folder
+        parakeet.state = STATE_FAILED
+        parakeet.detail = str(exc)
+        print_model_status(engine.models)
+        raise ModelError(
+            f"Speech to text could not start: {exc}. Check the internet connection and start again. "
+            f"If the files are damaged, delete {parakeet_dir} and start again."
+        ) from exc
+
+    speech: Any = NullSpeech()
+    if not cfg.speak_replies:
+        kokoro.state = STATE_OFF
+        kokoro.detail = "speak_replies is false in config.json"
+    else:
+        try:
+            _fetch(kokoro, KOKORO_FILES)
+            kokoro.state = STATE_LOADING
+            synth = KokoroSynth(kokoro_dir / KOKORO_FILES[0].name, kokoro_dir / KOKORO_FILES[1].name)
+            synth.load()
+            speech = Speaker(synth, VoiceBook(synth.voice_names()), SoundDevicePlayer(), volume=cfg.tts_volume)
+            kokoro.state = STATE_READY
+        except Exception as exc:  # noqa: BLE001 - the voice is optional: replies stay as text
+            log.error("voice could not start: %s", exc)
+            kokoro.state = STATE_FAILED
+            kokoro.detail = f"{exc}. Replies stay as text."
+    print_model_status(engine.models)
+
     recorder = Recorder(sample_rate=cfg.sample_rate, silence_margin_db=cfg.silence_margin_db)
     try:
         recorder.open()  # kept open from now on; a press only starts buffering
@@ -357,6 +453,7 @@ def build_engine(cfg: Config) -> Any:
         llm=GeminiClient(cfg.gemini_api_key, cfg.gemini_model),
         talk=cfg.talk_settings(),
         capture=cfg.capture_settings(),
+        speech=speech,
     )
 
 
@@ -379,7 +476,6 @@ def setup_logging(verbose: bool) -> None:
         )
     else:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(message)s", datefmt="%H:%M:%S", stream=sys.stderr)
-        logging.getLogger("pywhispercpp").setLevel(logging.WARNING)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -412,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_ALREADY_RUNNING
 
     try:
-        engine.target = EchoEngine() if cfg is None else build_engine(cfg)
+        engine.target = EchoEngine() if cfg is None else build_engine(cfg, engine)
     except Exception as exc:  # noqa: BLE001 - show the player something readable
         server.server_close()
         say(f"Could not start: {exc}")

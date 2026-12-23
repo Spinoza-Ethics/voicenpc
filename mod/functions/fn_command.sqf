@@ -83,7 +83,7 @@ private _pointPos = if (_hasMark) then { if (isNull _markObj) then { VN_markPos 
 
 // Orders that need a point or a thing: they act on the T mark only. Refused with no mark, before anything moves.
 private _needsMark = _action in [
-    "move_here", "move_marked", "look_marked", "watch_marked", "suppress_marked", "fire_marked",
+    "move_here", "move_marked", "move_radio", "look_marked", "watch_marked", "suppress_marked", "fire_marked",
     "patrol_marked", "secure_marked", "guard_here", "mark_here", "mark_enemy", "mark_vehicle", "mark_building"
 ];
 if (_needsMark && {!_hasMark}) exitWith { "Press T to mark something, then speak." };
@@ -161,10 +161,13 @@ private _equip = {
 // Stance, fire, equipment, speed, formation, team colour and weapon orders keep the watch.
 private _isWatch = (_action select [0, 6]) == "watch_";
 private _cancelsWatch = _isWatch || {_action in [
-    "follow_me", "regroup", "move_here", "move_marked", "patrol_marked", "secure_marked", "guard_here",
+    "follow_me", "regroup", "move_here", "move_marked", "move_radio", "flank_left", "flank_right", "advance", "stay_back",
+    "patrol_marked", "secure_marked", "guard_here",
     "hold_position", "look_marked", "watch_cancel"
 ]};
 if (_cancelsWatch) then {
+    // Any new watch or movement order ends a held direction watch (the loop checks VN_watchStamp).
+    VN_watchStamp = -1;
     // Watch and look orders act on the addressed units; movement orders on everyone they move.
     private _watchScope = if (_isWatch || {_action == "look_marked"}) then { _addressed } else { _movers };
     { _x doWatch objNull; _x lookAt objNull; } forEach _watchScope;
@@ -182,6 +185,13 @@ switch (_action) do {
     case "move_marked": {
         { _x doMove _placePos; } forEach _movers;
     };
+    // Radio move: the units get the callout (commandMove), unlike the silent doMove above.
+    case "move_radio": { { _x commandMove _placePos; } forEach _movers; };
+    // Flank and advance offsets are taken from the player's position and facing, 50 m to the side or 40 m ahead/behind.
+    case "flank_left": { private _p = player getRelPos [50, -90]; { _x doMove _p; } forEach _movers; };
+    case "flank_right": { private _p = player getRelPos [50, 90]; { _x doMove _p; } forEach _movers; };
+    case "advance": { private _p = player getRelPos [40, 0]; { _x doMove _p; } forEach _movers; };
+    case "stay_back": { private _p = player getRelPos [40, 180]; { _x doMove _p; } forEach _movers; };
     case "look_marked": {
         // A marked man, vehicle or object is looked at as a thing; a ground mark as a point.
         private _lookTo = if (VN_markedKind == "ground") then { VN_markPos } else { VN_marked };
@@ -210,6 +220,22 @@ switch (_action) do {
         private _b = _bearings get _action;
         [_b] call _turnBodyTo;
         { _x lookAt ([_x, _b] call _watchAt); } forEach _addressed;
+        // Held: the units are re-aimed every second, so they keep looking that way until the next
+        // order or "eyes front" (the stamp is reset in the cancel block above). Without this the
+        // head and body drift back within a few seconds.
+        private _stamp = diag_tickTime;
+        VN_watchStamp = _stamp;
+        [_addressed, _b, _stamp, _watchAt] spawn {
+            params ["_units", "_b", "_stamp", "_watchAt"];
+            private _end = time + 3600;
+            while {VN_watchStamp == _stamp && {time < _end}} do {
+                sleep 1;
+                if (VN_watchStamp != _stamp) exitWith {};
+                private _live = _units select { alive _x };
+                if (count _live == 0) exitWith {};
+                { _x lookAt ([_x, _b] call _watchAt); } forEach _live;
+            };
+        };
     };
     // The watch was cancelled at the top of this file; nothing more to do.
     case "watch_cancel": {};
@@ -311,6 +337,17 @@ switch (_action) do {
     case "behaviour_aware": { _grp setBehaviour "AWARE"; };
     case "behaviour_stealth": { _grp setBehaviour "STEALTH"; };
     case "behaviour_combat": { _grp setBehaviour "COMBAT"; };
+    case "behaviour_careless": { _grp setBehaviour "CARELESS"; };
+    case "mount_vehicle": {
+        // The nearest vehicle within 60 m that can still move. Units are told to get in as cargo.
+        private _near = (nearestObjects [player, ["LandVehicle", "Air", "Ship"], 60]) select { alive _x && {canMove _x} };
+        if (count _near == 0) then {
+            _problem = "No vehicle close enough to get in.";
+        } else {
+            private _veh = _near select 0;
+            { _x assignAsCargo _veh; _x orderGetIn true; } forEach _movers;
+        };
+    };
     case "mark_clear": {
         // Clears the voice-made map markers and the T-key mark.
         call VN_fnc_clearMark;

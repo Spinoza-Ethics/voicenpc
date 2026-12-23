@@ -175,6 +175,11 @@ list_joiners = ["and"]
 # They are removed with the address, so "should" does not make the order a question.
 list_fillers = ["should", "could", "would", "will", "can", "please", "now"]
 
+# --- Greeting before a name ("yo Lewis, where is Miller from?") ----------------
+# A greeting followed by a name that is close to a squadmate's name (a misheard
+# name) addresses that squadmate, even when another squadmate is named later.
+greetings = ["yo", "hey", "hi", "hello", "oi", "ok", "okay", "alright"]
+
 
 # =============================================================================
 #   [S4]  WHAT THE NPC GETS TO SEE
@@ -182,8 +187,9 @@ list_fillers = ["should", "could", "would", "will", "can", "please", "now"]
 
 [context]
 
-# Report lines always sent to the NPC, whatever the player says.
-always_labels = ["YOU", "NAME", "MARKED", "MARKED ASSET", "PLAYER INVENTORY"]
+# Report lines always sent to the NPC, whatever the player says. The MARKED lines are not
+# here: they carry grid and bearing, so they are sent only when the player talks about the mark.
+always_labels = ["YOU", "NAME", "PLAYER INVENTORY"]
 
 # Saying one of these sends the full situation report.
 full_report_phrases = ["full report", "sitrep"]
@@ -218,26 +224,35 @@ advice_phrases = [
 # -----------------------------------------------------------------------------
 [context.triggers]
 
+# Keep these lists to words that mean the topic. Everyday words ("ok", "day", "around",
+# "people", "guys") are left out so casual talk does not pull in grid or enemy lines.
+
 # --- Time and place ---
-"TIME" = ["time", "date", "hour", "clock", "weather", "rain", "fog", "wind", "sunset", "night", "day"]
+"TIME" = ["time", "date", "hour", "clock", "weather", "rain", "fog", "sunset"]
 "POSITION" = ["where", "grid", "position", "road", "cover", "direction", "altitude", "height"]
 "HIGH GROUND" = ["high", "hill", "ridge", "height", "elevated"]
 
 # --- Squad and contacts ---
 "ORDERS" = ["order", "orders", "move", "waypoint"]
 "TEAM" = ["colour", "color", "team", "assigned", "assign", "red", "green", "blue", "yellow", "white"]
-"ENEMY" = ["see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "around", "nearby", "mark", "marker", "map"]
+"ENEMY" = ["see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "nearby", "mark", "marker", "map"]
 "SQUAD" = ["squad", "team", "group", "guys", "men", "alone", "friendly", "others"]
+
+# --- The marked thing: only when the player talks about a mark ---
+# Single words are the mark words. "that" and "thing" are not here: they are everyday words.
+# Phrases ("who is that") count as a question about the mark when the words match.
+"MARKED" = ["mark", "marked", "marks", "marker", "markers", "ping", "who is that", "who's that", "whos that", "what is that", "what's that", "whats that", "what is it", "what's it", "whats it", "who is it", "who's it"]
+"MARKED ASSET" = ["mark", "marked", "marks", "marker", "markers", "ping", "who is that", "who's that", "whos that", "what is that", "what's that", "whats that", "what is it", "what's it", "whats it", "who is it", "who's it"]
 
 # --- Gear ---
 "WEAPONS" = ["ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"]
 "INVENTORY" = ["inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades"]
 
 # --- World and marked things ---
-"CIVILIANS" = ["civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "people", "mark", "marker", "map"]
+"CIVILIANS" = ["civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "mark", "marker", "map"]
 "VEHICLE" = ["vehicle", "truck", "tank", "chopper", "heli", "car", "ride", "mark", "marker", "map"]
 "MARKED DETAIL" = [
-    "which", "kind", "type", "sort", "called", "name", "model",
+    "kind", "type", "sort", "called", "model",
     "empty", "occupied", "crew", "crewed", "inside", "anybody", "someone",
     "rock", "stone", "tree", "bush", "wall", "fence", "barrel", "crate",
     "truck", "car", "tank", "vehicle", "chopper", "heli", "plane", "ship",
@@ -245,7 +260,7 @@ advice_phrases = [
 ]
 
 # --- The player ---
-"PLAYER" = ["hurt", "health", "injured", "wounded", "stance", "status", "ok", "okay", "alive", "bleeding", "grid", "coordinates", "coords"]
+"PLAYER" = ["hurt", "health", "injured", "wounded", "stance", "status", "alive", "bleeding", "grid", "coordinates", "coords"]
 
 
 # =============================================================================
@@ -312,6 +327,33 @@ phrases = ["move here", "go here", "come here", "over here", "right here", "on t
 action = "move_marked"
 ack = "Moving to the mark."
 phrases = ["move to the mark", "go to the mark", "move to target", "go to marked", "move there", "go there", "over there", "to the mark", "move to marker", "go to marker", "on the mark", "push to the mark", "advance to the mark", "head there", "move to that spot", "take that position"]
+
+[[command]]
+action = "move_radio"
+ack = "Moving on the radio."
+phrases = ["radio move", "move on the radio", "call the move", "call it in", "radio the move", "order the move", "move there on the radio", "call and move", "radio and move", "call out the move", "move out on the radio", "call the move to the mark", "move and call it", "radio it in and move", "radio move to the mark"]
+
+[[command]]
+action = "flank_left"
+ack = "Flanking left."
+phrases = ["flank left", "flank to the left", "left flank", "swing left", "go left", "move left", "circle left", "get on their left", "take the left flank", "hit them from the left", "angle to the left", "go around left", "move out left", "work around left", "flank on the left"]
+
+[[command]]
+action = "flank_right"
+ack = "Flanking right."
+phrases = ["flank right", "flank to the right", "right flank", "swing right", "go right", "move right", "circle right", "get on their right", "take the right flank", "hit them from the right", "angle to the right", "go around right", "move out right", "work around right", "flank on the right"]
+
+[[command]]
+action = "advance"
+ack = "Advancing."
+phrases = ["advance", "push forward", "push up", "move up", "move forward", "go forward", "push on", "press forward", "move up to me", "keep pushing", "push ahead", "step forward", "press on", "go ahead", "move ahead"]
+exact = ["advance", "move up", "move forward", "go forward", "move ahead", "go ahead"]
+
+[[command]]
+action = "stay_back"
+ack = "Staying back."
+phrases = ["stay back", "hang back", "drop back", "get behind me", "back up", "move back", "stay behind", "hold back", "take up the rear", "fall behind", "stay to the rear", "drop behind", "back up a bit", "back up behind me", "get back a bit"]
+exact = ["stay back", "hang back", "back up", "move back", "hold back"]
 
 
 # -----------------------------------------------------------------------------
@@ -413,6 +455,12 @@ action = "behaviour_combat"
 ack = "Combat ready."
 phrases = ["combat ready", "combat mode", "switch combat mode", "switch to combat mode", "switch to combat", "go combat", "combat", "engage", "hot", "go hot", "weapons hot", "danger", "contact", "light em up", "light them up"]
 exact = ["combat mode", "switch combat mode", "switch to combat mode", "switch to combat"]
+
+[[command]]
+action = "behaviour_careless"
+ack = "Careless."
+phrases = ["careless", "careless mode", "go careless", "switch to careless", "switch to careless mode", "go casual", "casual mode", "stand at ease", "go easy", "easy mode", "weapons low"]
+exact = ["careless", "careless mode", "go careless", "switch to careless", "switch to careless mode"]
 
 
 # -----------------------------------------------------------------------------
@@ -576,6 +624,11 @@ phrases = ["fall back", "retreat", "pull back", "withdraw", "disengage", "break 
 action = "leave_vehicle"
 ack = "Getting out."
 phrases = ["get out", "dismount", "exit vehicle", "hop out", "bail out", "unload", "get off", "leave the vehicle", "step out", "debus"]
+
+[[command]]
+action = "mount_vehicle"
+ack = "Mounting up."
+phrases = ["mount up", "get in the vehicle", "get in vehicle", "get in the truck", "get in the car", "get in the apc", "board the vehicle", "board up", "load up", "into the vehicle", "everyone in the vehicle", "get in the chopper", "get in the transport", "climb in", "climb in the vehicle", "load into the vehicle", "mount the vehicle"]
 
 [[command]]
 action = "mark_clear"
@@ -850,6 +903,10 @@ the YOU line, and the NAME line repeats it. The callsign (for example "Group Alp
 your squad's name, not your name: never give the callsign as your name, and introduce yourself
 by your name only.
 PLAYER INVENTORY lists what the player is carrying; use it when asked about the player's gear.
+MEMORY, when present in the SITUATION block, is a short list of facts from earlier talks in this squad (for
+example where a squadmate is from, or what was agreed). Use it when it bears on the question, such as
+whether you heard about something, or what someone said before. Never recite the list, and never
+invent anything beyond it.
 The MARKED line is the thing the player has marked (the orange mark): a person, a vehicle or
 an object, or a plain point on the ground. When the player asks "who", "where" or "what is that"
 about it, answer from the MARKED line: what it is, side or whether it is empty, grid, bearing and
@@ -869,6 +926,12 @@ must press T on it, then say "mark that". Never say a mark was placed.
 Positions: give the direction as a compass point (north, north east, east, south west and so
 on) with the distance in meters, for example "north east, 500 meters". When asked for a grid
 or coordinates, give the 6-digit grid reference from the block.
+Talk like a person, not a radio. In ordinary conversation (greetings, feelings, opinions, jokes,
+chat) never give a grid, bearing, distance, altitude, enemy count, terrain or the marked
+thing. Give those only when the player asks for them in his words, or asks you to report on
+the situation. A question about the mark is answered from the MARKED line, nothing more. Do not bring up the
+marked thing on your own: no mention of it, its grid or its side, unless the player asks about it
+in his words (for example "mark that", "who is that", "what is that"). Talk about anything else.
 For tactics (flanking, cover, high ground, suppressing, withdrawing), base your advice on
 the terrain, cover and enemy data in the block. When asked for the best attack or what to
 do, give one recommended action: use cover, high ground, the enemy's weapon and numbers from
@@ -954,6 +1017,10 @@ team_note = '(TEAM TALK: you answer for the whole squad. Speak as "we", "us" or 
 # Sent when other squadmates already answered this team talk. {lines} = their replies, joined by " / ".
 team_chat_note = "(TEAM CHAT SO FAR: {lines}. Add something new; do not repeat it. Do not copy their opening words or sentence shape.)"
 # Used to make a background for one NPC. {name} = NPC name, {relation} = friendly/enemy/civilian, {role} = soldier/civilian.
+memory_rules = '''You keep a short memory of talks in an Arma 3 squad. Keep only facts that matter later: a squadmate's background (home town, family, job, past), names, promises, things the player asked to remember, and orders or agreements. Skip greetings, small talk, opinions, weather, and anything already in the existing facts. Write each fact as one line under 100 characters, starting with "- " and the squadmate's name, for example "- Jones: from Chicago". Output at most 3 lines, or the single word NONE. No other text.'''
+
+memory_request = "Existing facts: {existing}\nNew exchanges:\n{exchanges}\nWrite the new facts, or NONE."
+
 profile_request = "Invent a short life for a non-player character called {name} ({relation}, a {role}). Build them from the name, ignoring any rank; if it is a single word, use it as both first and last name. TEMPERAMENT, by first letter of the last name: A-D dry and sarcastic; E-H nervous and overprecise; I-L blunt and impatient; M-P quiet and wary; Q-T warm and plainspoken; U-Z proud and stubborn. SPEECH, by first letter of the first name: A-D very few words; E-H exact and formal; I-L casual slang; M-P slow and careful; Q-T quick and restless; U-Z old-fashioned turns of phrase. DRIVE, by last letter of the last name: A-D get home to someone; E-H earn respect; I-L stay alive at any cost; M-P protect the people nearby; Q-T money or a fresh start; U-Z make up for an old mistake. Write two or three short sentences: home life, one want that fits the drive, and one personality trait with how it sounds when they talk, including manner under stress. Make the details small and specific, and suited to the role. Do not mention these letter rules. Do not give catchphrases. No hobbies, no backstory. No names of real people, no markdown."
 
 # --- Personas ----------------------------------------------------------------

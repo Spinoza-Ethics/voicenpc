@@ -8,7 +8,7 @@ How it works
 
 ```
 Arma 3 mod  --callExtension-->  vocal_bridge_x64.dll  --HTTP 127.0.0.1:8765-->  companion
-                                                                                 mic -> Whisper (on your PC) -> Gemini
+                                                                                 mic -> Parakeet (on your PC) -> Gemini -> Kokoro (on your PC) -> speakers
 ```
 
 | Folder | Purpose |
@@ -81,7 +81,7 @@ Tests
 | Companion | `cd companion; python -m pytest tests` |
 | DLL (build it first) | `cd dll; python -m pytest tests` |
 | Mod function list and PBO packer | `python -m pytest tools` |
-| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py keys.py prompts.py context_slices.py profiles.py commands.py phrases.py roster.py address.py team.py transcript_fix.py` |
+| Type check | `cd companion; python -m mypy --ignore-missing-imports config.py history.py llm.py engine.py server.py main.py audio.py stt.py tts.py voices.py models.py keys.py prompts.py context_slices.py profiles.py commands.py phrases.py roster.py address.py team.py transcript_fix.py` |
 
 Release test checklist
 ----------------------
@@ -115,7 +115,12 @@ Basics
 - [ ] Hold the talk key and speak within 3 s, then let go. The reply arrives as before (the take is not reset).
 - [ ] Hold the talk key, speak, and keep holding past 30 s. The take is answered at 30 s without releasing the key; releasing afterwards does nothing more.
 - [ ] Alt-tab out during a silent hold. The take resets within about 3 s, so the mic is not left listening.
-- [ ] Speech timing: for about 10 identical phrases, note the `speech` and `AI` times in `--verbose` before and after this change. Beam search may add time to `speech`; if it costs more than it gains, set `SAMPLING_GREEDY` in place of `SAMPLING_BEAM_SEARCH` in `_load` in `companion\stt.py`.
+- [ ] Speech timing: for about 10 identical phrases, note the `speech` time in `--verbose` (Parakeet fp16 measured about 0.1 to 0.16 s per clip on the dev PC, against about 0.8 s for Whisper base.en). Then play a reply and note how long the first spoken line takes after the reply text appears (Kokoro synthesis is on a worker thread).
+- [ ] First run without the model folders: the console shows "AI models:" with both models "Downloading", then "Downloaded" and "Ready". Stop the companion, disconnect the internet, delete `RequiredAiModels\Parakeet STT`, start: it says Parakeet failed, names the folder, and waits for Enter. Reconnect and start again: it downloads and reaches READY. Press H to see the block again.
+- [ ] Kokoro missing (delete `RequiredAiModels\KOKORO TTS`, no internet): the companion still reaches READY, the block says the voice failed and "Replies stay as text.", and replies appear in chat without sound.
+- [ ] Speak: with `speak_replies` true, a question gets a spoken reply in the squadmate's voice, and an order gets a spoken acknowledgement. With `speak_replies` false in config.json, nothing is spoken and the block says "Off (speak_replies is false in config.json)".
+- [ ] Two squadmates: each keeps its own voice across replies. Pressing the key again while a line is playing cuts it.
+- [ ] Parakeet on real microphone speech: check names ("Miller", "Sam Carter"), unit numbers ("two") and order words on about 20 real phrases, and record the misses in `plans\Incomplete-Replace-Whisper-With-Parakeet-And-Kokoro.md`.
 - [ ] Close the companion and press the key. You get "companion is not running".
 - [ ] Turn BattlEye on and restart. Pressing the key says the DLL did not load.
 - [ ] With no squadmate alive, press the key. It says "No squadmate alive to talk to.". With a squadmate alive, the key starts listening whatever the crosshair is on (no range check), the press shows "Listening...", and a sentence naming nobody with no live focus gets "Unrecognized." and nothing is sent to an AI squadmate.
@@ -294,7 +299,10 @@ Other
 - Chat lines are prefixed and wrapped by `mod\functions\fn_chatLine.sqf`: `Name:` for a squadmate, `Team:` for team results, `Voicenpc:` for system notes. Each line is sent to all players with `remoteExec ["systemChat", 0]`.
 - Personas (how friendly, enemy and civilian NPCs talk) and the shared rules are under `[prompts]` in `companion\voice.toml`; `companion\prompts.py` reads them. Fixed replies (errors, "Unrecognized.") are under `[replies]` in the same file, and `phrases.py` checks that each one uses only the placeholders listed beside it. Fallback backgrounds are under `[profiles]`. Reply length limits are `reply_target_chars`, `reply_hard_chars`, `advice_target_chars` and `advice_hard_chars` under `[settings]`; the prompt text states 240 and 400 characters, so change those numbers too if you change the limits. Edit them there and restart the companion.
 - Talk key and mark key: `ptt_key`, `ptt_key_name`, `mark_key`, `mark_key_name` (default T, DirectInput code 20) in `config.json`. `talk_range_m` is still sent to the mod in `/config` for protocol compatibility but is no longer used to pick a talk target. The player changes the talk key any time from the companion console: click the window, press K, press the key (Esc cancels). `main.watch_console` runs the K/H keys on a background thread and `DeferredEngine.set_talk_key` serves the new key on `/config`. The mod picks up changes within about 10 s.
-- Speech: `whisper_model` defaults to `base.en` (about 150 MB on the first run). It decodes with beam search (size 5) and is given the squad names and order words as its initial prompt (`companion\stt.py`, `companion\transcript_fix.py`). Set `small.en` in `config.json` for better recognition at the cost of latency on every command. The companion corrects a misheard squadmate name to the nearest roster name.
+- Speech to text: Parakeet TDT 0.6B v2 (English) in the fp16 export, run by `onnx-asr` on ONNX Runtime (CPU) in `companion\stt.py`. Files live in `RequiredAiModels\Parakeet STT\` next to companion.exe (about 1.4 GB, first run). Output is normalized to lower-case words with numbers as words; there is no initial prompt. The companion corrects a misheard squadmate name to the nearest roster name (`companion\transcript_fix.py`).
+- Text to speech: Kokoro v1.0 through `kokoro-onnx` (`companion\tts.py`), files in `RequiredAiModels\KOKORO TTS\` (about 354 MB, first run). Each unit keeps one voice from its relation's pool (`companion\voices.py`). Replies and order acknowledgements are spoken; system notes are not. `speak_replies` (default true) and `tts_volume` (0 to 2, default 1) are in `config.json`. Each press cuts the current line.
+- Model files, sizes and URLs are pinned in `companion\models.py`. A file is ready only at its exact size. Test the URLs with a HEAD request when changing them; the manifest is the only place they live.
+- `whisper_model` is no longer used. An old config.json that still has it gets one warning and runs normally.
 - Take timers: `speech_wait_s` (3), `max_hold_s` (30) and `silence_margin_db` (12) in `config.json`, validated in `companion\config.py`. The microphone stream opens once at start (`companion\audio.py`). The noise floor is the quietest block of the first 0.3 s of each take, and speech starts at the first block more than `silence_margin_db` above it. The engine checks the timers in `poll()`, which the mod calls every 0.25 s while the key is held.
 - Conversation focus: `focus_timeout_s` (60, range 5-600) in `config.json`, validated in `companion\config.py`. It is companion-only and is not sent in `/config`. `engine._Focus` holds the last addressee (a unit, a lead list, or the team). Named, numbered, lead-list and team addresses (orders too) set it; each answered talk restarts the timeout. Unnamed plain speech goes to the focus; unnamed orders never do. An ambiguous name or an expired focus leaves the rules as before. A focused unit missing from the roster clears the focus.
 - Gemini background: each NPC uses `profiles.fallback_profile(role)`; the engine makes no profile call. `llm.make_profile` and `ProfileStore` remain in the code and are covered by tests, but nothing in the talk path calls them.

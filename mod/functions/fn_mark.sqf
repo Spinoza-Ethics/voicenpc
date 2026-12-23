@@ -1,8 +1,10 @@
 /*
     VN_fnc_mark
     Mark key pressed. Places a new mark on what the player is looking at, replacing
-    any old one. There is no toggle-off: pressing the key again re-places the mark.
+    any old one. There is no toggle-off for a press aimed elsewhere: it re-places the mark (but see Clearing by T below).
     A mark stays until the next T press or "clear the marks" (VN_fnc_clearMark); there is no timeout.
+
+    Clearing by T: a press while the player is within VN_clearRadius metres of the current mark, and aimed within VN_clearRadius metres of it, clears the mark instead of placing a new one. A press aimed elsewhere still places a new mark, even when the player stands next to the old one.
 
     Target, in order:
       1. The thing under the crosshair (cursorObject), if it is a valid target.
@@ -24,6 +26,15 @@
     Colour (VN_markDrawColor), by side against the player's side: blue for the player's
     side, purple for civilians, red for any other side. Objects and ground marks: orange.
 */
+
+// Grace clear: close to the current mark and aimed near it, the press removes the mark.
+if (VN_markedKind != "") then {
+    private _markAt = if (!isNull VN_marked) then { getPosATL VN_marked } else { VN_markPos };
+    if (player distance2D _markAt <= VN_clearRadius && {(screenToWorld [0.5, 0.5]) distance2D _markAt <= VN_clearRadius}) exitWith {
+        call VN_fnc_clearMark;
+        systemChat "voicenpc: mark cleared.";
+    };
+};
 
 private _markable = {
     params ["_u"];

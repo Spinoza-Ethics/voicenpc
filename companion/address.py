@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 
 from phrases import PHRASES
 from roster import KIND_AMBIGUOUS, KIND_ONE, RosterEntry, fold, match_at, match_name, strip_phrase
@@ -44,6 +45,10 @@ DISTANCE_WORDS = PHRASES.address_distance_words
 LIST_KEYWORDS = PHRASES.address_list_keywords
 LIST_JOINERS = PHRASES.address_list_joiners
 LIST_FILLERS = PHRASES.address_list_fillers
+GREETINGS = PHRASES.address_greetings
+# A greeted word this close to a squadmate's name (difflib ratio) is that name when it was misheard.
+VOCATIVE_RATIO = 0.5
+MIN_VOCATIVE_LENGTH = 4
 
 # Tokens are words and digits, so "unit 2" and "unit two" are read the same way.
 _TOKEN = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
@@ -116,10 +121,12 @@ def _lead_list(transcript: str, roster: list[RosterEntry]) -> Address | None:
         if at < len(words) and words[at] in LIST_JOINERS:
             at += 1
             continue
-        if is_number:
-            following = _lead_item(words, at, roster)
-            if following is not None and following[2]:
-                continue
+        # Unit numbers said in a row ("2 3 4") or squadmates' names said in a row ("Jones Dylan
+        # Lewis", "Jones, Dylan,") are one list. A name followed by a number is not, so "Miller two
+        # hundred meters" stays one squadmate.
+        following = _lead_item(words, at, roster)
+        if following is not None and following[2] == is_number:
+            continue
         break
     while end < len(words) and words[end] in LIST_FILLERS:
         end += 1
@@ -156,8 +163,38 @@ def _team_phrase(transcript: str) -> str:
     return ""
 
 
+def _greeted_name(transcript: str, roster: list[RosterEntry]) -> Address | None:
+    """A greeting then a name close to a squadmate's: "yo luis, where is miller from" is Lewis.
+
+    Speech to text often mishears a name ("luis" for "Lewis"). Then the name that was heard
+    clearly ("Miller", later in the sentence) must not take the talk, so the greeted word wins.
+    An exact squadmate name after the greeting is left to the normal path.
+    """
+    words = _TOKEN.findall(fold(transcript))
+    if len(words) < 2 or words[0] not in GREETINGS:
+        return None
+    word = words[1]
+    if len(word) < MIN_VOCATIVE_LENGTH:
+        return None
+    parts = {part for entry in roster for part in _TOKEN.findall(fold(entry.name))}
+    if word in parts:
+        return None
+    best: RosterEntry | None = None
+    best_ratio = VOCATIVE_RATIO
+    for entry in roster:
+        for part in _TOKEN.findall(fold(entry.name)):
+            if len(part) < MIN_VOCATIVE_LENGTH:
+                continue
+            ratio = SequenceMatcher(None, word, part).ratio()
+            if ratio > best_ratio:
+                best, best_ratio = entry, ratio
+    if best is None:
+        return None
+    return Address(KIND_UNIT, [best], f"{words[0]} {word}")
+
+
 def resolve_address(transcript: str, roster: list[RosterEntry], marked_unit: str = "") -> Address:
-    """Who the transcript is addressed to: a lead list, else name, unit number, then team.
+    """Who the transcript is addressed to: a lead list, else a greeted name, name, unit number, then team.
 
     A shared name goes to the T-marked squadmate when he is one of the matches;
     otherwise it is ambiguous and the NPC asks which one.
@@ -165,6 +202,9 @@ def resolve_address(transcript: str, roster: list[RosterEntry], marked_unit: str
     leading = _lead_list(transcript, roster)
     if leading is not None:
         return leading
+    greeted = _greeted_name(transcript, roster)
+    if greeted is not None:
+        return greeted
     name = match_name(transcript, roster)
     if name.kind == KIND_AMBIGUOUS:
         marked_entries = [entry for entry in name.entries if marked_unit and entry.unit_id == marked_unit]

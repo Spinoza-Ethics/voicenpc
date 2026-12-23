@@ -108,9 +108,24 @@ if (-not $SkipTests) {
 Step "Building companion.exe"
 Push-Location (Join-Path $root "companion")
 try {
+    # PyInstaller bundles only packages installed in this Python, so install the
+    # companion requirements first and confirm the speech packages import.
+    python -m pip install -q --disable-pip-version-check -r requirements-dev.txt; Check "Installing companion requirements"
+    python -c "import onnx_asr, onnxruntime, kokoro_onnx, espeakng_loader, sounddevice"; Check "Speech packages import check"
     # Build into build\ first so PyInstaller never touches dist\.
-    python -m PyInstaller --onefile --console --noconfirm --log-level WARN --name companion `
-        --collect-all pywhispercpp `
+    # Full warning list (harmless ones included): build\pyinstaller\companion\warn-companion.txt
+    # onnxruntime: data and binaries only. --collect-all would also import its optional
+    # onnxruntime.quantization submodule, which needs the separate onnx package.
+    python -m PyInstaller --onefile --console --noconfirm --log-level ERROR --name companion `
+        --collect-all onnx_asr `
+        --collect-data onnxruntime --collect-binaries onnxruntime `
+        --collect-all kokoro_onnx `
+        --collect-all espeakng_loader `
+        --collect-all language_tags `
+        --collect-all csvw `
+        --collect-all segments `
+        --collect-all phonemizer `
+        --collect-all rdflib `
         --distpath (Join-Path $root "build\exe") `
         --workpath (Join-Path $root "build\pyinstaller") `
         --specpath (Join-Path $root "build\pyinstaller") `
@@ -121,6 +136,15 @@ try {
 }
 
 Step "Assembling dist\voicenpc"
+# The downloaded AI models live in dist\voicenpc\RequiredAiModels. Keep them across rebuilds
+# (about 1.7 GB, so they are not downloaded again) and keep them out of the zip.
+$modelsKeep = Join-Path $root "build\keep-models"
+$modelsNow = Join-Path $dist "RequiredAiModels"
+if (Test-Path -LiteralPath $modelsNow) {
+    if (Test-Path -LiteralPath $modelsKeep) { Remove-Item -LiteralPath $modelsKeep -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $modelsKeep) | Out-Null
+    Move-Item -LiteralPath $modelsNow -Destination $modelsKeep
+}
 if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
 $mod = Join-Path $dist "@voicenpc"
 $addonSrc = Join-Path $root "build\addon\voicenpc"
@@ -138,6 +162,11 @@ python (Join-Path $root "tools\pack_pbo.py") $addonSrc (Join-Path $mod "addons\v
 Step "Making $zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip
+
+# Put the kept AI models back into dist for local testing (they are not in the zip).
+if (Test-Path -LiteralPath $modelsKeep) {
+    Move-Item -LiteralPath $modelsKeep -Destination $modelsNow
+}
 
 Step "Checking no API key is in the release"
 $files = Get-ChildItem -LiteralPath $dist -Recurse -File

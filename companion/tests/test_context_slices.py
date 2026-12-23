@@ -134,13 +134,21 @@ REPORT_WITH_SCENE = "\n".join(
 )
 
 
-def test_name_and_marked_unit_are_always_sent():
-    assert labels(select_context(REPORT_WITH_SCENE, "hi there")) == ["NAME", "YOU", "MARKED"]
+def test_name_is_always_sent_and_the_marked_line_is_not():
+    assert labels(select_context(REPORT_WITH_SCENE, "hi there")) == ["NAME", "YOU"]
+
+
+def test_marked_lines_are_sent_only_when_the_player_talks_about_the_mark():
+    for words in ("mark that", "who is that", "what is that over there", "is the marker still up"):
+        assert "MARKED" in labels(select_context(REPORT_WITH_SCENE, words)), words
+    for words in ("how are you doing", "nice day for it", "ok let's go", "what's up"):
+        got = labels(select_context(REPORT_WITH_SCENE, words))
+        assert "MARKED" not in got and "MARKED ASSET" not in got and "POSITION" not in got, words
 
 
 def test_civilians_are_sent_only_when_asked_about():
     assert "CIVILIANS" not in labels(select_context(REPORT_WITH_SCENE, "do you see anything"))
-    for question in ["any civilians around", "who are the locals", "is that a villager", "any civvies", "are there people nearby"]:
+    for question in ["any civilians around", "who are the locals", "is that a villager", "any civvies", "any locals nearby"]:
         assert "CIVILIANS" in labels(select_context(REPORT_WITH_SCENE, question)), question
 
 
@@ -158,9 +166,10 @@ def test_mark_words_send_the_enemy_vehicle_and_civilian_lines():
     assert "VEHICLE" in labels(select_context(REPORT, "mark that"))
 
 
-def test_marked_line_is_always_sent():
+def test_marked_line_is_sent_only_when_the_player_talks_about_the_mark():
     report = REPORT + "\nMARKED: the player marked Enemy, spotted by you."
-    assert "MARKED" in labels(select_context(report, "hi there"))
+    assert "MARKED" not in labels(select_context(report, "hi there"))
+    assert "MARKED" in labels(select_context(report, "mark that"))
 
 
 # -- marked detail: only when the player asks which kind, its name, or whether it is occupied ---
@@ -209,10 +218,33 @@ REPORT_WITH_OBJECT_MARK = REPORT + (
 )
 
 
-def test_marked_asset_is_always_sent_for_what_is_that_and_for_casual_chat():
-    for question in ["what is that", "hi there", "who is that"]:
+def test_marked_asset_is_sent_when_the_player_asks_about_the_mark_but_not_for_casual_chat():
+    for question in ["what is that", "who is that"]:
         assert "MARKED ASSET" in labels(select_context(REPORT_WITH_OBJECT_MARK, question)), question
+    assert "MARKED ASSET" not in labels(select_context(REPORT_WITH_OBJECT_MARK, "hi there"))
 
 
 def test_marked_asset_is_not_sent_when_nothing_is_marked_as_an_object():
     assert "MARKED ASSET" not in labels(select_context(REPORT_WITH_SCENE, "what is that"))
+
+
+# -- the marked thing stays out of ordinary talk and out of full or advice answers ----------------
+
+def test_everyday_that_and_thing_do_not_bring_the_marked_line_in():
+    for words in ("that's cool", "I think that is right", "one thing to say", "good thing we are here"):
+        assert "MARKED" not in labels(select_context(REPORT_WITH_SCENE, words)), words
+
+
+def test_question_phrases_about_the_thing_still_send_the_marked_line():
+    for words in ("What's that?", "who is that", "what is it", "Who's that guy"):
+        assert "MARKED" in labels(select_context(REPORT_WITH_SCENE, words)), words
+
+
+def test_advice_does_not_send_the_marked_line_unless_asked_about():
+    advice = select_context(REPORT_WITH_SCENE, "what should we do?")
+    assert "MARKED" not in labels(advice) and "CIVILIANS" in labels(advice)
+    assert "MARKED" in labels(select_context(REPORT_WITH_SCENE, "what should we do about that mark?"))
+
+
+def test_a_full_report_request_does_not_send_the_marked_line_unless_asked_about():
+    assert "MARKED" not in labels(select_context(REPORT_WITH_SCENE, "give me a full report"))

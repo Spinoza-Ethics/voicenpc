@@ -4,7 +4,7 @@
     wrapped at word boundaries into lines of at most 90 characters; the first line
     carries the tag and the rest are indented under it.
 
-    Tags: a squadmate's name, "Team" for team results, "Voicenpc" for system notes.
+    Tags: the speaking squadmate's name (also for team talk), "Voicenpc" for system notes.
     systemChat has no wrapping of its own, so this is the only place lines are split.
 */
 

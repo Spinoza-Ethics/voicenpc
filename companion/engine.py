@@ -44,7 +44,7 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, replace
-from typing import Any, Callable
+from typing import Any, Callable, Protocol
 
 from address import KIND_TEAM, KIND_UNIT, resolve_address
 from audio import MicrophoneError
@@ -53,13 +53,14 @@ from config import CaptureSettings, TalkSettings
 from context_slices import role_from_context, select_context
 from history import PerUnitHistory
 from llm import GeminiClient, GeminiError
+from memory import Exchange, SquadMemory
 from phrases import PHRASES
 from profiles import fallback_profile
 from prompts import normalize_relation
 from roster import KIND_AMBIGUOUS, RosterEntry, parse_marked_unit, parse_roster, strip_roster
 from stt import Transcriber
 from team import MODE_CHAT, MODE_ORDER, pick_speakers
-from transcript_fix import correct, whisper_prompt
+from transcript_fix import correct
 
 log = logging.getLogger("companion.engine")
 
@@ -96,6 +97,29 @@ class EngineError(RuntimeError):
     """Invalid state transition, e.g. stop() without start()."""
 
 
+class Speech(Protocol):
+    """Spoken squadmate lines. tts.Speaker implements it; NullSpeech is the text-only stand-in."""
+
+    def generation(self) -> int: ...
+
+    def say(self, text: str, unit_id: str, relation: str, generation: int) -> None: ...
+
+    def stop(self) -> None: ...
+
+
+class NullSpeech:
+    """Text only: nothing is spoken."""
+
+    def generation(self) -> int:
+        return 0
+
+    def say(self, text: str, unit_id: str, relation: str, generation: int) -> None:
+        return None
+
+    def stop(self) -> None:
+        return None
+
+
 @dataclass(frozen=True)
 class Result:
     status: str
@@ -127,6 +151,7 @@ class _Job:
     name: str
     relation: str
     context: str
+    generation: int = 0  # the speech generation of the press that started this take
 
 
 @dataclass(frozen=True)
@@ -135,7 +160,7 @@ class _Talk:
 
     `known` holds the situation report of each squadmate that already has one.
     `speakers` are still to answer; the first one is the one being waited for
-    when the talk is awaiting context.
+    when the talk is awaiting context. `generation` is the press that started it.
     """
 
     transcript: str
@@ -143,6 +168,7 @@ class _Talk:
     known: dict[str, _Job]
     team: bool = False
     said: tuple[tuple[str, str], ...] = ()  # (name, reply) of the speakers so far
+    generation: int = 0
 
 
 class Engine:
@@ -156,10 +182,14 @@ class Engine:
         talk: TalkSettings | None = None,
         capture: CaptureSettings | None = None,
         rng: random.Random | None = None,
+        speech: Speech | None = None,
+        memory: SquadMemory | None = None,
     ) -> None:
         self._recorder = recorder
         self._transcriber = transcriber
         self._llm = llm
+        self._speech: Speech = speech or NullSpeech()
+        self._memory = memory or SquadMemory()
         self._history = history or PerUnitHistory(5)
         self._clock = clock
         self._talk = talk or TalkSettings()
@@ -169,6 +199,7 @@ class Engine:
         self._recording = False
         self._unit_id = ""
         self._unit_name = ""
+        self._take_generation = 0
         self._started_at = 0.0
         self._speech_at: float | None = None
         self._cap_reached = False
@@ -187,6 +218,10 @@ class Engine:
         with self._lock:
             if self._recording:
                 raise EngineError("already recording")
+        # A new press cuts any line still being spoken, and any reply still queued to speak.
+        self._speech.stop()
+        with self._lock:
+            self._take_generation = self._speech.generation()
             self._unit_id = unit_id
             self._unit_name = name
         try:
@@ -219,6 +254,7 @@ class Engine:
                 name=name or self._unit_name,
                 relation=normalize_relation(relation),
                 context=context,
+                generation=self._take_generation,
             )
             if self._awaiting is not None:
                 # The last talk never got its context (the mod gave up); forget it.
@@ -249,6 +285,7 @@ class Engine:
             name=name or head.name,
             relation=normalize_relation(relation),
             context=strip_roster(context),
+            generation=waiting.generation,
         )
         talk = replace(waiting, known={**waiting.known, unit_id: job})
         threading.Thread(target=self._guarded_talk, args=(talk, job), daemon=True).start()
@@ -324,7 +361,7 @@ class Engine:
         t0 = self._clock()
         names = [entry.name for entry in parse_roster(job.context)]
         try:
-            transcript = self._transcriber.transcribe(samples, prompt=whisper_prompt(names)).strip()
+            transcript = self._transcriber.transcribe(samples).strip()
         except Exception as exc:  # noqa: BLE001
             log.error("transcription failed: %s", exc)
             self._emit(Result(STATUS_ERROR, PHRASES.replies["transcription_failed"], job.name, job.relation, unit_id=job.unit_id), final=True)
@@ -380,10 +417,9 @@ class Engine:
                 # Several units named ("one and three, hold fire"): every one obeys, one acknowledgement.
                 ids = ",".join(item.unit_id for item in address.entries)
                 log.info("Order for %s: %s", ", ".join(item.name for item in address.entries), command.action)
-                self._emit(
-                    Result(STATUS_COMMAND, command.ack, entry.name, "friendly", command.action, ids, SCOPE_UNIT),
-                    final=True,
-                )
+                result = Result(STATUS_COMMAND, command.ack, entry.name, "friendly", command.action, ids, SCOPE_UNIT)
+                self._emit(result, final=True)
+                self._speak_ack(result, job.generation)
                 return
             self._talk_to(transcript, tuple(address.entries), job, t_stt)
             return
@@ -405,10 +441,9 @@ class Engine:
                 self._team_order(command, roster, job)
                 return
             log.info("Order for %s: %s", job.name or "the squad", command.action)
-            self._emit(
-                Result(STATUS_COMMAND, command.ack, job.name, job.relation, command.action, job.unit_id),
-                final=True,
-            )
+            result = Result(STATUS_COMMAND, command.ack, job.name, job.relation, command.action, job.unit_id)
+            self._emit(result, final=True)
+            self._speak_ack(result, job.generation)
             return
 
         # Plain speech with no name: it goes to the last addressee while their focus is live.
@@ -481,18 +516,27 @@ class Engine:
             self._emit(Result(STATUS_COMMAND, "", "", "friendly", command.action, "", SCOPE_TEAM), final=True)
             return
         for index, speaker in enumerate(speakers):
-            self._emit(
-                Result(
-                    STATUS_COMMAND, command.ack, speaker.name, "friendly", command.action, speaker.unit_id, SCOPE_TEAM
-                ),
-                final=index == len(speakers) - 1,
+            result = Result(
+                STATUS_COMMAND, command.ack, speaker.name, "friendly", command.action, speaker.unit_id, SCOPE_TEAM
             )
+            self._emit(result, final=index == len(speakers) - 1)
+            self._speak_ack(result, job.generation)
+
+    def _speak_ack(self, result: Result, generation: int) -> None:
+        """Only one named squadmate speaks his order acknowledgement ("Miller, get cover" -> Miller says it).
+
+        Team-wide orders (formations, move, get cover for the squad) and orders to several units are
+        done without speech; the text still shows in chat.
+        """
+        if result.scope == SCOPE_TEAM or not result.unit_id or "," in result.unit_id:
+            return
+        self._speech.say(result.text, result.unit_id, result.relation, generation)
 
     def _talk_to(
         self, transcript: str, speakers: tuple[RosterEntry, ...], job: _Job, t_stt: float, team: bool = False
     ) -> None:
         known = {job.unit_id: job} if job.unit_id else {}
-        talk = _Talk(transcript=transcript, speakers=speakers, known=known, team=team)
+        talk = _Talk(transcript=transcript, speakers=speakers, known=known, team=team, generation=job.generation)
         self._run_talk(talk, t_stt)
 
     def _run_talk(self, talk: _Talk, t_stt: float = 0.0) -> None:
@@ -511,6 +555,7 @@ class Engine:
             if result.status == STATUS_REPLY:
                 # A failed answer is not something the next squadmate should build on.
                 said.append((known.name, result.text))
+                self._speech.say(result.text, known.unit_id, known.relation, talk.generation)
             talk = replace(talk, speakers=rest)
 
     def _ask_context(self, talk: _Talk, head: RosterEntry) -> None:
@@ -535,6 +580,8 @@ class Engine:
             with self._lock:
                 past = self._history.turns(job.unit_id)
             picked = select_context(job.context, transcript, TEAM_LABELS if team else frozenset())
+            # Squad memory: a few facts from earlier talks, added after selection so it is never filtered out.
+            picked = "\n".join(part for part in (picked, self._memory.as_text()) if part)
             message = transcript
             if team:
                 message += f"\n{_team_note()}"
@@ -556,8 +603,22 @@ class Engine:
         text = reply.strip()
         with self._lock:
             self._history.add(job.unit_id, transcript, text)
+        batch = self._memory.add(job.name, transcript, text)
+        if batch:
+            # Condensing is slow and optional: it runs beside the reply, never in front of it.
+            threading.Thread(target=self._compact_memory, args=(batch,), name="squad-memory", daemon=True).start()
         log.info("%s (%s): %s  (speech %.1fs, AI %.1fs)", job.name or "AI", job.relation, text, t_stt, t_llm)
         return Result(STATUS_REPLY, text, job.name, job.relation, unit_id=job.unit_id, scope=scope)
+
+    def _compact_memory(self, batch: list[Exchange]) -> None:
+        try:
+            facts = self._llm.summarize_memory(self._memory.facts(), batch)
+        except Exception as exc:  # noqa: BLE001 - memory is optional; a failed condense just keeps the old facts
+            log.warning("squad memory not updated: %s", exc)
+            return
+        self._memory.merge(facts)
+        if facts:
+            log.info("Squad memory: %s", " | ".join(facts))
 
 
 

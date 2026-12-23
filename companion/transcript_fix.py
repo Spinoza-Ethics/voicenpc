@@ -1,13 +1,10 @@
-"""Help speech-to-text get squadmate names and order words right.
+"""Fix misheard squadmate names and order words after transcription.
 
-Two parts, both pure functions so they are unit-testable without whisper:
+correct(): a word that is close to a squad name is replaced by that name (difflib
+ratio >= 0.8; names of 3+ letters). Order words are common English, so they need
+ratio >= 0.9 and a 5+ letter word. Ordinary speech ("over", "three") is left alone.
 
-- whisper_prompt(): the initial prompt given to whisper, listing the squad names
-  and the order phrases, so whisper prefers them when it is unsure.
-- correct(): after transcription, a word that is close to a squad name is replaced
-  by that name (difflib ratio >= 0.8; names of 3+ letters). Order words are common
-  English, so they need ratio >= 0.9 and a 5+ letter word. Ordinary speech
-  ("over", "three") is left alone.
+Parakeet takes no initial prompt, so this correction is the only help it gets with names.
 """
 
 from __future__ import annotations
@@ -21,9 +18,8 @@ from commands import COMMANDS
 CORRECTION_RATIO = 0.8  # squad names
 ORDER_WORD_RATIO = 0.9  # order words: common English, so only near-exact misspellings
 MIN_NAME_LENGTH = 3
-MIN_ORDER_WORD_LENGTH = 4  # order words shorter than this are never prompt or correction candidates
+MIN_ORDER_WORD_LENGTH = 4  # order words shorter than this are never correction candidates
 MIN_ORDER_TOKEN_LENGTH = 5  # a transcript word this short is never corrected to an order word
-PROMPT_LIMIT = 600  # characters; whisper's prompt budget is small
 
 _TOKEN = re.compile(r"[A-Za-z']+")
 
@@ -46,16 +42,6 @@ def _name_parts(names: Iterable[str]) -> list[str]:
             if len(part) >= MIN_NAME_LENGTH:
                 parts.setdefault(part, None)
     return list(parts)
-
-
-def whisper_prompt(names: Iterable[str]) -> str:
-    """Initial prompt for whisper: the squad names, then the order phrases. Empty if no names."""
-    squad = _name_parts(names)
-    if not squad:
-        return ""
-    phrases = ", ".join(_order_words())
-    prompt = f"Squad: {', '.join(squad)}. Orders: {phrases}."
-    return prompt[:PROMPT_LIMIT]
 
 
 def correct(transcript: str, names: Iterable[str]) -> str:

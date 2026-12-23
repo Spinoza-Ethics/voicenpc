@@ -55,10 +55,10 @@ class FakeTranscriber:
     def __init__(self, text="hello there", exc=None):
         self.text = text
         self.exc = exc
-        self.prompts = []
+        self.calls = 0
 
-    def transcribe(self, samples, prompt=""):
-        self.prompts.append(prompt)
+    def transcribe(self, samples):
+        self.calls += 1
         if self.exc:
             raise self.exc
         return self.text
@@ -175,7 +175,7 @@ def test_unknown_relation_is_normalised_to_friendly():
 
 def test_poll_is_pending_while_worker_runs():
     class SlowTranscriber(FakeTranscriber):
-        def transcribe(self, samples, prompt=""):
+        def transcribe(self, samples):
             time.sleep(0.1)
             return "slow"
 
@@ -326,7 +326,7 @@ def test_after_a_reset_the_mods_stop_is_a_no_op_and_nothing_is_transcribed():
     assert eng.poll().status == "empty"
     eng.stop("id1", "Bravo 2", "friendly", REPORT)  # no error, no second result
     assert eng.poll().status == "idle"
-    assert llm.calls == [] and transcriber.prompts == []
+    assert llm.calls == []
 
 
 def test_the_reset_clears_so_the_player_can_press_again():
@@ -411,14 +411,11 @@ def test_speech_onset_time_is_measured_from_when_the_recorder_reports_it():
     assert eng.poll().status == "idle"
 
 
-def test_the_prompt_for_whisper_lists_the_squad_when_there_is_a_roster():
-    transcriber = FakeTranscriber(text="hold fire")
-    eng = make_engine(transcriber=transcriber)
-    eng.start("id1", "Bravo 2")
-    eng.stop("id1", "Bravo 2", "friendly", REPORT + "\nROSTER: n1=John Miller;n2=Sam Carter")
-    wait_done(eng)
-    assert transcriber.prompts[0].startswith("Squad: John, Miller, Sam, Carter.")
-    assert "Orders:" in transcriber.prompts[0]
+def test_the_squad_names_correct_a_misheard_name_without_any_prompt():
+    eng = make_engine(transcriber=FakeTranscriber(text="Millar hold fire"))
+    res = talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT + "\nROSTER: n1=John Miller;n2=Sam Carter")
+    assert res.status == "command"
+    assert res.action == "hold_fire"
 
 
 
@@ -585,12 +582,11 @@ def test_a_misheard_squadmate_name_is_corrected_before_routing():
     assert (res.status, res.action, res.unit, res.unit_id) == ("command", "hold_fire", "Miller", "n1")
 
 
-def test_without_a_roster_whisper_gets_no_prompt_and_nothing_is_corrected():
-
+def test_without_a_roster_nothing_is_corrected():
     transcriber = FakeTranscriber(text="Millar hold fire")
     eng = make_engine(transcriber=transcriber)
     res = talk(eng, said_by_unit="n2", name="Sam Carter", context=REPORT)
-    assert transcriber.prompts == [""]
+    assert transcriber.calls == 1
     assert (res.status, res.action) == ("command", "hold_fire")
 
 

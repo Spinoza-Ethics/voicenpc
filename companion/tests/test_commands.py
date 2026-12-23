@@ -686,3 +686,26 @@ def test_direction_watch_helper_excludes_the_that_there_phrases():
     assert is_direction_watch("watch_north") and is_direction_watch("watch_cancel")
     assert not is_direction_watch("watch_marked")
     assert not is_direction_watch("look_marked")
+
+
+@pytest.mark.parametrize(
+    "said, action",
+    [
+        ("flank left", "flank_left"),
+        ("go left", "flank_left"),
+        ("flank right", "flank_right"),
+        ("advance", "advance"),
+        ("push forward", "advance"),
+        ("stay back", "stay_back"),
+        ("get behind me", "stay_back"),
+        ("radio move", "move_radio"),
+        ("move there on the radio", "move_radio"),
+        ("move there", "move_marked"),
+        ("careless", "behaviour_careless"),
+        ("mount up", "mount_vehicle"),
+        ("get in the vehicle", "mount_vehicle"),
+    ],
+)
+def test_movement_and_mount_orders_map_to_their_action(said, action):
+    command = resolve(said)
+    assert command is not None and command.action == action

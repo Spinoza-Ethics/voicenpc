@@ -15,6 +15,7 @@ from typing import Callable, Sequence
 
 from history import Turn
 from context_slices import is_advice
+from memory import Exchange, parse_facts, render_exchanges
 from phrases import PHRASES
 from prompts import normalize_relation, system_instruction
 
@@ -31,6 +32,7 @@ ADVICE_HARD_CHARS = PHRASES.advice_hard_chars
 ADVICE_MAX_OUTPUT_TOKENS = 200
 TEMPERATURE = 0.6
 PROFILE_MAX_TOKENS = 90
+MEMORY_MAX_TOKENS = 120  # squad memory: at most three short fact lines
 PROFILE_RULES = PHRASES.prompts.profile_rules
 
 _SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
@@ -179,6 +181,19 @@ class GeminiClient:
         if not text:
             raise GeminiError("Gemini returned an empty profile")
         return fit_reply(text)
+
+    def summarize_memory(self, existing: Sequence[str], batch: Sequence[Exchange]) -> list[str]:
+        """Condense a batch of exchanges into a few short facts. Raises GeminiError on failure."""
+        prompt = PHRASES.prompts.memory_request.format(
+            existing=" | ".join(existing) or "none",
+            exchanges=render_exchanges(batch),
+        )
+        body = {
+            "systemInstruction": {"parts": [{"text": PHRASES.prompts.memory_rules}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": MEMORY_MAX_TOKENS},
+        }
+        return parse_facts(self._post(body))
 
     def _post(self, body: dict) -> str:
         """Send one generateContent request and return the reply text, unshortened."""

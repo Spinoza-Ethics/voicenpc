@@ -7,13 +7,18 @@ use Config.redacted() for anything that gets printed.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+log = logging.getLogger("companion.config")
+
 DEFAULT_PORT = 8765
-DEFAULT_WHISPER_MODEL = "base.en"  # fast on CPU; small.en was slower to answer every order
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_SPEAK_REPLIES = True  # squadmates speak their replies and order acknowledgements
+DEFAULT_TTS_VOLUME = 1.0
+MAX_TTS_VOLUME = 2.0
 DEFAULT_TALK_KEY = 58  # DirectInput code for Caps Lock
 DEFAULT_TALK_KEY_NAME = "Caps Lock"
 DEFAULT_TALK_RANGE_M = 20
@@ -62,7 +67,8 @@ class Config:
     ptt_mode: str = "hold"
     max_history_turns: int = 5
     sample_rate: int = 16000
-    whisper_model: str = DEFAULT_WHISPER_MODEL
+    speak_replies: bool = DEFAULT_SPEAK_REPLIES
+    tts_volume: float = DEFAULT_TTS_VOLUME
     ptt_key: int = DEFAULT_TALK_KEY
     ptt_key_name: str = DEFAULT_TALK_KEY_NAME
     talk_range_m: int = DEFAULT_TALK_RANGE_M
@@ -100,7 +106,8 @@ class Config:
             "ptt_mode": self.ptt_mode,
             "ptt_key_name": self.ptt_key_name,
             "talk_range_m": self.talk_range_m,
-            "whisper_model": self.whisper_model,
+            "speak_replies": self.speak_replies,
+            "tts_volume": self.tts_volume,
             "speech_wait_s": self.speech_wait_s,
             "max_hold_s": self.max_hold_s,
             "silence_margin_db": self.silence_margin_db,
@@ -176,9 +183,16 @@ def parse_config(data: Any) -> Config:
         # Upgrading with the talk key set to T: move the default mark key out of the way.
         mark_key, mark_key_name = FALLBACK_MARK_KEY, FALLBACK_MARK_KEY_NAME
 
-    whisper_model = data.get("whisper_model", DEFAULT_WHISPER_MODEL)
-    if not isinstance(whisper_model, str) or not whisper_model.strip():
-        raise ConfigError("whisper_model must be a non-empty string")
+    if "whisper_model" in data:
+        log.warning("whisper_model in config.json is no longer used; speech runs on Parakeet. You can delete it.")
+
+    speak_replies = data.get("speak_replies", DEFAULT_SPEAK_REPLIES)
+    if not isinstance(speak_replies, bool):
+        raise ConfigError("speak_replies must be true or false")
+
+    tts_volume = _number(data, "tts_volume", DEFAULT_TTS_VOLUME)
+    if not 0 <= tts_volume <= MAX_TTS_VOLUME:
+        raise ConfigError(f"tts_volume must be between 0 and {MAX_TTS_VOLUME:g}")
 
     speech_wait_s = _number(data, "speech_wait_s", DEFAULT_SPEECH_WAIT_S)
     if not 1 <= speech_wait_s <= 10:
@@ -201,7 +215,8 @@ def parse_config(data: Any) -> Config:
         gemini_model=model.strip(),
         port=port,
         ptt_mode=ptt_mode,
-        whisper_model=whisper_model.strip(),
+        speak_replies=speak_replies,
+        tts_volume=float(tts_volume),
         ptt_key=ptt_key,
         ptt_key_name=ptt_key_name.strip(),
         talk_range_m=talk_range_m,

@@ -34,11 +34,10 @@ def test_poll_reply_reads_scope_and_more_and_runs_the_order_once():
     assert re.search(r'_scope == "team"\)\s*then\s*\{\s*objNull', poll)
 
 
-def test_poll_reply_labels_team_results_as_team():
+def test_poll_reply_shows_the_speaker_name_for_team_results():
     poll = _read("fn_pollReply.sqf")
-    assert re.search(r'if \(_scope == "team"\) then \{ _who = "Team"; \};', poll), (
-        "fn_pollReply.sqf must show team results as \"Team\""
-    )
+    assert '_who = "Team"' not in poll, "team results must show the squadmate's name, not \"Team\""
+    assert re.search(r'private _who = if \(_unitName != ""\)', poll)
 
 
 def test_roster_line_carries_the_unit_number():

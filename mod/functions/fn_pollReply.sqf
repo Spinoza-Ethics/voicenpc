@@ -72,13 +72,17 @@ while {!_done && time < _deadline} do {
             private _mates = (units group player) select { alive _x && {!isPlayer _x} };
             if (count _mates > 0) then { _speaker = _mates select 0; };
         };
+        // The squadmate who answers is shown by name, also for a team talk (the scope only
+        // decides who gets an order, see below).
         private _who = if (_unitName != "") then { _unitName } else { if (isNull _speaker) then { "Voicenpc" } else { [_speaker] call VN_fnc_unitName } };
-        // A team result is shown as "Team", not as the squadmate who spoke for it.
-        if (_scope == "team") then { _who = "Team"; };
 
         switch (_status) do {
             case "pending": {};
             case "need_context": {
+                // The companion names the squadmate whose report it needs (a team talk asks
+                // for each speaker in turn), so use that unit, not the addressee.
+                private _asked = objectFromNetId _unitId;
+                if (!isNull _asked) then { _speaker = _asked; };
                 if (isNull _speaker || {!alive _speaker}) then {
                     ["Voicenpc", "That squadmate is not available."] call VN_fnc_chatLine;
                     _done = true;

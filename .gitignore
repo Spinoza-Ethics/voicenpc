@@ -21,6 +21,9 @@ build/
 *.exp
 *.pdb
 
+# AI model files, downloaded on first run (about 2 GB). Never commit them.
+RequiredAiModels/
+
 # Python
 __pycache__/
 *.pyc
