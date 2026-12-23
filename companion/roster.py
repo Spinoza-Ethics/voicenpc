@@ -2,7 +2,7 @@
 
 The mod sends the player's squad as one line inside the situation report:
 
-    ROSTER: <netId>=<name>;<netId>=<name>;...
+    ROSTER: <netId>=<name>=<number>=<colour>;...  (colour is the team colour: MAIN, RED, GREEN, BLUE, YELLOW)
 
 The companion strips that line before the model sees the report. A name is
 matched as whole words, case-insensitive: full name first, then last name,
@@ -35,6 +35,7 @@ class RosterEntry:
     unit_id: str
     name: str
     number: int | None = None  # 1-based place in the squad, as the command bar numbers it
+    colour: str = ""  # team colour as the game names it (MAIN, RED, GREEN, BLUE, YELLOW); "" when unknown
 
 
 @dataclass(frozen=True)
@@ -73,15 +74,21 @@ def parse_roster(report: str) -> list[RosterEntry]:
         body = line.partition(":")[2]
         for item in body.split(";"):
             unit_id, sep, rest = item.partition("=")
-            # Current format "netId=name=number"; the older "netId=name" is still accepted.
-            name, sep2, number = rest.rpartition("=")
-            if sep2 and number.strip().isdigit():
-                entry_number: int | None = int(number)
+            # Current format "netId=name=number=colour"; "netId=name=number" and the older
+            # "netId=name" are still accepted. Names never contain "=" (the mod strips it).
+            parts = rest.split("=")
+            colour = ""
+            if len(parts) >= 3 and parts[-1].strip().isalpha() and parts[-2].strip().isdigit():
+                colour = parts[-1].strip().upper()
+                parts = parts[:-1]
+            if len(parts) >= 2 and parts[-1].strip().isdigit():
+                entry_number: int | None = int(parts[-1])
+                name = "=".join(parts[:-1])
             else:
-                name, entry_number = rest, None
+                name, entry_number = "=".join(parts), None
             unit_id, name = unit_id.strip(), name.strip()
             if sep and unit_id and name:
-                entries.append(RosterEntry(unit_id, name, entry_number))
+                entries.append(RosterEntry(unit_id, name, entry_number, colour))
     return entries
 
 

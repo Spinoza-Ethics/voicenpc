@@ -90,6 +90,7 @@ Say the phrase in the middle column. You don't need the exact words. Name a squa
 | "Regroup" | Gather around you. |
 | "Hold position" | Stay where they are. |
 | "Flank left" / "Flank right" | Move out 50 metres to that side of you. |
+| "Flank" | Asks "Left or right?". Say the side next. |
 | "Advance" | Move 40 metres forward of you. |
 | "Stay back" | Hold 40 metres behind you. |
 | "Radio move" (with a T mark) | Move to the mark and call it out. |
@@ -166,6 +167,17 @@ Say the phrase in the middle column. You don't need the exact words. Name a squa
 
 Colours: white, red, green, blue, yellow. Team colours do not change how anyone shoots. "Hold fire" and "open fire" do that.
 
+**Orders to one team colour.** Say the colour after "team" and the order goes only to the squadmates on that colour:
+
+| Say | What happens |
+|---|---|
+| "Team blue, hold fire" | Only the blue squadmates hold fire. |
+| "Team yellow, move" | Yellow squadmates move to your T mark (press T first). |
+| "Team red, regroup" | Only the red squadmates regroup on you. |
+| "Team green, flank left" | Only the green squadmates flank left. |
+
+Formations, speed and behaviour are squad-wide in the game, so "team blue, wedge" puts the whole squad in wedge. "Team blue" with no order assigns every squadmate blue, as before. If no squadmate has that colour, the companion says so on screen.
+
 ### Ask questions
 
 | Say | What happens |
@@ -218,7 +230,7 @@ Tell the squad where to watch with their heads.
 
 Add a name to move one squadmate's head: "Miller, watch north". Without a name, the whole squad turns.
 
-The watch stays on until you change it. Moving orders like "follow me" or "go there" cancel it.
+The watch stays on until you change it or say "Eyes front". Walking orders like "follow me" or "go there" do not cancel it: a unit that moves keeps looking the same way.
 
 ---
 

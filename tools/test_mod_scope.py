@@ -42,7 +42,7 @@ def test_poll_reply_shows_the_speaker_name_for_team_results():
 
 def test_roster_line_carries_the_unit_number():
     stop = _read("fn_pttStop.sqf")
-    assert '"%1=%2=%3"' in stop, "ROSTER entries must be netId=name=number"
+    assert '"%1=%2=%3=%4"' in stop, "ROSTER entries must be netId=name=number=colour"
     assert "units group player" in stop
 
 
@@ -136,16 +136,29 @@ def test_shoot_that_reveals_the_mark_fires_red_and_reissues_until_stopped():
     assert '"That one is down."' in fire, "a dead marked target is refused, not acknowledged"
 
 
-def test_a_movement_order_cancels_the_head_watch_and_clear_the_marks_clears_the_t_mark():
+def test_only_a_watch_or_look_order_ends_the_head_watch_and_clear_the_marks_clears_the_t_mark():
     handler = _read("fn_command.sqf")
     assert "_x doWatch objNull; _x lookAt objNull;" in handler
     cancel = handler[handler.index("private _cancelsWatch"):handler.index("switch (_action)")]
-    for action in ('"follow_me"', '"regroup"', '"move_here"', '"hold_position"', '"look_marked"', '"watch_cancel"'):
-        assert action in cancel, f"{action} must cancel the watch"
-    for action in ('"hold_fire"', '"open_fire"', '"crouch"', '"reload"', '"formation_line"', '"speed_full"'):
+    assert '"look_marked"' in cancel and "_isWatch" in cancel
+    for action in ('"follow_me"', '"regroup"', '"move_here"', '"hold_position"', '"hold_fire"', '"open_fire"', '"crouch"', '"reload"', '"formation_line"', '"speed_full"'):
         assert action not in cancel, f"{action} must keep the watch"
     mark_clear = handler[handler.index('case "mark_clear"'):handler.index('case "formation_column"')]
     assert "call VN_fnc_clearMark;" in mark_clear and "VN_fnc_markAi" in mark_clear
+
+
+def test_a_held_watch_reissues_do_watch_each_second():
+    handler = _read("fn_command.sqf")
+    assert "_x doWatch _p; _x lookAt _p;" in handler
+    loop = handler[handler.index("[_addressed, _b, _stamp, _watchAt] spawn"):handler.index("// The watch was cancelled")]
+    assert "sleep 1;" in loop and "doWatch _p" in loop, "the held watch must re-aim with doWatch every second"
+
+
+def test_team_colour_is_in_the_roster_and_flank_without_a_side_asks():
+    stop = _read("fn_pttStop.sqf")
+    assert "assignedTeam _x" in stop and '"%1=%2=%3=%4"' in stop
+    handler = _read("fn_command.sqf")
+    assert 'case "flank_ask": { _problem = "Flank left or right?"; };' in handler
 
 
 def test_marked_names_never_come_from_a_model_file():
@@ -464,7 +477,7 @@ def test_watch_directions_capture_facing_at_release_and_use_one_bearing_map():
     assert '["watch_left", _body - 90]' in handler and '["watch_right", _body + 90]' in handler
     assert "100 * sin _b" in handler and "100 * cos _b" in handler
     watch = handler[handler.index('case "watch_north";'):handler.index('case "watch_cancel"')]
-    assert "lookAt" in watch and "doWatch" not in watch
+    assert "lookAt" in watch and "doWatch _p" in watch, "the watch is persistent doWatch plus lookAt"
     assert "[_b] call _turnBodyTo;" in watch, "a large turn turns the body first"
     body = handler[handler.index("private _turnBodyTo"):handler.index("// Replaces the group's waypoints")]
     assert "speed _x < 1" in body and "setDir _b" in body and "_grp setFormDir _b" in body

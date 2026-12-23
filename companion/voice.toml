@@ -326,7 +326,7 @@ phrases = ["move here", "go here", "come here", "over here", "right here", "on t
 [[command]]
 action = "move_marked"
 ack = "Moving to the mark."
-phrases = ["move to the mark", "go to the mark", "move to target", "go to marked", "move there", "go there", "over there", "to the mark", "move to marker", "go to marker", "on the mark", "push to the mark", "advance to the mark", "head there", "move to that spot", "take that position"]
+phrases = ["move to the mark", "go to the mark", "move to target", "go to marked", "move there", "go there", "over there", "to the mark", "move to marker", "go to marker", "on the mark", "push to the mark", "advance to the mark", "head there", "move to that spot", "take that position", "move"]
 
 [[command]]
 action = "move_radio"
@@ -342,6 +342,11 @@ phrases = ["flank left", "flank to the left", "left flank", "swing left", "go le
 action = "flank_right"
 ack = "Flanking right."
 phrases = ["flank right", "flank to the right", "right flank", "swing right", "go right", "move right", "circle right", "get on their right", "take the right flank", "hit them from the right", "angle to the right", "go around right", "move out right", "work around right", "flank on the right"]
+
+[[command]]
+action = "flank_ask"
+ack = "Left or right?"
+phrases = ["flank"]
 
 [[command]]
 action = "advance"

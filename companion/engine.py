@@ -46,7 +46,7 @@ from collections import deque
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Protocol
 
-from address import KIND_TEAM, KIND_UNIT, resolve_address
+from address import KIND_COLOUR, KIND_TEAM, KIND_UNIT, Address, resolve_address
 from audio import MicrophoneError
 from commands import MARK_PLACE_ACTIONS, Command, is_direction_watch, is_group_level, resolve as resolve_command, resolve_mark_delete, resolve_team_order
 from config import CaptureSettings, TalkSettings
@@ -424,6 +424,10 @@ class Engine:
             self._talk_to(transcript, tuple(address.entries), job, t_stt)
             return
 
+        if address.kind == KIND_COLOUR:
+            self._colour_address(address, roster, transcript, job, t_stt)
+            return
+
         if address.kind == KIND_TEAM:
             self._set_focus(team=True)
             command = resolve_team_order(address.remove_from(transcript))
@@ -507,6 +511,37 @@ class Engine:
         if job.unit_id:
             return [RosterEntry(job.unit_id, job.name)]
         return []
+
+    def _colour_address(
+        self, address: Address, roster: list[RosterEntry], transcript: str, job: _Job, t_stt: float
+    ) -> None:
+        """"team blue hold fire": the order goes to the squadmates on that team colour only.
+
+        Formations, speed and behaviour are squad-wide in the game, so they still go to the whole team.
+        Without an order the words are team talk, to the whole squad.
+        """
+        command = resolve_team_order(address.remove_from(transcript))
+        if command is None:
+            self._set_focus(team=True)
+            self._team_talk(transcript, roster, job, t_stt)
+            return
+        members = [entry for entry in roster if entry.colour == address.colour]
+        if not members:
+            self._emit(
+                Result(STATUS_NOBODY, f"No squadmate is on team {address.colour.lower()}.", job.name, job.relation),
+                final=True,
+            )
+            return
+        self._set_focus(members)
+        if is_group_level(command.action):
+            log.info("Squad order named to team %s: %s", address.colour, command.action)
+            self._team_order(command, roster, job)
+            return
+        ids = ",".join(entry.unit_id for entry in members)
+        log.info("Order for team %s (%d): %s", address.colour, len(members), command.action)
+        result = Result(STATUS_COMMAND, command.ack, members[0].name, "friendly", command.action, ids, SCOPE_UNIT)
+        self._emit(result, final=True)
+        self._speak_ack(result, job.generation)
 
     def _team_order(self, command: Command, roster: list[RosterEntry], job: _Job) -> None:
         """An order to the whole team. Every squadmate obeys; zero to two of them acknowledge."""

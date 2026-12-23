@@ -157,19 +157,16 @@ private _equip = {
     if (_equipped == 0) then { _problem = _equipReason; };
 };
 
-// Only orders that move a unit, or set a watch, cancel its head-watch (doWatch objNull and lookAt objNull).
-// Stance, fire, equipment, speed, formation, team colour and weapon orders keep the watch.
+// Only a new watch, "look at that" or "eyes front" ends a held watch. Movement, stance, fire, equipment,
+// speed, formation, team colour and weapon orders all keep it: a unit that is told to walk keeps looking
+// the same way while it walks.
 private _isWatch = (_action select [0, 6]) == "watch_";
-private _cancelsWatch = _isWatch || {_action in [
-    "follow_me", "regroup", "move_here", "move_marked", "move_radio", "flank_left", "flank_right", "advance", "stay_back",
-    "patrol_marked", "secure_marked", "guard_here",
-    "hold_position", "look_marked", "watch_cancel"
-]};
+private _cancelsWatch = _isWatch || {_action == "look_marked"};
 if (_cancelsWatch) then {
-    // Any new watch or movement order ends a held direction watch (the loop checks VN_watchStamp).
+    // Any new watch ends a held direction watch (the loop checks VN_watchStamp).
     VN_watchStamp = -1;
-    // Watch and look orders act on the addressed units; movement orders on everyone they move.
-    private _watchScope = if (_isWatch || {_action == "look_marked"}) then { _addressed } else { _movers };
+    // Watch and look orders act on the addressed units.
+    private _watchScope = _addressed;
     { _x doWatch objNull; _x lookAt objNull; } forEach _watchScope;
 };
 
@@ -191,6 +188,7 @@ switch (_action) do {
     case "flank_left": { private _p = player getRelPos [50, -90]; { _x doMove _p; } forEach _movers; };
     case "flank_right": { private _p = player getRelPos [50, 90]; { _x doMove _p; } forEach _movers; };
     case "advance": { private _p = player getRelPos [40, 0]; { _x doMove _p; } forEach _movers; };
+    case "flank_ask": { _problem = "Flank left or right?"; };
     case "stay_back": { private _p = player getRelPos [40, 180]; { _x doMove _p; } forEach _movers; };
     case "look_marked": {
         // A marked man, vehicle or object is looked at as a thing; a ground mark as a point.
@@ -204,7 +202,8 @@ switch (_action) do {
         { if (isNull _markObj) then { _x lookAt _pointPos } else { _x doWatch _markObj }; } forEach _addressed;
     };
     // Head-watch toward a bearing. Each unit looks at its own point 100 m away on that bearing.
-    // lookAt keeps the head on the point until the next order; a large turn also turns the body first.
+    // doWatch on a position is the persistent watch (it holds until doWatch objNull); lookAt alone is
+    // a single glance that the AI drops within seconds. A large turn also turns the body first.
     case "watch_north";
     case "watch_north_east";
     case "watch_east";
@@ -219,10 +218,9 @@ switch (_action) do {
     case "watch_facing": {
         private _b = _bearings get _action;
         [_b] call _turnBodyTo;
-        { _x lookAt ([_x, _b] call _watchAt); } forEach _addressed;
+        { private _p = [_x, _b] call _watchAt; _x doWatch _p; _x lookAt _p; } forEach _addressed;
         // Held: the units are re-aimed every second, so they keep looking that way until the next
-        // order or "eyes front" (the stamp is reset in the cancel block above). Without this the
-        // head and body drift back within a few seconds.
+        // watch, "look at that" or "eyes front" (the stamp is reset in the cancel block above).
         private _stamp = diag_tickTime;
         VN_watchStamp = _stamp;
         [_addressed, _b, _stamp, _watchAt] spawn {
@@ -233,7 +231,7 @@ switch (_action) do {
                 if (VN_watchStamp != _stamp) exitWith {};
                 private _live = _units select { alive _x };
                 if (count _live == 0) exitWith {};
-                { _x lookAt ([_x, _b] call _watchAt); } forEach _live;
+                { private _p = [_x, _b] call _watchAt; _x doWatch _p; _x lookAt _p; } forEach _live;
             };
         };
     };

@@ -6,7 +6,7 @@
 
     The talk is always unresolved (no unit is picked by the crosshair), so the
     report has no unit context. A ROSTER line lists the player's AI squadmates as
-    "<netId>=<name>=<number>;...", so the companion can tell whom the player
+    "<netId>=<name>=<number>=<colour>;...", so the companion can tell whom the player
     named, numbered ("unit 2") or addressed as the team. The number is the
     squadmate's place in units group player, counted from 1. A MARKED_UNIT line
     names the T-marked squadmate (a man in the squad), so a shared name goes to him.
@@ -41,7 +41,8 @@ VN_lookDir = [player, positionCameraToWorld [0, 0, 100]] call BIS_fnc_dirTo;
         if (alive _x && {!isPlayer _x}) then {
             // ";" and "=" are the roster's own separators.
             private _clean = (([_x] call VN_fnc_unitName) splitString ";=") joinString " ";
-            _roster pushBack format ["%1=%2=%3", netId _x, _clean, (_squad find _x) + 1];
+            // The team colour is the last field: "MAIN" when the squadmate has none (assignedTeam).
+            _roster pushBack format ["%1=%2=%3=%4", netId _x, _clean, (_squad find _x) + 1, assignedTeam _x];
         };
     } forEach _squad;
     // Each report line is joined to the one before with a newline.

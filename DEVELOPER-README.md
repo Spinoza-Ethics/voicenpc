@@ -196,8 +196,9 @@ Watch directions
 - [ ] "Look where I'm looking" uses the camera heading, not the crosshair: the unit watches the point 100 m ahead of the camera (verify the bearing sign in game).
 - [ ] "Watch that" uses the T mark. With nothing marked it says "Press T to mark something, then speak." and nobody turns.
 - [ ] "Miller, watch north" moves only Miller's head. "Watch north" with no name turns the whole team.
+- [ ] Team colour orders (squadmates given colours with "Miller, assign red"): "team blue, hold fire" changes only the blue squadmates' combat mode; "team red, regroup" regroups only the reds; "team yellow, move" with no T mark says "Press T to mark something, then speak."; "team green, flank" asks "Left or right?"; "team blue, wedge" forms the whole squad. The ROSTER line carries each squadmate's colour (`netId=name=number=COLOUR`, `fn_pttStop.sqf`). An older mod sends no colour, and "team blue, ..." then reports that no squadmate is on it.
 - [ ] "Stop watching" / "eyes front" clears the watch.
-- [ ] A watch survives "hold fire", "crouch" and "reload"; "go there", "follow me", "regroup" and "hold position" clear it.
+- [ ] A watch survives every order except another watch, "look at that" and "eyes front"; "go there", "follow me", "regroup" and "hold position" do not clear it. A walking unit keeps its head on the same bearing (`doWatch` on a point, re-applied every second).
 - [ ] A standing unit given a turn of more than 60 degrees (e.g. "watch behind") turns its body; a moving unit turns only its head.
 - [ ] Unverified in game: `BIS_fnc_dirTo` sign for the camera direction; `lookAt` on a 100 m point holding through combat; `lookAt objNull` clearing it; body turn and `setFormDir` side effects on the rest of the squad; head turn for a unit in a vehicle.
 

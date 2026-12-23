@@ -33,6 +33,11 @@ from roster import KIND_AMBIGUOUS, KIND_ONE, RosterEntry, fold, match_at, match_
 KIND_NONE = "none"
 KIND_UNIT = "unit"
 KIND_TEAM = "team"
+# "team blue hold fire": the squadmates on that team colour only.
+KIND_COLOUR = "colour"
+# The words a team colour is said with, and the team colour the game stores for each ("white" is the default MAIN).
+TEAM_COLOUR_NAMES = {"white": "MAIN", "red": "RED", "green": "GREEN", "blue": "BLUE", "yellow": "YELLOW"}
+COLOUR_TEAM_WORDS = frozenset({"team", "squad"})
 
 # The address words (unit keywords, number words, team words, distance words) are in
 # companion/voice.toml under [address].
@@ -68,6 +73,7 @@ class Address:
     kind: str = KIND_NONE
     entries: list[RosterEntry] = field(default_factory=list)
     phrase: str = ""
+    colour: str = ""  # KIND_COLOUR only: the game's team colour name (RED, BLUE, ...)
 
     def remove_from(self, text: str) -> str:
         return strip_phrase(text, self.phrase)
@@ -163,6 +169,28 @@ def _team_phrase(transcript: str) -> str:
     return ""
 
 
+def _colour_phrase(transcript: str) -> tuple[str, str]:
+    """"team blue" or "blue team" (or "squad") with more words after it: (phrase, game colour), else ("", "").
+
+    A bare "team blue" is not taken here: it has always meant "assign everyone blue", which the team path keeps.
+    """
+    words = _TOKEN.findall(fold(transcript))
+    for i, word in enumerate(words):
+        if word not in TEAM_COLOUR_NAMES:
+            continue
+        if i > 0 and words[i - 1] in COLOUR_TEAM_WORDS:
+            phrase = (words[i - 1], word)
+            start = i - 1
+        elif i + 1 < len(words) and words[i + 1] in COLOUR_TEAM_WORDS:
+            phrase = (word, words[i + 1])
+            start = i
+        else:
+            continue
+        if len(words) > start + len(phrase):
+            return " ".join(phrase), TEAM_COLOUR_NAMES[word]
+    return "", ""
+
+
 def _greeted_name(transcript: str, roster: list[RosterEntry]) -> Address | None:
     """A greeting then a name close to a squadmate's: "yo luis, where is miller from" is Lewis.
 
@@ -216,6 +244,9 @@ def resolve_address(transcript: str, roster: list[RosterEntry], marked_unit: str
     unit = _unit_address(transcript, roster) or _bare_number_address(transcript, roster)
     if unit is not None:
         return unit
+    colour_phrase, colour = _colour_phrase(transcript)
+    if colour_phrase:
+        return Address(KIND_COLOUR, [], colour_phrase, colour)
     phrase = _team_phrase(transcript)
     if phrase:
         return Address(KIND_TEAM, [], phrase)
