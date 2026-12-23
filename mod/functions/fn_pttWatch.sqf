@@ -38,7 +38,9 @@ while { VN_recording && {_token == VN_watchToken} } do {
         };
     } else {
         // The companion is down or failed: end the take here, or the watcher would loop forever
-        // and leave the talk key refused until the game restarts.
+        // and leave the talk key refused until the game restarts. Tell the companion to stop too
+        // (its result is ignored), so it does not keep a take open that nothing polls.
+        "vocal_bridge" callExtension "stop|";
         VN_recording = false;
         ["", 0] call VN_fnc_toast;
         [_raw] call VN_fnc_notifyError;

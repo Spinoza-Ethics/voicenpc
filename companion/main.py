@@ -124,8 +124,7 @@ class EchoEngine:
         return TalkSettings()
 
     def start(self, unit_id: str = "", name: str = "") -> None:
-        if self._recording:
-            raise EngineError("already recording")
+        # Like Engine.start: a new press replaces an open take rather than being refused.
         self._recording = True
         self._name = name
 

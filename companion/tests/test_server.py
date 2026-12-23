@@ -87,8 +87,8 @@ def test_config_route_returns_talk_key_range_and_mark_key(server):
 
 def test_engine_error_is_reported_in_body_with_prefix(server):
     base, eng = server
-    eng.fail = EngineError("already recording")
-    assert call(base, "/start", b"id|u") == "error|already recording"
+    eng.fail = EngineError("test refusal")
+    assert call(base, "/start", b"id|u") == "error|test refusal"
 
 
 def test_microphone_failure_is_reported_plainly(server):

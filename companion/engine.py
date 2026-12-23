@@ -184,11 +184,26 @@ class Engine:
         return self._talk
 
     def start(self, unit_id: str = "", name: str = "") -> None:
+        # The mod sends /start only when it has no open take, so an open take here was never
+        # stopped (lost key-up, failed /stop). Refusing would lock the player out: replace it.
         with self._lock:
-            if self._recording:
-                raise EngineError("already recording")
+            stale = self._recording
+            if stale:
+                self._recording = False
+                self._speech_at = None
+                self._cap_reached = False
+                if self._awaiting is not None:
+                    # Same bookkeeping as stop(): the parked talk is dropped with its take.
+                    self._awaiting = None
+                    self._jobs -= 1
             self._unit_id = unit_id
             self._unit_name = name
+        if stale:
+            log.warning("replacing a stale take: the previous take was never stopped")
+            try:
+                self._recorder.stop()  # the orphaned samples are not wanted
+            except Exception as exc:  # noqa: BLE001 - the old take is dropped either way
+                log.error("recording failed to stop on replace: %s", exc)
         try:
             self._recorder.start()
         except MicrophoneError:

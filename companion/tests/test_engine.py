@@ -227,11 +227,20 @@ def test_stop_without_start_raises():
         make_engine().stop("id1", "u", "friendly", "")
 
 
-def test_double_start_raises():
-    eng = make_engine()
+def test_second_start_replaces_a_stale_take_instead_of_refusing():
+    rec = FakeRecorder()
+    transcriber = FakeTranscriber()
+    eng = make_engine(recorder=rec, transcriber=transcriber)
     eng.start("id1", "u")
-    with pytest.raises(EngineError):
-        eng.start("id1", "u")
+    eng.start("id2", "v")  # the first take was never stopped
+    assert rec.stops == 1, "the stale take's samples are discarded"
+    assert eng.recording is True
+    eng.stop("id2", "v", "friendly", "")
+    res = wait_done(eng)
+    assert res.status == "reply"
+    assert res.unit_id == "id2"
+    assert len(transcriber.prompts) == 1, "only the second take is transcribed"
+    assert eng.poll().status == "idle"
 
 
 def test_microphone_failure_on_start_leaves_engine_idle():
