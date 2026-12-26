@@ -6,6 +6,8 @@ Think of it like a walkie-talkie: hold the button, talk, let go. Your squadmates
 
 ---
 
+[![voicenpc.webp](https://i.postimg.cc/9fSXCW5T/voicenpc.webp)](https://postimg.cc/GBFnjnph)
+
 ## Quick start
 
 1. Run `companion.exe` and wait for **READY**. Keep the window open.
