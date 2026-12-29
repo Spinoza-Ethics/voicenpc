@@ -1,16 +1,23 @@
 /*
     VN_fnc_init
     Registers the push-to-talk and mark handlers on the main display (DIK codes)
-    and starts the config sync loop. Runs once per client. No-op on dedicated servers.
+    and starts the config sync loop. Runs once per client per mission. No-op on dedicated servers.
+    Also makes a fresh VN_sessionId per mission so the companion clears AI memory on a
+    mission restart or a game relaunch.
 */
 
 if (!hasInterface) exitWith {};
 
 VN_recording = false;
 VN_polling = false;
+VN_pollToken = 0;
 VN_keyDown = false;
 VN_markKeyDown = false;
 VN_target = objNull;
+// New id for this mission/game session. Every talk carries it to the companion, which
+// forgets all AI memory and history when the id changes (mission restart, new game, relaunch).
+VN_sessionId = format ["%1-%2", floor (random 1000000000), floor (diag_tickTime * 1000)];
+VN_sessionTime = time;
 // The T-key mark. VN_marked is the object (objNull for a ground mark); VN_markPos is
 // always set; VN_markedKind is "man", "vehicle", "object", "ground" or "" (no mark).
 VN_marked = objNull;
@@ -20,6 +27,10 @@ VN_markedAsset = "";       // object marks only: the asset name for the NPC's re
 VN_markPos = [0, 0, 0];
 VN_snapRadius = 5;         // a T press snaps to an object this close to the crosshair ray
 VN_clearRadius = 15;       // a T press this close to the current mark (player and aim) clears it
+VN_markAwareRadius = 75;   // the situation report lists everything this close to the T mark
+// Green context dots: what the last report told the NPC, plus everything in the marked area.
+VN_contextDots = [];
+VN_areaDots = [];
 // Player facing at key release (fn_pttStop): body direction and camera heading. Used by watch orders.
 VN_bodyDir = 0;
 VN_lookDir = 0;
@@ -39,8 +50,8 @@ if (isNil "VN_markKeys") then { VN_markKeys = [20]; };
 
 [] spawn VN_fnc_syncConfig;
 
-// Draws the T-key mark over VN_marked. Registered once.
-addMissionEventHandler ["Draw3D", { call VN_fnc_drawMarks; }];
+// Draws the green context dots under the T-key mark. Registered once.
+addMissionEventHandler ["Draw3D", { call VN_fnc_drawContextDots; call VN_fnc_drawMarks; }];
 
 // Announces a friendly squadmate's death in chat. Enemy deaths are not announced:
 // the player would not see them either.

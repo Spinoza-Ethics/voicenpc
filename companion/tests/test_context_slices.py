@@ -248,3 +248,33 @@ def test_advice_does_not_send_the_marked_line_unless_asked_about():
 
 def test_a_full_report_request_does_not_send_the_marked_line_unless_asked_about():
     assert "MARKED" not in labels(select_context(REPORT_WITH_SCENE, "give me a full report"))
+
+
+# -- marked area: everything within the mark's awareness radius --------------------
+
+REPORT_WITH_AREA = REPORT_WITH_SCENE + (
+    "\nMARKED AREA: 10 enemies, 0 friendlies, 1 civilian and 1 vehicle within 75 m of the marked thing."
+    "\nMARKED AREA: Enemy, under 50 meters north (12 o'clock) from you, 8 m from the mark, stance standing, grid 036-110."
+)
+
+
+def test_marked_area_is_sent_for_mark_enemy_vehicle_and_civilian_questions():
+    for words in (
+        "what is that",
+        "how many enemies are around the mark",
+        "what do you see?",
+        "any vehicles nearby",
+        "any civilians around",
+        "what's around that",
+    ):
+        assert "MARKED AREA" in labels(select_context(REPORT_WITH_AREA, words)), words
+
+
+def test_marked_area_is_sent_in_full_reports_and_advice():
+    for words in ("full report", "what should we do?", "best approach"):
+        assert "MARKED AREA" in labels(select_context(REPORT_WITH_AREA, words)), words
+
+
+def test_marked_area_stays_out_of_casual_chat():
+    assert "MARKED AREA" not in labels(select_context(REPORT_WITH_AREA, "hi there"))
+    assert "MARKED AREA" not in labels(select_context(REPORT_WITH_AREA, "how are you doing"))

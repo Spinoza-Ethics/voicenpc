@@ -1,3 +1,4 @@
+import threading
 import time
 
 from engine import Engine
@@ -107,3 +108,66 @@ def test_each_talk_is_spoken_under_its_own_press_generation():
     talk(eng)
     talk(eng)
     assert [item[3] for item in speech.said] == [1, 2]
+
+
+class GatedLLM(FakeLLM):
+    """Blocks the first answer until released, so a new press can overtake it."""
+
+    def __init__(self):
+        super().__init__()
+        self.first_started = threading.Event()
+        self.first_finished = threading.Event()
+        self.release_first = threading.Event()
+
+    def generate(self, user_text, relation="friendly", context="", history=(), profile=""):
+        self.calls.append({"text": user_text, "relation": relation, "context": context, "history": list(history), "profile": profile})
+        if user_text.startswith("first"):
+            self.first_started.set()
+            self.release_first.wait(2)
+            self.first_finished.set()
+            return "old reply"
+        return "new reply"
+
+
+def wait_until(predicate, seconds=2.0):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.005)
+    return predicate()
+
+
+def test_a_new_press_during_processing_drops_the_old_answer_and_answers_the_new_one():
+    llm = GatedLLM()
+    eng, speech = make(text="first", llm=llm)
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    assert llm.first_started.wait(2)
+
+    eng._transcriber = FakeTranscriber(text="second")
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    llm.release_first.set()
+    assert llm.first_finished.wait(2)
+
+    results = run(eng)
+    assert [(r.status, r.text) for r in results] == [("reply", "new reply")]
+    assert speech.said == [("new reply", "id1", "friendly", 2)]
+
+
+def test_a_new_press_clears_a_reply_queued_from_the_old_talk():
+    llm = FakeLLM(reply="old reply")
+    eng, speech = make(llm=llm)
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    assert wait_until(lambda: len(eng._results) == 1)
+
+    llm.reply = "new reply"
+    eng._transcriber = FakeTranscriber(text="second")
+    eng.start("id1", "Bravo 2")
+    eng.stop("id1", "Bravo 2", "friendly", REPORT)
+    results = run(eng)
+    assert [(r.status, r.text) for r in results] == [("reply", "new reply")]
+    assert [item for item in speech.said if item[3] == 2] == [("new reply", "id1", "friendly", 2)]
+

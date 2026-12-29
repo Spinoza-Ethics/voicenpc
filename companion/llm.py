@@ -7,10 +7,11 @@ URL, and is scrubbed from any error text.
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
-import urllib.error
-import urllib.request
+import threading
+import urllib.parse
 from typing import Callable, Sequence
 
 from history import Turn
@@ -67,24 +68,80 @@ class GeminiError(RuntimeError):
     """Any failure talking to Gemini. Message is safe to show in game."""
 
 
-def _open(req: urllib.request.Request, timeout: float) -> tuple[int, bytes]:
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.status, resp.read()
-    except urllib.error.HTTPError as exc:
-        return exc.code, exc.read()
-    except urllib.error.URLError as exc:
-        raise GeminiError(PHRASES.replies["gemini_unreachable"]) from exc
-    except TimeoutError as exc:
-        raise GeminiError(PHRASES.replies["gemini_timeout"]) from exc
+class _ConnectionPool:
+    """Small keep-alive HTTPS pool so turns do not pay a TLS handshake every time."""
+
+    def __init__(self, keep: int = 4) -> None:
+        self._keep = keep
+        self._lock = threading.Lock()
+        self._idle: list[tuple[tuple[str, int, float], http.client.HTTPSConnection]] = []
+
+    def take(self, key: tuple[str, int, float]) -> tuple[http.client.HTTPSConnection, bool]:
+        with self._lock:
+            for index in range(len(self._idle) - 1, -1, -1):
+                if self._idle[index][0] == key:
+                    return self._idle.pop(index)[1], True
+        host, port, timeout = key
+        return http.client.HTTPSConnection(host, port=port, timeout=timeout), False
+
+    def give(self, key: tuple[str, int, float], conn: http.client.HTTPSConnection) -> None:
+        with self._lock:
+            self._idle.append((key, conn))
+            while len(self._idle) > self._keep:
+                _, old = self._idle.pop(0)
+                self._close(old)
+
+    @staticmethod
+    def _close(conn: http.client.HTTPSConnection) -> None:
+        try:
+            conn.close()
+        except Exception:  # noqa: BLE001 - closing an already dead socket is harmless
+            pass
+
+    def discard(self, conn: http.client.HTTPSConnection) -> None:
+        self._close(conn)
+
+
+_POOL = _ConnectionPool()
+
+
+def _http_call(method: str, url: str, headers: dict[str, str], body: bytes | None, timeout: float) -> tuple[int, bytes]:
+    parsed = urllib.parse.urlsplit(url)
+    host = parsed.hostname or ""
+    port = parsed.port or 443
+    path = parsed.path or "/"
+    if parsed.query:
+        path = f"{path}?{parsed.query}"
+    key = (host, port, timeout)
+    for attempt in (0, 1):
+        conn, reused = _POOL.take(key)
+        try:
+            conn.request(method, path, body=body, headers=headers)
+            resp = conn.getresponse()
+            raw = resp.read()
+            status = resp.status
+            if resp.will_close:
+                _POOL.discard(conn)
+            else:
+                _POOL.give(key, conn)
+            return status, raw
+        except TimeoutError as exc:
+            _POOL.discard(conn)
+            raise GeminiError(PHRASES.replies["gemini_timeout"]) from exc
+        except (OSError, http.client.HTTPException) as exc:
+            _POOL.discard(conn)
+            if reused and attempt == 0:
+                continue  # the server closed the idle keep-alive connection: retry once fresh
+            raise GeminiError(PHRASES.replies["gemini_unreachable"]) from exc
+    raise GeminiError(PHRASES.replies["gemini_unreachable"])
 
 
 def _default_transport(url: str, headers: dict[str, str], body: bytes, timeout: float) -> tuple[int, bytes]:
-    return _open(urllib.request.Request(url, data=body, headers=headers, method="POST"), timeout)
+    return _http_call("POST", url, headers, body, timeout)
 
 
 def _default_get(url: str, headers: dict[str, str], timeout: float) -> tuple[int, bytes]:
-    return _open(urllib.request.Request(url, headers=headers, method="GET"), timeout)
+    return _http_call("GET", url, headers, None, timeout)
 
 
 def describe_http_error(status: int, raw: bytes, model: str) -> str:

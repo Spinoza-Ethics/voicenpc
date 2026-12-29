@@ -12,15 +12,17 @@ from server import MAX_BODY_BYTES, format_result, make_server, sanitize
 class FakeEngine:
     def __init__(self):
         self.started = []
+        self.sessions = []
         self.stopped = []
         self.contexts = []
         self.next_poll = Result("idle")
         self.fail = None
 
-    def start(self, unit_id="", name=""):
+    def start(self, unit_id="", name="", session=""):
         if self.fail:
             raise self.fail
         self.started.append((unit_id, name))
+        self.sessions.append(session)
 
     def stop(self, unit_id="", name="", relation="", context=""):
         self.stopped.append((unit_id, name, relation, context))
@@ -64,6 +66,14 @@ def test_start_forwards_unit_id_and_name(server):
     base, eng = server
     assert call(base, "/start", b"id1|Bravo 2") == "ok"
     assert eng.started == [("id1", "Bravo 2")]
+    assert eng.sessions == [""]
+
+
+def test_start_forwards_the_mission_session_id(server):
+    base, eng = server
+    assert call(base, "/start", b"||run-2") == "ok"
+    assert eng.started == [("", "")]
+    assert eng.sessions == ["run-2"]
 
 
 def test_stop_forwards_relation_and_context_even_with_pipes_and_newlines(server):
@@ -121,7 +131,6 @@ def test_poll_carries_the_scope_and_whether_more_results_follow(server):
     base, eng = server
     eng.next_poll = Result("command", "Copy.", "Miller", "friendly", "follow_me", "n1", scope="team", more=True)
     assert json.loads(call(base, "/poll"))[6:] == ["team", "1"]
-
 
 
 def test_context_route_forwards_the_named_units_report(server):

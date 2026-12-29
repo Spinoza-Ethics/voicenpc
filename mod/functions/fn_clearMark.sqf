@@ -6,6 +6,9 @@
 
     Voice-made map markers (VN_fnc_markAi) are separate; "clear the marks" removes
     those too, through VN_fnc_markAi.
+
+    Also clears the green dots for the marked awareness area (VN_areaDots); the dots
+    from the last situation report (VN_contextDots) stay until the next talk.
 */
 
 VN_marked = objNull;
@@ -13,3 +16,4 @@ VN_markedKind = "";
 VN_markedLabel = "";
 VN_markedAsset = "";
 VN_markPos = [0, 0, 0];
+VN_areaDots = [];

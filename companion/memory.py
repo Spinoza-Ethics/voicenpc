@@ -5,7 +5,8 @@ boils them down to at most FACTS_PER_BATCH short facts ("Jones: from Chicago"). 
 kept oldest-first and dropped when they pass MAX_FACTS or MAX_CHARS, so only a small, bounded
 amount is sent with each question. That keeps the API cost low.
 
-Facts are stored in memory only: they are forgotten when the companion stops.
+Facts are stored in memory only: they are forgotten when the companion stops or
+when the mod starts a new mission/game session (Engine.start receives a new session id).
 """
 
 from __future__ import annotations
@@ -86,3 +87,9 @@ class SquadMemory:
                     self._facts.append(fact)
             while self._facts and (len(self._facts) > MAX_FACTS or _size(self._facts) > MAX_CHARS):
                 self._facts.pop(0)
+
+    def clear(self) -> None:
+        """Forget every fact and any exchanges waiting to be condensed (new game session)."""
+        with self._lock:
+            self._facts.clear()
+            self._pending.clear()

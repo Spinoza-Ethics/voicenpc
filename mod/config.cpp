@@ -48,6 +48,8 @@ class CfgFunctions
             class chatLine {};
             class toast {};
             class drawMarks {};
+            class drawContextDots {};
+            class contextArea {};
             class lookMarked {};
             class equip {};
         };

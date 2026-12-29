@@ -30,6 +30,9 @@
 
 params ["_npc", "_relation"];
 
+// A new press bumps VN_pollToken and cancels this loop; an older loop never shows late results.
+VN_pollToken = VN_pollToken + 1;
+private _token = VN_pollToken;
 VN_polling = true;
 
 private _deadline = time + 45;
@@ -38,10 +41,11 @@ private _ran = false;      // the squad order has run; only the first command re
 private _problem = "";     // why the order could not be carried out, if it could not
 private _heard = false;    // the first non-pending result has arrived; the listening notice is cleared once
 
-while {!_done && time < _deadline} do {
+while {!_done && {time < _deadline} && {_token == VN_pollToken}} do {
     sleep 0.15;
-
+    if (_token == VN_pollToken) then {
     private _raw = "vocal_bridge" callExtension "poll";
+    if (_token == VN_pollToken) then {
     if ((_raw select [0, 1]) != "[") then {
         [_raw] call VN_fnc_notifyError;
         _done = true;
@@ -147,10 +151,13 @@ while {!_done && time < _deadline} do {
             };
         };
     };
+    };
+    };
 };
 
-if (!_done) then {
-    ["Voicenpc", "No reply from companion (timed out)."] call VN_fnc_chatLine;
+if (_token == VN_pollToken) then {
+    if (!_done) then {
+        ["Voicenpc", "No reply from companion (timed out)."] call VN_fnc_chatLine;
+    };
+    VN_polling = false;
 };
-
-VN_polling = false;

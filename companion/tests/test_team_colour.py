@@ -74,8 +74,8 @@ def _routed(transcript, roster=ROSTER):
     eng = engine_module.Engine.__new__(engine_module.Engine)
     out = []
     eng._set_focus = lambda *a, **k: None
-    eng._emit = lambda result, final=False: out.append(result)
-    eng._speak_ack = lambda result, generation: None
+    eng._emit = lambda result, final=False, **kwargs: out.append(result)
+    eng._speak_ack = lambda result, generation, *args, **kwargs: None
     eng._team_talk = lambda *a, **k: out.append("talk")
     eng._team_order = lambda command, roster, job: out.append(("team", command.action))
     job = SimpleNamespace(name="Miller", relation="friendly", generation=0, unit_id="n1")

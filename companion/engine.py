@@ -97,6 +97,10 @@ class EngineError(RuntimeError):
     """Invalid state transition, e.g. stop() without start()."""
 
 
+class _Cancelled(Exception):
+    """Work from an earlier press was overtaken by a new press; drop it quietly."""
+
+
 class Speech(Protocol):
     """Spoken squadmate lines. tts.Speaker implements it; NullSpeech is the text-only stand-in."""
 
@@ -152,6 +156,7 @@ class _Job:
     relation: str
     context: str
     generation: int = 0  # the speech generation of the press that started this take
+    epoch: int = 0  # engine press generation: stale work is dropped after a new press
 
 
 @dataclass(frozen=True)
@@ -169,6 +174,7 @@ class _Talk:
     team: bool = False
     said: tuple[tuple[str, str], ...] = ()  # (name, reply) of the speakers so far
     generation: int = 0
+    epoch: int = 0
 
 
 class Engine:
@@ -200,6 +206,8 @@ class Engine:
         self._unit_id = ""
         self._unit_name = ""
         self._take_generation = 0
+        self._generation = 0  # bumped on every press; older workers and results are dropped
+        self._session = ""  # mission/game session id from the mod; a new id forgets all memory
         self._started_at = 0.0
         self._speech_at: float | None = None
         self._cap_reached = False
@@ -214,16 +222,41 @@ class Engine:
     def talk_settings(self) -> TalkSettings:
         return self._talk
 
-    def start(self, unit_id: str = "", name: str = "") -> None:
+    def start(self, unit_id: str = "", name: str = "", session: str = "") -> None:
         with self._lock:
-            if self._recording:
+            session_changed = bool(session) and session != self._session
+            if self._recording and not session_changed:
                 raise EngineError("already recording")
-        # A new press cuts any line still being spoken, and any reply still queued to speak.
+            old_recording = self._recording and session_changed
+            if session_changed:
+                # A mission restart or a new game: forget every old conversation and pending
+                # condense, and drop any take left open by the previous mission.
+                self._session = session
+                self._history.clear()
+                self._memory.clear()
+                self._focus = None
+                log.info("New game session: cleared conversation memory")
+            if old_recording:
+                self._recording = False
+                self._speech_at = None
+                self._cap_reached = False
+                self._auto_ended = False
+            # A new press cuts any line still being spoken, drops any reply still queued to speak,
+            # and cancels any answer still being worked on.
+            self._generation += 1
+            self._jobs = 0
+            self._awaiting = None
+            self._results.clear()
+            self._unit_id = unit_id
+            self._unit_name = name
+        if old_recording:
+            try:
+                self._recorder.stop()  # discard the old mission's samples
+            except Exception as exc:  # noqa: BLE001 - the old take is over either way
+                log.error("old recording failed to stop on a new session: %s", exc)
         self._speech.stop()
         with self._lock:
             self._take_generation = self._speech.generation()
-            self._unit_id = unit_id
-            self._unit_name = name
         try:
             self._recorder.start()
         except MicrophoneError:
@@ -255,6 +288,7 @@ class Engine:
                 relation=normalize_relation(relation),
                 context=context,
                 generation=self._take_generation,
+                epoch=self._generation,
             )
             if self._awaiting is not None:
                 # The last talk never got its context (the mod gave up); forget it.
@@ -265,7 +299,11 @@ class Engine:
             samples = self._recorder.stop()
         except Exception as exc:  # noqa: BLE001 - the mic can fail mid-recording
             log.error("recording failed to stop: %s", exc)
-            self._emit(Result(STATUS_ERROR, PHRASES.replies["recording_failed"], job.name, job.relation, unit_id=job.unit_id), final=True)
+            self._emit(
+                Result(STATUS_ERROR, PHRASES.replies["recording_failed"], job.name, job.relation, unit_id=job.unit_id),
+                final=True,
+                epoch=self._job_epoch(job),
+            )
             return
         worker = threading.Thread(target=self._process, args=(samples, job), daemon=True)
         worker.start()
@@ -286,6 +324,7 @@ class Engine:
             relation=normalize_relation(relation),
             context=strip_roster(context),
             generation=waiting.generation,
+            epoch=waiting.epoch,
         )
         talk = replace(waiting, known={**waiting.known, unit_id: job})
         threading.Thread(target=self._guarded_talk, args=(talk, job), daemon=True).start()
@@ -336,9 +375,20 @@ class Engine:
 
     # -- worker ------------------------------------------------------------
 
-    def _emit(self, result: Result, final: bool) -> None:
+    def _job_epoch(self, job: _Job) -> int:
+        return getattr(job, "epoch", getattr(self, "_generation", 0))
+
+    def _check_current(self, epoch: int) -> None:
+        """Raise _Cancelled if a newer press has overtaken this work."""
+        with self._lock:
+            if epoch != self._generation:
+                raise _Cancelled
+
+    def _emit(self, result: Result, final: bool, epoch: int) -> None:
         """Queue one result of a talk. The talk's count is released with its final result."""
         with self._lock:
+            if epoch != self._generation:
+                return
             self._results.append(replace(result, more=not final))
             if final:
                 self._jobs -= 1
@@ -346,16 +396,28 @@ class Engine:
     def _process(self, samples: Any, job: _Job) -> None:
         try:
             self._pipeline(samples, job)
+        except _Cancelled:
+            return
         except Exception:  # noqa: BLE001 - never let the worker die silently
             log.exception("unexpected failure in reply pipeline")
-            self._emit(Result(STATUS_ERROR, GENERIC_ERROR, job.name, job.relation, unit_id=job.unit_id), final=True)
+            self._emit(
+                Result(STATUS_ERROR, GENERIC_ERROR, job.name, job.relation, unit_id=job.unit_id),
+                final=True,
+                epoch=self._job_epoch(job),
+            )
 
     def _guarded_talk(self, talk: _Talk, job: _Job) -> None:
         try:
             self._run_talk(talk)
+        except _Cancelled:
+            return
         except Exception:  # noqa: BLE001
             log.exception("unexpected failure in reply pipeline")
-            self._emit(Result(STATUS_ERROR, GENERIC_ERROR, job.name, job.relation, unit_id=job.unit_id), final=True)
+            self._emit(
+                Result(STATUS_ERROR, GENERIC_ERROR, job.name, job.relation, unit_id=job.unit_id),
+                final=True,
+                epoch=self._job_epoch(job),
+            )
 
     def _pipeline(self, samples: Any, job: _Job) -> None:
         t0 = self._clock()
@@ -364,13 +426,18 @@ class Engine:
             transcript = self._transcriber.transcribe(samples).strip()
         except Exception as exc:  # noqa: BLE001
             log.error("transcription failed: %s", exc)
-            self._emit(Result(STATUS_ERROR, PHRASES.replies["transcription_failed"], job.name, job.relation, unit_id=job.unit_id), final=True)
+            self._emit(
+                Result(STATUS_ERROR, PHRASES.replies["transcription_failed"], job.name, job.relation, unit_id=job.unit_id),
+                final=True,
+                epoch=self._job_epoch(job),
+            )
             return
+        self._check_current(self._job_epoch(job))
         t_stt = self._clock() - t0
 
         if not transcript:
             log.info("Didn't hear any words. Hold the key while you speak.")
-            self._emit(Result(STATUS_EMPTY, EMPTY_REPLY, job.name, job.relation, unit_id=job.unit_id), final=True)
+            self._emit(Result(STATUS_EMPTY, EMPTY_REPLY, job.name, job.relation, unit_id=job.unit_id), final=True, epoch=self._job_epoch(job))
             return
         corrected = correct(transcript, names)
         if corrected != transcript:
@@ -381,6 +448,7 @@ class Engine:
 
     def _route(self, transcript: str, job: _Job, t_stt: float) -> None:
         """Work out who was addressed and whether it was an order, then answer."""
+        self._check_current(self._job_epoch(job))
         roster = parse_roster(job.context)
         marked_unit_id = parse_marked_unit(job.context)
         job = replace(job, context=strip_roster(job.context))
@@ -390,7 +458,11 @@ class Engine:
         mark_no = resolve_mark_delete(transcript)
         if mark_no is not None:
             log.info("Delete voice mark %d", mark_no)
-            self._emit(Result(STATUS_COMMAND, "", job.name, job.relation, ACTION_MARK_DELETE, str(mark_no)), final=True)
+            self._emit(
+                Result(STATUS_COMMAND, "", job.name, job.relation, ACTION_MARK_DELETE, str(mark_no)),
+                final=True,
+                epoch=self._job_epoch(job),
+            )
             return
 
         address = resolve_address(transcript, roster, marked_unit_id)
@@ -401,6 +473,7 @@ class Engine:
             self._emit(
                 Result(STATUS_ASK, PHRASES.replies["which_unit"].format(phrase=address.phrase.title()), "", job.relation, unit_id=""),
                 final=True,
+                epoch=self._job_epoch(job),
             )
             return
 
@@ -418,8 +491,8 @@ class Engine:
                 ids = ",".join(item.unit_id for item in address.entries)
                 log.info("Order for %s: %s", ", ".join(item.name for item in address.entries), command.action)
                 result = Result(STATUS_COMMAND, command.ack, entry.name, "friendly", command.action, ids, SCOPE_UNIT)
-                self._emit(result, final=True)
-                self._speak_ack(result, job.generation)
+                self._emit(result, final=True, epoch=self._job_epoch(job))
+                self._speak_ack(result, job.generation, self._job_epoch(job))
                 return
             self._talk_to(transcript, tuple(address.entries), job, t_stt)
             return
@@ -446,8 +519,8 @@ class Engine:
                 return
             log.info("Order for %s: %s", job.name or "the squad", command.action)
             result = Result(STATUS_COMMAND, command.ack, job.name, job.relation, command.action, job.unit_id)
-            self._emit(result, final=True)
-            self._speak_ack(result, job.generation)
+            self._emit(result, final=True, epoch=self._job_epoch(job))
+            self._speak_ack(result, job.generation, self._job_epoch(job))
             return
 
         # Plain speech with no name: it goes to the last addressee while their focus is live.
@@ -460,7 +533,7 @@ class Engine:
             return
         if not job.unit_id:
             log.info('No squadmate was named. Start with a name, e.g. "Miller, hold fire".')
-            self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True)
+            self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True, epoch=self._job_epoch(job))
             return
         self._talk_to(transcript, (RosterEntry(job.unit_id, job.name),), job, t_stt)
 
@@ -498,7 +571,7 @@ class Engine:
         """Team conversation: one or two squadmates answer for the squad."""
         squad = self._squad(roster, job)
         if not squad:
-            self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True)
+            self._emit(Result(STATUS_NOBODY, NOBODY_REPLY, job.name, job.relation), final=True, epoch=self._job_epoch(job))
             return
         speakers = tuple(pick_speakers(squad, MODE_CHAT, self._rng))
         self._talk_to(transcript, speakers, job, t_stt, team=True)
@@ -530,6 +603,7 @@ class Engine:
             self._emit(
                 Result(STATUS_NOBODY, f"No squadmate is on team {address.colour.lower()}.", job.name, job.relation),
                 final=True,
+                epoch=self._job_epoch(job),
             )
             return
         self._set_focus(members)
@@ -540,24 +614,24 @@ class Engine:
         ids = ",".join(entry.unit_id for entry in members)
         log.info("Order for team %s (%d): %s", address.colour, len(members), command.action)
         result = Result(STATUS_COMMAND, command.ack, members[0].name, "friendly", command.action, ids, SCOPE_UNIT)
-        self._emit(result, final=True)
-        self._speak_ack(result, job.generation)
+        self._emit(result, final=True, epoch=self._job_epoch(job))
+        self._speak_ack(result, job.generation, self._job_epoch(job))
 
     def _team_order(self, command: Command, roster: list[RosterEntry], job: _Job) -> None:
         """An order to the whole team. Every squadmate obeys; zero to two of them acknowledge."""
         log.info("Order for the team: %s", command.action)
         speakers = pick_speakers(self._squad(roster, job), MODE_ORDER, self._rng)
         if not speakers:
-            self._emit(Result(STATUS_COMMAND, "", "", "friendly", command.action, "", SCOPE_TEAM), final=True)
+            self._emit(Result(STATUS_COMMAND, "", "", "friendly", command.action, "", SCOPE_TEAM), final=True, epoch=self._job_epoch(job))
             return
         for index, speaker in enumerate(speakers):
             result = Result(
                 STATUS_COMMAND, command.ack, speaker.name, "friendly", command.action, speaker.unit_id, SCOPE_TEAM
             )
-            self._emit(result, final=index == len(speakers) - 1)
-            self._speak_ack(result, job.generation)
+            self._emit(result, final=index == len(speakers) - 1, epoch=self._job_epoch(job))
+            self._speak_ack(result, job.generation, self._job_epoch(job))
 
-    def _speak_ack(self, result: Result, generation: int) -> None:
+    def _speak_ack(self, result: Result, generation: int, epoch: int) -> None:
         """Only one named squadmate speaks his order acknowledgement ("Miller, get cover" -> Miller says it).
 
         Team-wide orders (formations, move, get cover for the squad) and orders to several units are
@@ -565,19 +639,30 @@ class Engine:
         """
         if result.scope == SCOPE_TEAM or not result.unit_id or "," in result.unit_id:
             return
+        with self._lock:
+            if epoch != self._generation:
+                return
         self._speech.say(result.text, result.unit_id, result.relation, generation)
 
     def _talk_to(
         self, transcript: str, speakers: tuple[RosterEntry, ...], job: _Job, t_stt: float, team: bool = False
     ) -> None:
         known = {job.unit_id: job} if job.unit_id else {}
-        talk = _Talk(transcript=transcript, speakers=speakers, known=known, team=team, generation=job.generation)
+        talk = _Talk(
+            transcript=transcript,
+            speakers=speakers,
+            known=known,
+            team=team,
+            generation=job.generation,
+            epoch=self._job_epoch(job),
+        )
         self._run_talk(talk, t_stt)
 
     def _run_talk(self, talk: _Talk, t_stt: float = 0.0) -> None:
         """Answer each speaker in turn. Stops early (awaiting context) when a speaker has no report yet."""
         said = list(talk.said)
         while talk.speakers:
+            self._check_current(talk.epoch)
             head = talk.speakers[0]
             known = talk.known.get(head.unit_id)
             if known is None:
@@ -585,17 +670,22 @@ class Engine:
                 return
             rest = talk.speakers[1:]
             result = self._answer(talk.transcript, known, t_stt, team=talk.team, said=tuple(said))
+            self._check_current(talk.epoch)
             self._touch_focus()
-            self._emit(result, final=not rest)
+            self._emit(result, final=not rest, epoch=talk.epoch)
             if result.status == STATUS_REPLY:
                 # A failed answer is not something the next squadmate should build on.
                 said.append((known.name, result.text))
-                self._speech.say(result.text, known.unit_id, known.relation, talk.generation)
+                with self._lock:
+                    if talk.epoch == self._generation:
+                        self._speech.say(result.text, known.unit_id, known.relation, talk.generation)
             talk = replace(talk, speakers=rest)
 
     def _ask_context(self, talk: _Talk, head: RosterEntry) -> None:
         """Park the talk and ask the mod for the report of its next speaker."""
         with self._lock:
+            if talk.epoch != self._generation:
+                return
             if self._awaiting is not None:
                 self._jobs -= 1  # a talk we are replacing was still open
             self._awaiting = talk
@@ -605,6 +695,7 @@ class Engine:
     def _answer(
         self, transcript: str, job: _Job, t_stt: float, team: bool = False, said: tuple[tuple[str, str], ...] = ()
     ) -> Result:
+        self._check_current(self._job_epoch(job))
         t1 = self._clock()
         # A team talk is shown as "Team" by the mod; the speaker's name is kept in unit.
         scope = SCOPE_TEAM if team else ""
@@ -630,28 +721,36 @@ class Engine:
                 profile=profile,
             )
         except GeminiError as exc:
+            self._check_current(self._job_epoch(job))
             log.error("%s", exc)
             return Result(STATUS_ERROR, PHRASES.replies["ai_error"].format(error=exc), job.name, job.relation, unit_id=job.unit_id, scope=scope)
+        self._check_current(self._job_epoch(job))
         t_llm = self._clock() - t1
 
         # The reply is spoken as is. The NPC cannot place map marks: those come only from the command table.
         text = reply.strip()
         with self._lock:
+            if self._job_epoch(job) != self._generation:
+                raise _Cancelled
             self._history.add(job.unit_id, transcript, text)
-        batch = self._memory.add(job.name, transcript, text)
+            batch = self._memory.add(job.name, transcript, text)
+            session = self._session
         if batch:
             # Condensing is slow and optional: it runs beside the reply, never in front of it.
-            threading.Thread(target=self._compact_memory, args=(batch,), name="squad-memory", daemon=True).start()
+            threading.Thread(target=self._compact_memory, args=(batch, session), name="squad-memory", daemon=True).start()
         log.info("%s (%s): %s  (speech %.1fs, AI %.1fs)", job.name or "AI", job.relation, text, t_stt, t_llm)
         return Result(STATUS_REPLY, text, job.name, job.relation, unit_id=job.unit_id, scope=scope)
 
-    def _compact_memory(self, batch: list[Exchange]) -> None:
+    def _compact_memory(self, batch: list[Exchange], session: str = "") -> None:
         try:
             facts = self._llm.summarize_memory(self._memory.facts(), batch)
         except Exception as exc:  # noqa: BLE001 - memory is optional; a failed condense just keeps the old facts
             log.warning("squad memory not updated: %s", exc)
             return
-        self._memory.merge(facts)
+        with self._lock:
+            if session != self._session:
+                return  # the game moved to a new mission while this condense was in flight
+            self._memory.merge(facts)
         if facts:
             log.info("Squad memory: %s", " | ".join(facts))
 

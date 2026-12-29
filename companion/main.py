@@ -142,7 +142,7 @@ class EchoEngine:
     def talk_settings(self) -> TalkSettings:
         return TalkSettings()
 
-    def start(self, unit_id: str = "", name: str = "") -> None:
+    def start(self, unit_id: str = "", name: str = "", session: str = "") -> None:
         if self._recording:
             raise EngineError("already recording")
         self._recording = True
@@ -186,8 +186,12 @@ class DeferredEngine:
         """Served by /config from now on; the mod picks it up on its next refresh."""
         self._talk = replace(self._talk, key=key, key_name=key_name)
 
-    def start(self, unit_id: str = "", name: str = "") -> None:
-        self._ready().start(unit_id=unit_id, name=name)
+    def start(self, unit_id: str = "", name: str = "", session: str = "") -> None:
+        target = self._ready()
+        if session:
+            target.start(unit_id=unit_id, name=name, session=session)
+        else:
+            target.start(unit_id=unit_id, name=name)
 
     def stop(self, unit_id: str = "", name: str = "", relation: str = "friendly", context: str = "") -> None:
         self._ready().stop(unit_id=unit_id, name=name, relation=relation, context=context)

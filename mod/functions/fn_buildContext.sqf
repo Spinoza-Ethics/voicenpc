@@ -11,9 +11,14 @@
       Enemies it only heard get a rough position, not the true one.
     - Enemy vehicles, like enemy men, are listed (with crew count) only when
       the NPC knows about them.
+    - MARKED AREA is the exception: when the player has a friendly T mark, men and
+      vehicles within VN_markAwareRadius metres of the mark are listed even if this
+      NPC has not spotted them, with a count line first (up to 16 details per report).
     - Directions are compass points plus a clock position, where 12 o'clock is
       the player's facing. Distances come from the NPC.
     - The text is capped at 8000 characters.
+    - The entities the report lists are also stored in VN_contextDots, so the mod can
+      draw small green dots over them for the player (VN_fnc_drawContextDots).
     - Targets are labelled by classification (VN_fnc_markName: Enemy, Civilian, Friendly,
       a vehicle kind, Building, Object). Only the ENEMY, VEHICLE and MARKED DETAIL lines may
       carry a vehicle's config displayName. The general MARKED line never does: it uses the
@@ -31,6 +36,14 @@ params ["_npc", "_relation"];
 
 private _lines = [];
 private _add = { params ["_t"]; _lines pushBack _t; };
+// Entities named by the report, for the green context dots (one entry per object).
+private _seen = [];
+private _see = {
+    params ["_o"];
+    if (!isNull _o && {alive _o} && {_o != player} && {_o != _npc} && {!(_o in _seen)}) then {
+        _seen pushBack _o;
+    };
+};
 
 // "man", "vehicle" or "object" for a target, as VN_fnc_markName takes it.
 private _kindOf = {
@@ -267,6 +280,60 @@ if (_relation == "friendly" && {call VN_fnc_hasMark} && {VN_markedKind != "groun
 };
 
 
+// --- Everything around the thing the player marked (friendly only) ------------
+// A large awareness radius around the T mark: men and vehicles near the mark are
+// listed even when this NPC has not spotted them, so marking a spot tells the squad
+// what is around it (for example every enemy in a group around a marked enemy).
+if (_relation == "friendly" && {call VN_fnc_hasMark}) then {
+    private _areaPos = if (VN_markedKind == "ground") then { VN_markPos } else { getPosATL VN_marked };
+    private _areaNear = (nearestObjects [_areaPos, ["Man", "AllVehicles"], VN_markAwareRadius]) select {
+        alive _x
+        && {_x != _npc}
+        && {_x != vehicle _npc}
+        && {_x != player}
+        && {VN_markedKind == "ground" || {_x != VN_marked}}
+    };
+    private _areaPairs = [];
+    { _areaPairs pushBack [(_areaPos distance _x), _x]; } forEach _areaNear;
+    _areaPairs = [_areaPairs, [], { _x select 0 }, "ASCEND"] call BIS_fnc_sortBy;
+    _areaNear = _areaPairs apply { _x select 1 };
+
+    private _areaEnemies = 0;
+    private _areaFriendlies = 0;
+    private _areaCivs = 0;
+    private _areaVehicles = 0;
+    private _areaDetail = [];
+    {
+        [_x] call _see;
+        if (_x isKindOf "AllVehicles") then {
+            _areaVehicles = _areaVehicles + 1;
+            if (count _areaDetail < 16) then {
+                _areaDetail pushBack format ["MARKED AREA: %1 (%2), crew %3, %4 from you, %5 m from the mark, grid %6.",
+                    [_x, "vehicle"] call VN_fnc_markName, [side _x] call _sideClass, count (crew _x),
+                    [_pos, getPosATL _x] call VN_fnc_dirText, round (_areaPos distance _x), mapGridPosition _x];
+            };
+        } else {
+            private _areaLabel = [_x, "man"] call VN_fnc_markName;
+            if (_areaLabel == "Enemy") then { _areaEnemies = _areaEnemies + 1; } else {
+                if (_areaLabel == "Civilian") then { _areaCivs = _areaCivs + 1; } else { _areaFriendlies = _areaFriendlies + 1; };
+            };
+            if (count _areaDetail < 16) then {
+                _areaDetail pushBack format ["MARKED AREA: %1, %2 from you, %3 m from the mark, stance %4, grid %5.",
+                    _areaLabel, [_pos, getPosATL _x] call VN_fnc_dirText, round (_areaPos distance _x),
+                    stance _x, mapGridPosition _x];
+            };
+        };
+    } forEach _areaNear;
+
+    if (count _areaNear == 0) then {
+        ["MARKED AREA: nothing else within " + str VN_markAwareRadius + " m of the marked thing."] call _add;
+    } else {
+        [format ["MARKED AREA: %1 enemies, %2 friendlies, %3 civilians and %4 vehicles within %5 m of the marked thing.",
+            _areaEnemies, _areaFriendlies, _areaCivs, _areaVehicles, VN_markAwareRadius]] call _add;
+        { [_x] call _add; } forEach _areaDetail;
+    };
+};
+
 // --- Enemies this NPC knows about (nearest first) ---------------------------
 private _pairs = [];
 {
@@ -278,6 +345,7 @@ private _enemyCount = 0;
 {
     if (_enemyCount < 12) then {
         private _t = _x select 1;
+        [_t] call _see;
         private _kn = _npc knowsAbout _t;
         private _known = if (_kn >= 2) then { "identified" } else { if (_kn >= 1) then { "spotted" } else { "heard, unsure" } };
         private _tp = getPosATL _t;
@@ -311,6 +379,7 @@ private _civCount = 0;
 {
     if (_civCount < 8) then {
         private _c = _x select 1;
+        [_c] call _see;
         [format ["CIVILIANS: %1, %2, grid %3, stance %4.",
             [_c, "man"] call VN_fnc_markName,
             [_pos, getPosATL _c] call VN_fnc_dirText, mapGridPosition _c, stance _c]] call _add;
@@ -323,6 +392,7 @@ if (_civCount == 0) then { ["CIVILIANS: none seen."] call _add; };
 private _mateCount = 0;
 {
     if (_x != _npc && {alive _x} && {_mateCount < 10}) then {
+        [_x] call _see;
         [format ["SQUAD: %1, %2, %3, health %4 percent.",
             name _x, rank _x, [_pos, getPosATL _x] call VN_fnc_dirText, round ((1 - damage _x) * 100)]] call _add;
         _mateCount = _mateCount + 1;
@@ -339,6 +409,7 @@ private _grpSide = side _grp;
 {
     private _open = ([_grpSide, side _x] call BIS_fnc_sideIsFriendly) || {side _x == civilian};
     if (_vehCount < 8 && {alive _x} && {_x != _veh} && {_open || {(_npc knowsAbout _x) > 0}}) then {
+        [_x] call _see;
         [format ["VEHICLE: %1 (%2), crew %3, %4.",
             [_x, "vehicle"] call VN_fnc_markName, [side _x] call _sideClass, count (crew _x),
             [_pos, getPosATL _x] call VN_fnc_dirText]] call _add;
@@ -353,6 +424,8 @@ private _plVeh = if (vehicle player != player) then { ", in a vehicle" } else { 
 [format ["PLAYER: %1, %2, %3 from you, grid %4, health %5 percent, stance %6%7. Holding %8 with %9 rounds in the magazine.",
     name player, rank player, [_pos, getPosATL player] call VN_fnc_dirText, mapGridPosition player,
     round ((1 - damage player) * 100), stance player, _plVeh, [_plWeapon] call _nameOf, _plRounds]] call _add;
+
+VN_contextDots = _seen;
 
 private _text = _lines joinString (toString [10]);
 if (count _text > 8000) then { _text = _text select [0, 8000]; };

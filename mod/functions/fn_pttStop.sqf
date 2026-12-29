@@ -21,8 +21,8 @@ VN_recording = false;
 VN_bodyDir = getDir player;
 VN_lookDir = [player, positionCameraToWorld [0, 0, 100]] call BIS_fnc_dirTo;
 
-[VN_target] spawn {
-    params ["_npc"];
+[VN_target, VN_pollToken] spawn {
+    params ["_npc", "_takeToken"];
 
     private _relation = "friendly";
     private _context = "";
@@ -61,6 +61,9 @@ VN_lookDir = [player, positionCameraToWorld [0, 0, 100]] call BIS_fnc_dirTo;
         && {!isPlayer VN_marked} && {group VN_marked == group player}) then {
         ["MARKED_UNIT: " + netId VN_marked] call _addLine;
     };
+
+    // A newer press already started while this report was being built: drop this old talk.
+    if (_takeToken != VN_pollToken) exitWith {};
 
     // Joined with +, not format: the report is long and format truncates long text.
     private _res = "vocal_bridge" callExtension ("stop|" + _id + "|" + _name + "|" + _relation + "|" + _context);

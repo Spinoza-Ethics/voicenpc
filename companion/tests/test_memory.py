@@ -3,8 +3,9 @@ import time
 import numpy as np
 
 from engine import Engine
+from history import PerUnitHistory
 from memory import BATCH, FACT_CHARS, MAX_CHARS, MAX_FACTS, Exchange, SquadMemory, parse_facts, render_exchanges
-from test_engine import REPORT, FakeClock, FakeRecorder, FakeTranscriber
+from test_engine import REPORT, FakeClock, FakeLLM, FakeRecorder, FakeTranscriber, wait_done
 
 
 def exchange(n):
@@ -81,6 +82,15 @@ def test_as_text_is_empty_until_there_are_facts():
     assert memory.as_text() == "MEMORY: Jones: from Chicago | Miller: knows the bridge"
 
 
+def test_clear_forgets_facts_and_pending_exchanges():
+    memory = SquadMemory(batch=4)
+    memory.merge(["Jones: from Chicago"])
+    memory.add("Jones", "q", "a")
+    memory.clear()
+    assert memory.facts() == []
+    assert memory.add("Jones", "q", "a") == []  # the old pending exchange was dropped too
+
+
 # -- the engine: facts reach the next question ---------------------------------------------
 
 class RecordingLLM:
@@ -95,6 +105,89 @@ class RecordingLLM:
     def summarize_memory(self, existing, batch):
         self.condensed += 1
         return ["Jones: from Chicago"]
+
+
+def test_a_new_session_starts_with_no_history_and_no_memory():
+    llm = FakeLLM(reply="Copy.")
+    memory = SquadMemory()
+    eng = Engine(
+        recorder=FakeRecorder(),
+        transcriber=FakeTranscriber(text="where are you from"),
+        llm=llm,
+        history=PerUnitHistory(5),
+        memory=memory,
+        clock=FakeClock(),
+    )
+    eng.start("id1", "Jones", session="run-1")
+    eng.stop("id1", "Jones", "friendly", REPORT)
+    wait_done(eng)
+    assert llm.calls[-1]["history"] == []
+
+    memory.merge(["Jones: from Chicago"])
+    eng.start("id1", "Jones", session="run-1")
+    eng.stop("id1", "Jones", "friendly", REPORT)
+    wait_done(eng)
+    assert len(llm.calls[-1]["history"]) == 1
+    assert "MEMORY: Jones: from Chicago" in llm.calls[-1]["context"]
+
+    eng.start("id1", "Jones", session="run-2")
+    eng.stop("id1", "Jones", "friendly", REPORT)
+    wait_done(eng)
+    assert llm.calls[-1]["history"] == []
+    assert "MEMORY:" not in llm.calls[-1]["context"]
+
+
+class GatedCondenseLLM(FakeLLM):
+    def __init__(self):
+        super().__init__(reply="Copy.")
+        import threading
+
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self.finished = threading.Event()
+
+    def summarize_memory(self, existing, batch):
+        self.started.set()
+        self.release.wait(2)
+        self.finished.set()
+        return ["Jones: from Chicago"]
+
+
+def test_a_new_session_drops_a_memory_condense_from_the_old_session():
+    llm = GatedCondenseLLM()
+    memory = SquadMemory()
+    eng = Engine(
+        recorder=FakeRecorder(),
+        transcriber=FakeTranscriber(text="where are you from"),
+        llm=llm,
+        memory=memory,
+        clock=FakeClock(),
+    )
+    for _ in range(BATCH):
+        eng.start("id1", "Jones", session="run-1")
+        eng.stop("id1", "Jones", "friendly", REPORT)
+        wait_done(eng)
+    assert llm.started.wait(2)
+
+    eng.start("id1", "Jones", session="run-2")
+    llm.release.set()
+    assert llm.finished.wait(2)
+    time.sleep(0.05)
+    assert memory.facts() == []
+
+
+def test_a_new_session_discards_a_recording_left_open_by_the_old_session():
+    recorder = FakeRecorder()
+    eng = Engine(
+        recorder=recorder,
+        transcriber=FakeTranscriber(),
+        llm=FakeLLM(),
+        clock=FakeClock(),
+    )
+    eng.start("id1", "Jones", session="run-1")
+    eng.start("id1", "Jones", session="run-2")
+    assert eng.recording
+    assert recorder.stops == 1
 
 
 def test_facts_from_earlier_talks_reach_the_next_question():

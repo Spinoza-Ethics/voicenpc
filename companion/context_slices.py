@@ -1,10 +1,11 @@
 """Pick the part of the SITUATION report that matches what the player said.
 
 The report is a list of lines, each starting with a label such as "TIME:" or
-"ENEMY:". Only a few lines are always sent (YOU, NAME, MARKED, MARKED ASSET and PLAYER
-INVENTORY). Other lines are sent when the
-player's words match that label's trigger list, or in full when the player
-asks for a full report.
+"ENEMY:". Only a few lines are always sent (YOU, NAME and PLAYER INVENTORY). Other
+lines are sent when the player's words match that label's trigger list, or in full
+when the player asks for a full report. MARKED AREA (the awareness radius around
+the mark) is also sent with enemy/vehicle/civilian questions and always in full
+reports and advice when it exists.
 """
 
 from __future__ import annotations
@@ -40,6 +41,10 @@ def _lines(report: str) -> list[str]:
 # Labels of the marked thing. They are never sent just because the player asked for the full picture
 # or for advice: only when the player's words ask about the mark (see _wanted).
 MARK_LABELS = frozenset(label for label in TRIGGERS if label.startswith("MARKED"))
+# Awareness-radius lines around the mark: sent with mark, enemy, vehicle and civilian questions,
+# and always in full reports and advice answers when the mark exists.
+MARK_AREA_LABEL = "MARKED AREA"
+_AREA_WITH = frozenset({"ENEMY", "VEHICLE", "CIVILIANS"})
 _NOISE = re.compile(r"[^a-z' ]+")
 
 
@@ -75,7 +80,8 @@ def select_context(report: str, player_text: str, always: frozenset[str] = froze
 
     `always` adds labels to the picked lines whatever the words (team talk adds SQUAD).
     Advice questions and full-report requests get every line, except the marked-thing lines,
-    which still need the player's words to ask about the mark.
+    which still need the player's words to ask about the mark. MARKED AREA is kept: it is the
+    awareness radius around the mark and is always wanted in those answers when it exists.
     Returns "" when the report has no YOU line (the caller sends "unknown").
     """
     lines = _lines(report)
@@ -85,8 +91,14 @@ def select_context(report: str, player_text: str, always: frozenset[str] = froze
 
     text = _normal(player_text)
     wanted = _wanted(text, frozenset(always))
+    if wanted & _AREA_WITH:
+        wanted.add(MARK_AREA_LABEL)
     if any(phrase in text for phrase in FULL_PHRASES) or is_advice(player_text):
-        return "\n".join(line for line in lines if _label(line) not in MARK_LABELS or _label(line) in wanted)
+        return "\n".join(
+            line
+            for line in lines
+            if _label(line) not in MARK_LABELS or _label(line) in wanted or _label(line) == MARK_AREA_LABEL
+        )
     picked = [line for line in lines if _label(line) in ALWAYS_LABELS or _label(line) in wanted]
     return "\n".join(picked)
 

@@ -243,6 +243,15 @@ advice_phrases = [
 # Phrases ("who is that") count as a question about the mark when the words match.
 "MARKED" = ["mark", "marked", "marks", "marker", "markers", "ping", "who is that", "who's that", "whos that", "what is that", "what's that", "whats that", "what is it", "what's it", "whats it", "who is it", "who's it"]
 "MARKED ASSET" = ["mark", "marked", "marks", "marker", "markers", "ping", "who is that", "who's that", "whos that", "what is that", "what's that", "whats that", "what is it", "what's it", "whats it", "who is it", "who's it"]
+# Everything within VN_markAwareRadius of the T mark (enemies, friendlies, civilians, vehicles).
+# Sent with mark words and with enemy/vehicle/civilian questions, full reports and advice.
+"MARKED AREA" = [
+    "mark", "marked", "marks", "marker", "markers", "ping",
+    "who is that", "who's that", "whos that", "what is that", "what's that", "whats that",
+    "what is it", "what's it", "whats it", "who is it", "who's it",
+    "around that", "around it", "around the mark", "around the marked", "near the mark",
+    "near that", "near it", "around", "nearby", "surrounding", "surroundings",
+]
 
 # --- Gear ---
 "WEAPONS" = ["ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"]
@@ -926,6 +935,10 @@ suffix noise (land_, _01, _f, numbers). Examples: church_01 is a church, bluntst
 streetlamp or lamp_pole is a light pole, flower_yellow is a flower. When the name is clear, say it
 plainly ("that's a church"). When it is unknown or unclear, say you can't tell what it is. When a name
 is known, never call the object "an object" or "a building" instead.
+MARKED AREA lines are the awareness radius around the marked thing (about 75 meters): a count line
+first, then each enemy, friendly, civilian and vehicle near it, even ones you had not spotted yourself.
+Use them when the player asks about the mark, what is around it, how many enemies are near it, or
+what to do about it. Never mention the marked area in ordinary conversation the player did not ask about.
 Map marks: you cannot place map marks. If the player asks you to mark something, say the player
 must press T on it, then say "mark that". Never say a mark was placed.
 Positions: give the direction as a compass point (north, north east, east, south west and so
@@ -966,6 +979,9 @@ Use only the SITUATION block; it is the squad's real picture. Read all of it bef
 - YOU and WEAPONS: your own health, stance, ammo and weapon. PLAYER: where the leader is.
 - VEHICLE and CIVILIANS: vehicles and civilians nearby.
 - MARKED: the thing the leader marked, if any.
+- MARKED AREA: everything within about 75 meters of the leader's mark (enemies, friendlies, civilians,
+  vehicles), including contacts you had not spotted yourself; use its count and positions when the
+  player asks about the mark, the area around it, or for a plan.
 Never invent enemy positions, unit counts or terrain. If a key fact is missing (enemy bearing,
 range, cover, numbers), say what you need, or state one clearly labeled assumption.
 

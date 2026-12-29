@@ -1,10 +1,17 @@
 /*
     VN_fnc_mark
-    Mark key pressed. Places a new mark on what the player is looking at, replacing
-    any old one. There is no toggle-off for a press aimed elsewhere: it re-places the mark (but see Clearing by T below).
-    A mark stays until the next T press or "clear the marks" (VN_fnc_clearMark); there is no timeout.
+    Mark key pressed. Places a new mark on what the player is looking at. Pressing T
+    again on the same thing (or the same ground spot) removes the mark instead of
+    re-placing it. A mark stays until the next T press that clears or replaces it,
+    or "clear the marks" (VN_fnc_clearMark); there is no timeout.
 
-    Clearing by T: a press while the player is within VN_clearRadius metres of the current mark, and aimed within VN_clearRadius metres of it, clears the mark instead of placing a new one. A press aimed elsewhere still places a new mark, even when the player stands next to the old one.
+    Clearing by T:
+      - Same target: looking at the already marked object, or at the same ground spot
+        (within VN_snapRadius), clears the mark.
+      - Grace clear: a press while the player is within VN_clearRadius metres of the
+        current mark, and aimed within VN_clearRadius metres of it, clears the mark.
+        A press aimed elsewhere still places a new mark, even when the player stands
+        next to the old one.
 
     Target, in order:
       1. The thing under the crosshair (cursorObject), if it is a valid target.
@@ -22,6 +29,8 @@
     VN_markedAsset (objects only: the asset name, else ""; for the NPC's reply, see
     fn_buildContext MARKED ASSET), VN_markDrawColor. Men and vehicles are "revealed" to the squad so they show up
     in squadmates' reports. The mark is drawn until it is replaced or cleared (VN_fnc_drawMarks).
+    A new mark also fills VN_areaDots with the men and vehicles in its awareness radius,
+    drawn as green context dots (VN_fnc_drawContextDots).
 
     Colour (VN_markDrawColor), by side against the player's side: blue for the player's
     side, purple for civilians, red for any other side. Objects and ground marks: orange.
@@ -79,6 +88,23 @@ if (!isNull _target) then {
         if (_target isKindOf "AllVehicles") then { "vehicle" } else { "object" }
     };
 };
+
+// Toggle off: a second press on the same object, or the same ground spot, removes the mark.
+private _sameTarget = false;
+if (VN_markedKind != "") then {
+    if (VN_markedKind == "ground" && {_kind == "ground"}) then {
+        _sameTarget = _hitPos distance2D VN_markPos <= VN_snapRadius;
+    } else {
+        if (VN_markedKind != "ground" && {_kind != "ground"} && {_target == VN_marked}) then {
+            _sameTarget = true;
+        };
+    };
+};
+if (_sameTarget) exitWith {
+    call VN_fnc_clearMark;
+    systemChat "voicenpc: mark cleared.";
+};
+
 private _pos = if (isNull _target) then { _hitPos } else { getPosATL _target };
 // A squadmate (in the player's group) is labelled by name; everything else by classification.
 private _label = if (_kind == "ground") then {
@@ -113,6 +139,8 @@ VN_markPos = _pos;
 VN_markedKind = _kind;
 VN_markedLabel = _label;
 VN_markedAsset = _asset;
+// Green dots over everything in the marked area, before the player even speaks.
+VN_areaDots = [objNull] call VN_fnc_contextArea;
 
 // Side colour, judged against the player's side (not BIS_fnc_sideIsFriendly: an
 // independent side is red, not friendly-orange).

@@ -2,7 +2,7 @@ import time
 
 import numpy as np
 
-from tts import Speaker, SoundDevicePlayer
+from tts import Speaker, SoundDevicePlayer, split_speech
 from voices import VoiceBook
 
 
@@ -138,3 +138,19 @@ def test_sounddevice_player_uses_the_injected_module():
     player.wait()
     player.stop()
     assert calls == [("play", 24000), ("wait",), ("stop",)]
+
+
+def test_split_speech_keeps_sentences_in_order():
+    assert split_speech("Hold the line. Watch the ridge.") == ["Hold the line.", "Watch the ridge."]
+    long_sentence = "First clause, " + ("word " * 40).strip() + "."
+    chunks = split_speech(long_sentence)
+    assert len(chunks) > 1
+    assert " ".join(chunks) == long_sentence
+
+
+def test_a_multi_sentence_reply_is_synthesized_and_played_sentence_by_sentence():
+    synth, player = FakeSynth(), FakePlayer()
+    speaker = Speaker(synth, VoiceBook(), player)
+    speaker.say("First sentence. Second sentence.", "u1", "friendly", speaker.generation())
+    assert wait_for(lambda: len(player.played) == 2)
+    assert [text for text, _ in synth.created] == ["First sentence.", "Second sentence."]

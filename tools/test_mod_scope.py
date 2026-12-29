@@ -482,3 +482,72 @@ def test_watch_directions_capture_facing_at_release_and_use_one_bearing_map():
     body = handler[handler.index("private _turnBodyTo"):handler.index("// Replaces the group's waypoints")]
     assert "speed _x < 1" in body and "setDir _b" in body and "_grp setFormDir _b" in body
     assert "watch_marked" not in watch, "direction watches ignore the T mark"
+
+
+def test_mark_pressed_on_the_same_target_or_ground_spot_clears_it():
+    mark = _read("fn_mark.sqf")
+    assert "_sameTarget" in mark
+    assert "_hitPos distance2D VN_markPos <= VN_snapRadius" in mark
+    assert "_target == VN_marked" in mark
+    assert mark.index("if (_sameTarget) exitWith") < mark.index("VN_marked = _target;"), (
+        "the same-target toggle must clear before storing a new mark"
+    )
+    assert 'systemChat "voicenpc: mark cleared.";' in mark
+
+
+def test_marked_area_report_lists_everything_within_a_large_radius():
+    init = _read("fn_init.sqf")
+    assert "VN_markAwareRadius = 75" in init
+    context = _read("fn_buildContext.sqf")
+    area = context[context.index("--- Everything around the thing"):context.index("// --- Enemies this NPC knows about")]
+    assert "MARKED AREA:" in area
+    assert "nearestObjects [_areaPos" in area
+    assert '"Man", "AllVehicles"' in area and "VN_markAwareRadius" in area
+    assert "knowsAbout" not in area, "the marked area must not depend on what the NPC has spotted"
+    assert "enemies, %2 friendlies, %3 civilians and %4 vehicles" in area
+
+
+def test_green_context_dots_cover_the_last_report_and_the_marked_area():
+    draw = _read("fn_drawContextDots.sqf")
+    assert "VN_contextDots" in draw and "VN_areaDots" in draw
+    assert "drawIcon3D" in draw and "[0, 1, 0, 1]" in draw and "dot_CA.paa" in draw
+    context = _read("fn_buildContext.sqf")
+    assert "VN_contextDots = _seen;" in context
+    for call in ("[_x] call _see;", "[_t] call _see;", "[_c] call _see;"):
+        assert call in context, f"fn_buildContext must record {call} for the context dots"
+    assert "VN_areaDots = [objNull] call VN_fnc_contextArea;" in _read("fn_mark.sqf")
+    assert "VN_areaDots = [];" in _read("fn_clearMark.sqf")
+    area = _read("fn_contextArea.sqf")
+    assert "nearestObjects [_areaPos" in area and '"Man", "AllVehicles"' in area
+    assert "VN_markAwareRadius" in area
+    init = _read("fn_init.sqf")
+    assert "VN_fnc_drawContextDots" in init and "VN_contextDots = [];" in init
+    assert "VN_contextDots = [];" in _read("fn_pttStart.sqf")
+    assert "class drawContextDots {};" in _read("../config.cpp")
+
+
+def test_a_new_press_cancels_the_old_poll_and_takes_over():
+    start = _read("fn_pttStart.sqf")
+    assert "Still waiting for the last reply." not in start
+    assert "VN_pollToken = VN_pollToken + 1;" in start
+    assert "VN_polling = false;" in start
+    poll = _read("fn_pollReply.sqf")
+    assert "VN_pollToken = VN_pollToken + 1;" in poll
+    assert "private _token = VN_pollToken;" in poll
+    assert "_token == VN_pollToken" in poll
+    assert poll.count("_token == VN_pollToken") >= 4, "loop, post-sleep, post-poll and final checks"
+    assert "VN_polling = false;" in poll
+    stop = _read("fn_pttStop.sqf")
+    assert "_takeToken != VN_pollToken" in stop, "an old stop must not fire after a newer press"
+
+
+def test_each_mission_sends_a_new_session_id_to_reset_ai_memory():
+    init = _read("fn_init.sqf")
+    assert "VN_sessionId = format [" in init
+    assert 'random 1000000000' in init
+    start = _read("fn_pttStart.sqf")
+    assert '("start|||" + VN_sessionId)' in start, "start carries the mission session as the third field"
+
+
+
+

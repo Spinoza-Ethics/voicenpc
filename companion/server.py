@@ -2,7 +2,8 @@
 
 Routes (all POST with plain-text bodies, except /health):
   /config  body: ignored                          -> [dik,"key name",range_m,mark_dik,"mark key name"]
-  /start   body: "id|name"                        -> "ok" | "error|<message>"
+  /start   body: "id|name|session"                -> "ok" | "error|<message>"
+           (session is optional; a new session id clears the AI memory)
   /stop    body: "id|name|relation|context"       -> "ok" | "error|<message>"
   /context body: "id|name|relation|context"       -> "ok" | "error|<message>"
            (the report of a named squadmate, sent after a poll said "need_context")
@@ -101,9 +102,12 @@ def make_handler(engine: Any) -> type[BaseHTTPRequestHandler]:
                 if self.path == "/config":
                     self._send(200, format_config(engine))
                 elif self.path == "/start":
-                    unit_id, name = _split_fields(body, 2)
-                    log.debug("start request from %s", name or "?")
-                    engine.start(unit_id=unit_id, name=name.replace("|", "/"))
+                    unit_id, name, session = _split_fields(body, 3)
+                    log.debug("start request from %s (session %s)", name or "?", session or "-")
+                    if session:
+                        engine.start(unit_id=unit_id, name=name.replace("|", "/"), session=session)
+                    else:
+                        engine.start(unit_id=unit_id, name=name.replace("|", "/"))
                     self._send(200, "ok")
                 elif self.path == "/stop":
                     unit_id, name, relation, context = _split_fields(body, 4)

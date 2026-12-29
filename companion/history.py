@@ -2,6 +2,7 @@
 
 A turn is one user utterance plus the assistant reply to it. Only the transcript
 and the reply are stored, never the situation report, to keep requests small.
+History stays in this process only; a new mission/game session clears it.
 """
 
 from __future__ import annotations

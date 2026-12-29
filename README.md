@@ -61,8 +61,11 @@ Press **H** in the companion window at any time to see the model status again.
 | Start fast | Start speaking within 3 seconds, or the press resets. |
 | Max time | Each press lasts up to 30 seconds. |
 | Skip the name | For one minute after someone answers, plain questions go to them. |
+| Talk over a reply | Press the talk key again while a squadmate is still thinking or speaking. The old answer is dropped and your new words take over. |
 
 **On screen:** "Listening..." shows while you hold the key. "Unrecognized." means you did not name anyone or give an order.
+
+**Green dots:** after a squadmate answers, small green dots appear over the people, vehicles and other things that squadmate had in their report, so you can see what they know about. They stay until your next talk. When you place a **T** mark, green dots also show every man and vehicle within 75 metres of the mark, even before you speak.
 
 A squadmate who carries out an order stays quiet. If an order can't be done, the screen tells you why.
 
@@ -199,7 +202,9 @@ Orders that point at a place (like "go there" or "shoot that") need a **mark** f
 
 With nothing marked, these orders do nothing, and the companion says: "Press T to mark something, then speak."
 
-To clear your T mark, stand within about 15 metres of it, aim near it, and press **T** again. A press aimed somewhere else places a new mark. You can also say **"Clear the marks"**.
+To clear your T mark, look at the same thing (or the same ground spot) and press **T** again. It works from any distance. You can also stand close to the mark and press **T**, or say **"Clear the marks"**. Pressing **T** on something else places a new mark instead.
+
+When you mark something, your squad gets a report of everything within about 75 metres around it. So if you mark one enemy and ten more are gathered around him, they know about those ten too. Ask "What's around that?", "How many enemies are near the mark?", or "What do you see?" and they can answer.
 
 **Voice marks** put a numbered marker on your map. Say the word **mark**:
 
@@ -270,6 +275,7 @@ Press **H** in the same window for a quick help list.
 ## Good to know
 
 - **Your voice stays on your PC.** Speech becomes text, and text becomes a spoken voice, on your computer. Only the text you said, and a short report of what the squad can see, is sent to Google Gemini.
+- **Fresh memory each mission.** Starting a new mission, restarting the game, or closing and reopening the companion clears what the squad remembers. They only remember the current mission while the companion stays open.
 - **Your key is private.** It is saved in `config.json` next to `companion.exe`. Do not share that file.
 - **The microphone stays open** while the companion runs, so Windows may show it as in use. Close the companion window to release it.
 - **Singleplayer only.**
