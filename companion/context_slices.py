@@ -46,6 +46,26 @@ MARK_LABELS = frozenset(label for label in TRIGGERS if label.startswith("MARKED"
 MARK_AREA_LABEL = "MARKED AREA"
 _AREA_WITH = frozenset({"ENEMY", "VEHICLE", "CIVILIANS"})
 _NOISE = re.compile(r"[^a-z' ]+")
+# Seeing/looking words mean the player is talking about something in the world, such as the
+# marked thing ("you see that guard tower?", "what do you see?").
+_MARK_SEE_WORDS = frozenset({
+    "see", "sees", "seeing", "saw", "look", "looks", "looking", "looked",
+    "spot", "spots", "spotted", "check", "checking", "checked", "notice", "noticed",
+    "know", "knows", "describe", "identify", "watch", "watching",
+})
+# Pointing words plus a question word ("what is that", "who is in it") refer to the mark.
+_MARK_POINT_WORDS = frozenset({
+    "that", "this", "there", "those", "these", "it", "its", "thing", "things",
+    "guy", "one", "here", "over",
+})
+_MARK_ASK_WORDS = frozenset({
+    "what", "who", "which", "where", "whose", "how", "kind", "type", "called",
+    "name", "many",
+})
+_MARK_IS_PHRASES = ("is that", "is this", "are those", "are these", "was that", "was this")
+# Mark labels that travel with the mark itself when the player refers to it. MARKED DETAIL has its
+# own trigger list: "what is that" answers from MARKED and MARKED ASSET, not the detail line.
+_MARK_WITH = frozenset({"MARKED", "MARKED ASSET"})
 
 
 def _normal(text: str) -> str:
@@ -62,6 +82,21 @@ def _triggered(text: str, words: set[str], triggers: frozenset[str]) -> bool:
         elif trigger in words:
             return True
     return False
+
+
+def _refers_to_mark(text: str, words: set[str]) -> bool:
+    """True when the player's words point at the marked thing or ask what the squad sees.
+
+    Covers natural speech the mark trigger list would miss: "you see that guard tower?",
+    "can you see it", "what do you see", "is that a church". Everyday "that" and "it"
+    without a question or seeing word ("nice day for it", "that's cool") stay out.
+    """
+    if words & _MARK_SEE_WORDS:
+        return True
+    if words & _MARK_POINT_WORDS and words & _MARK_ASK_WORDS:
+        return True
+    padded = f" {text} "
+    return any(f" {phrase} " in padded for phrase in _MARK_IS_PHRASES)
 
 
 def _wanted(text: str, always: frozenset[str]) -> set[str]:
@@ -91,6 +126,11 @@ def select_context(report: str, player_text: str, always: frozenset[str] = froze
 
     text = _normal(player_text)
     wanted = _wanted(text, frozenset(always))
+    present = {_label(line) for line in lines}
+    has_mark = bool(present & MARK_LABELS)
+    if has_mark and _refers_to_mark(text, set(_WORD.findall(text))):
+        wanted |= present & _MARK_WITH
+        wanted.add(MARK_AREA_LABEL)
     if wanted & _AREA_WITH:
         wanted.add(MARK_AREA_LABEL)
     if any(phrase in text for phrase in FULL_PHRASES) or is_advice(player_text):

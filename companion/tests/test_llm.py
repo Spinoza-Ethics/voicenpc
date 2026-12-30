@@ -128,7 +128,7 @@ def test_generation_is_capped_and_mildly_creative():
     t = Recorder()
     make(t).generate("hi")
     config = t.calls[0][2]["generationConfig"]
-    assert config["maxOutputTokens"] == 120
+    assert config["maxOutputTokens"] == MAX_OUTPUT_TOKENS
     assert config["temperature"] == 0.6
 
 

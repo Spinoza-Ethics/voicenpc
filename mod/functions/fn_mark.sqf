@@ -1,9 +1,10 @@
 /*
     VN_fnc_mark
-    Mark key pressed. Places a new mark on what the player is looking at. Pressing T
-    again on the same thing (or the same ground spot) removes the mark instead of
-    re-placing it. A mark stays until the next T press that clears or replaces it,
-    or "clear the marks" (VN_fnc_clearMark); there is no timeout.
+    Mark key pressed (Shift+T by default). Places a new mark on what the player is
+    looking at. Pressing the mark key again on the same thing (or the same ground
+    spot) removes the mark instead of re-placing it. A mark stays until the next
+    mark-key press that clears or replaces it, or "clear the marks"
+    (VN_fnc_clearMark); there is no timeout.
 
     Clearing by T:
       - Same target: looking at the already marked object, or at the same ground spot
@@ -36,10 +37,17 @@
     side, purple for civilians, red for any other side. Objects and ground marks: orange.
 */
 
+// Crosshair hit point first: screenToWorld can fail while the camera is moving or the
+// view is invalid. Falling back to the player's position keeps the mark key from erroring.
+private _hitPos = screenToWorld [0.5, 0.5];
+if (!(_hitPos isEqualType []) || {count _hitPos < 3} || {!((_hitPos select 0) isEqualType 0)} || {!((_hitPos select 1) isEqualType 0)} || {!((_hitPos select 2) isEqualType 0)}) then {
+    _hitPos = getPosATL player;
+};
+
 // Grace clear: close to the current mark and aimed near it, the press removes the mark.
 if (VN_markedKind != "") then {
     private _markAt = if (!isNull VN_marked) then { getPosATL VN_marked } else { VN_markPos };
-    if (player distance2D _markAt <= VN_clearRadius && {(screenToWorld [0.5, 0.5]) distance2D _markAt <= VN_clearRadius}) exitWith {
+    if (player distance2D _markAt <= VN_clearRadius && {_hitPos distance2D _markAt <= VN_clearRadius}) exitWith {
         call VN_fnc_clearMark;
         systemChat "voicenpc: mark cleared.";
     };
@@ -51,10 +59,10 @@ private _markable = {
     && {!isPlayer _u}
     && {_u != player}
     && {_u != vehicle player}
-    && {!(_u isKindOf "AllVehicles") || {alive _u}}
+    // Men inherit from AllVehicles in Arma, so the man check comes first: a dead man can be marked.
+    && {!(_u isKindOf "AllVehicles") || {_u isKindOf "CAManBase"} || {alive _u}}
 };
 
-private _hitPos = screenToWorld [0.5, 0.5];
 // Distance of an object's centre from the crosshair ray (camera -> hit point), in metres.
 // Objects behind the camera are pushed away by their distance from the camera.
 private _camPos = positionCameraToWorld [0, 0, 0];
@@ -68,12 +76,13 @@ private _offRay = {
 };
 
 private _target = objNull;
-if ([cursorObject] call _markable) then {
-    _target = cursorObject;
+private _cursor = cursorObject;
+if (!isNull _cursor && {[_cursor] call _markable}) then {
+    _target = _cursor;
 } else {
     private _near = (nearestObjects [_hitPos, ["Thing", "Man", "AllVehicles", "Building"], VN_snapRadius])
         + (nearestTerrainObjects [_hitPos, ["TREE", "SMALL TREE", "BUSH", "ROCK", "HOUSE", "WALL"], VN_snapRadius, false]);
-    _near = _near select { [_x] call _markable };
+    _near = _near select { !isNull _x && {[_x] call _markable} };
     if (count _near > 0) then {
         _near = [_near, [], { [_x] call _offRay }, "ASCEND"] call BIS_fnc_sortBy;
         _target = _near select 0;
@@ -117,16 +126,19 @@ private _label = if (_kind == "ground") then {
 // It is the class name when the object has one (typeOf), else the model file name without its folder
 // and ".p3d" (getModelInfo). Terrain objects often have no class. "" when neither is known.
 private _asset = "";
-if (_kind == "object") then {
+if (_kind == "object" && {!isNull _target}) then {
     _asset = typeOf _target;
     if (_asset == "") then {
         // getModelInfo returns [modelPath, ...]; the path uses backslashes (a3\...\bluntstone_01.p3d).
         private _info = getModelInfo _target;
-        if (count _info > 0 && {(_info select 0) isEqualType ""}) then {
-            private _parts = (_info select 0) splitString "\";
-            _asset = _parts select (count _parts - 1);
-            if (count _asset > 4 && {toLower (_asset select [count _asset - 4]) == ".p3d"}) then {
-                _asset = _asset select [0, count _asset - 4];
+        if (_info isEqualType [] && {count _info > 0} && {(_info select 0) isEqualType ""}) then {
+            private _model = _info select 0;
+            private _parts = _model splitString "\";
+            if (count _parts > 0) then {
+                _asset = _parts select (count _parts - 1);
+                if (count _asset > 4 && {toLower (_asset select [count _asset - 4]) == ".p3d"}) then {
+                    _asset = _asset select [0, count _asset - 4];
+                };
             };
         };
     };

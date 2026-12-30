@@ -1,7 +1,7 @@
 """Localhost HTTP bridge between the DLL and the engine.
 
 Routes (all POST with plain-text bodies, except /health):
-  /config  body: ignored                          -> [dik,"key name",range_m,mark_dik,"mark key name"]
+  /config  body: ignored                          -> [dik,"key name",range_m,mark_dik,"mark key name",mark_shift]
   /start   body: "id|name|session"                -> "ok" | "error|<message>"
            (session is optional; a new session id clears the AI memory)
   /stop    body: "id|name|relation|context"       -> "ok" | "error|<message>"
@@ -59,7 +59,14 @@ def format_result(result: Result) -> str:
 def format_config(engine: Any) -> str:
     settings = engine.talk_settings()
     return json.dumps(
-        [settings.key, sanitize(settings.key_name), settings.range_m, settings.mark_key, sanitize(settings.mark_key_name)],
+        [
+            settings.key,
+            sanitize(settings.key_name),
+            settings.range_m,
+            settings.mark_key,
+            sanitize(settings.mark_key_name),
+            1 if settings.mark_key_shift else 0,
+        ],
         separators=(",", ":"),
     )
 

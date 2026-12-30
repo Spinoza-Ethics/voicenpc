@@ -195,7 +195,7 @@ def test_marked_detail_line_is_sent_and_matches_the_companion_trigger():
 
 def test_marked_object_asset_name_is_stored_by_mark_and_cleared_with_the_mark():
     mark = _read("fn_mark.sqf")
-    assert 'if (_kind == "object")' in mark, "the asset name is looked up for object marks only"
+    assert 'if (_kind == "object"' in mark, "the asset name is looked up for object marks only"
     assert "VN_markedAsset = _asset;" in mark
     assert "getModelInfo" in mark and "typeOf" in mark
     assert 'VN_markedAsset = "";' in _read("fn_clearMark.sqf")
@@ -214,6 +214,51 @@ def test_general_marked_line_uses_the_kind_word_not_the_display_name():
     general = context[context.index('"MARKED: the player marked a %1 (%2)'):context.index("private _mCrew")]
     assert "VN_fnc_vehicleKind" in general and "VN_markedLabel" not in general
     assert "crewed by" not in general, "crew moved to the DETAIL line"
+
+
+def test_situation_report_states_sides_factions_ownership_and_unknowns():
+    context = _read("fn_buildContext.sqf")
+    assert "side %1, faction %2" in context
+    assert "sideEmpty" in context and "sideUnknown" in context, "empty and unknown sides are never defaulted to Enemy"
+    assert "weapon unknown" in context and "weapon not identified" in context
+    assert "crew %1%2, owner %3" in context
+    assert "count (crew _v)" in context, "vehicle lines keep the crew count"
+
+
+def test_situation_report_has_count_lines_and_truncation_notes():
+    context = _read("fn_buildContext.sqf")
+    assert '"ENEMY: %1 known to you within 1500 m' in context
+    assert '"CIVILIANS: %1 seen within 300 m' in context
+    assert '"SQUAD: %1 other squadmates alive' in context
+    assert '"VEHICLE: %1 within 500 m' in context
+    assert "more entities within %2 m are not listed" in context
+    assert "Count rule: men inside vehicles are counted once" in context
+
+
+def test_situation_report_has_weapons_for_other_units_and_casualties():
+    context = _read("fn_buildContext.sqf")
+    assert "private _weaponText" in context
+    assert "[player] call _weaponText" in context
+    assert "[_sm] call _weaponText" in context
+    assert "[_ax] call _weaponText" in context
+    assert '"CASUALTIES: none within 500 m."' in context
+    assert "destroyed %1 (%2)" in context and "dead %1 soldier%2" in context
+
+
+def test_situation_report_has_detailed_weather_and_terrain():
+    context = _read("fn_buildContext.sqf")
+    for word in ("gusts", "lightnings", "Visibility", "Date day", "surfaceType", "surfaceNormal", "slope", "Buildings and structures within 150 m", "Nearest named places", "LOW GROUND"):
+        assert word in context, word
+
+
+def test_situation_report_only_asks_for_arma_location_types():
+    context = _read("fn_buildContext.sqf")
+    call = context[context.index("nearestLocations"):context.index(";", context.index("nearestLocations"))]
+    assert "NameRock" not in call and "NameForest" not in call, (
+        "NameRock and NameForest are not CfgLocationTypes in Arma 3 and make the game log config warnings"
+    )
+    for valid in ("NameCity", "NameCityCapital", "NameVillage", "NameLocal", "Hill", "NameMarine"):
+        assert f'"{valid}"' in call, valid
 
 
 def test_new_mark_functions_are_registered_in_the_config():
@@ -261,7 +306,7 @@ def test_mark_here_is_a_mark_at_the_t_mark_and_needs_no_squad():
 
 def test_orders_that_need_a_place_or_a_thing_refuse_without_the_t_mark():
     handler = _read("fn_command.sqf")
-    assert "Press T to mark something, then speak." in handler
+    assert "Press Shift+T to mark something, then speak." in handler
     needs = handler[handler.index("private _needsMark"):handler.index("if (_needsMark && {!_hasMark})")]
     for action in ("move_here", "move_marked", "watch_marked", "suppress_marked", "fire_marked", "guard_here", "mark_here"):
         assert f'"{action}"' in needs, action
@@ -269,7 +314,7 @@ def test_orders_that_need_a_place_or_a_thing_refuse_without_the_t_mark():
     assert "_placePos = if (_hasMark) then { call VN_fnc_markPos }" in handler
     assert 'case "move_marked": {\n        { _x doMove _placePos; } forEach _movers;' in handler
     assert 'case "suppress_marked": {\n        if (isNull _markObj) then {' in handler
-    assert "Press T to mark something" in handler and "_needsMark" in handler
+    assert "Press Shift+T to mark something" in handler and "_needsMark" in handler
 
 
 def test_start_of_talk_does_not_pick_a_unit_by_crosshair_or_range():
@@ -440,14 +485,28 @@ def test_weapon_switches_select_the_weapon_per_unit_and_never_select_an_empty_on
     handler = _read("fn_command.sqf")
     for action in ("switch_weapon", "switch_primary", "switch_secondary", "switch_handgun"):
         assert f'case "{action}"' in handler, action
-    assert "_unit selectWeapon _target" in handler
-    assert '_target != ""' in handler, "an empty weapon is never selected"
+    assert "_unit selectWeapon _muzzle" in handler
+    assert '_target == ""' in handler, "an empty weapon is never selected"
     assert "primaryWeapon _x" in handler and "secondaryWeapon _x" in handler and "handgunWeapon _x" in handler
     assert "currentWeapon _x" in handler, "the toggle reads the unit's own current weapon"
     assert '"No launcher."' in handler and '"No rifle."' in handler and '"No pistol."' in handler
     assert "_problem = _switchReason" in handler, "a switch reports only when no unit could switch"
     # Shared logic lives in one closure, not four copies.
-    assert handler.count("_unit selectWeapon _target") == 1
+    assert handler.count("_unit selectWeapon _muzzle") == 2, "initial select plus the re-apply loop"
+
+
+def test_weapon_switches_use_the_muzzle_and_hold_the_choice_against_the_ai():
+    handler = _read("fn_command.sqf")
+    switch = handler[handler.index("private _switchTo"):handler.index("// Squad equipment")]
+    assert "getArray (configFile >> \"CfgWeapons\" >> _target >> \"muzzles\")" in switch
+    assert "count _muzzles > 1" in switch and "_muzzles select 0" in switch
+    assert "VN_weaponStamp == _stamp" in switch and "sleep 0.25" in switch
+    assert "currentWeapon _unit != _target" in switch
+    assert "VN_weaponStamp = -1;" in handler, "a new order stops a held weapon switch"
+    for action in ("switch_weapon", "switch_primary", "switch_secondary", "switch_handgun"):
+        block = handler[handler.index(f'case "{action}":'):]
+        block = block[: block.index("};")]
+        assert "VN_weaponStamp = diag_tickTime;" in block, f"{action} must stamp its hold loop"
 
 
 def test_weapon_switch_is_not_a_group_order_so_a_named_unit_only_switches_itself():
@@ -455,6 +514,37 @@ def test_weapon_switch_is_not_a_group_order_so_a_named_unit_only_switches_itself
     group_line = handler[handler.index("private _groupOrder"):handler.index("if (_scope == \"unit\" && {_groupOrder})")]
     for action in ("switch_weapon", "switch_primary", "switch_secondary", "switch_handgun"):
         assert f'"{action}"' not in group_line, action
+
+
+def test_target_that_locks_on_to_the_mark_and_prepares_without_firing():
+    handler = _read("fn_command.sqf")
+    assert 'case "target_marked"' in handler
+    assert '"target_marked"' in handler[handler.index("private _needsMark"):handler.index("if (_needsMark && {!_hasMark})")]
+    block = handler[handler.index('case "target_marked"'):handler.index('case "suppress_marked"')]
+    assert "reveal [_markObj, 4]" in block
+    assert "setBehaviour \"COMBAT\"" in block
+    assert "doTarget _markObj; _x doWatch _markObj" in block
+    assert "VN_targetStamp == _stamp" in block and "sleep 1" in block
+    assert '"That one is down."' in block
+    assert "doFire" not in block, "targeting locks on and prepares; it does not open fire"
+    assert "VN_targetStamp = -1;" in handler, "a new order stops a held target lock"
+    voice = (Path(__file__).resolve().parent.parent / "companion" / "voice.toml").read_text(encoding="utf-8")
+    assert 'action = "target_marked"' in voice
+
+
+def test_a_marked_person_or_vehicle_is_never_classified_as_a_vehicle_by_is_kind_of():
+    context = _read("fn_buildContext.sqf")
+    assert "private _isVehicle" in context
+    assert '(_o isKindOf "LandVehicle") || {_o isKindOf "Air"} || {_o isKindOf "Ship"}' in context
+    # The old branch treated every man as a vehicle because Man inherits from AllVehicles.
+    assert 'if (_ax isKindOf "AllVehicles") then {' not in context
+    assert 'if (_et isKindOf "AllVehicles") then {' not in context
+    assert 'if (_t isKindOf "AllVehicles") then {' not in context
+    assert 'if (_d isKindOf "AllVehicles") then {' not in context
+    assert "if ([_ax] call _isVehicle) then {" in context
+    assert "if ([_t] call _isVehicle) then {" in context
+    assert "if ([_d] call _isVehicle) then {" in context
+    assert "crew member in a " in context and "already counted in the men total" in context
 
 
 def test_type_marks_pass_their_label_and_the_config_allows_the_receive_function():
@@ -493,6 +583,21 @@ def test_mark_pressed_on_the_same_target_or_ground_spot_clears_it():
         "the same-target toggle must clear before storing a new mark"
     )
     assert 'systemChat "voicenpc: mark cleared.";' in mark
+
+
+def test_mark_key_is_shift_t_by_default_and_survives_a_bad_hit_point():
+    init = _read("fn_init.sqf")
+    assert 'VN_markName = "Shift+T";' in init
+    assert "VN_markShift = true;" in init
+    assert 'params ["_display", "_key", "_shift"];' in init
+    assert "!VN_markShift || {_shift}" in init
+    sync = _read("fn_syncConfig.sqf")
+    assert '["_markShift", 1]' in sync and "VN_markShift" in sync
+    mark = _read("fn_mark.sqf")
+    assert "screenToWorld [0.5, 0.5]" in mark and "_hitPos isEqualType []" in mark, "a bad hit point must not error"
+    assert "getModelInfo" in mark and "_info isEqualType []" in mark
+    draw = _read("fn_drawMarks.sqf")
+    assert "boundingBoxReal VN_marked" in draw and "_bb isEqualType []" in draw
 
 
 def test_marked_area_report_lists_everything_within_a_large_radius():

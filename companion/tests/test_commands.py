@@ -438,6 +438,35 @@ def test_weapon_switches_are_per_unit_not_group_level(action):
     assert not is_group_level(action)
 
 
+@pytest.mark.parametrize(
+    "said",
+    [
+        "target that",
+        "target it",
+        "target the mark",
+        "lock on",
+        "lock on that",
+        "lock on to it",
+        "designate that",
+        "acquire target",
+        "Miller, target that",
+        "unit two target that",
+    ],
+)
+def test_target_that_locks_on_to_the_mark(said):
+    command = resolve(said)
+    assert command is not None, said
+    assert command.action == "target_marked"
+    assert command.ack
+    assert command.action not in MARK_PLACE_ACTIONS
+
+
+def test_target_that_is_not_a_fire_or_map_mark_order():
+    assert resolve("shoot that").action == "fire_marked"
+    assert resolve("mark target").action == "mark_enemy"
+    assert not is_group_level("target_marked")
+
+
 
 def test_a_bare_colour_said_to_the_whole_team_is_a_colour_order():
     from commands import resolve_team_order

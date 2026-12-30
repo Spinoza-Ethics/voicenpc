@@ -146,6 +146,27 @@ def test_marked_lines_are_sent_only_when_the_player_talks_about_the_mark():
         assert "MARKED" not in got and "MARKED ASSET" not in got and "POSITION" not in got, words
 
 
+def test_natural_mark_questions_send_the_marked_lines():
+    report = REPORT_WITH_OBJECT_MARK
+    for words in (
+        "do you see that guard tower",
+        "you see that?",
+        "can you see it",
+        "what do you see",
+        "is that a church",
+        "what kind of building is that",
+        "look at that thing",
+    ):
+        got = labels(select_context(report, words))
+        assert "MARKED" in got, words
+        assert "MARKED ASSET" in got, words
+
+
+def test_mark_reference_does_not_pull_the_marked_lines_into_everyday_talk():
+    for words in ("that's cool", "nice day for it", "I think that is right", "how are you doing", "what's up"):
+        assert "MARKED" not in labels(select_context(REPORT_WITH_OBJECT_MARK, words)), words
+
+
 def test_civilians_are_sent_only_when_asked_about():
     assert "CIVILIANS" not in labels(select_context(REPORT_WITH_SCENE, "do you see anything"))
     for question in ["any civilians around", "who are the locals", "is that a villager", "any civvies", "any locals nearby"]:
@@ -278,3 +299,46 @@ def test_marked_area_is_sent_in_full_reports_and_advice():
 def test_marked_area_stays_out_of_casual_chat():
     assert "MARKED AREA" not in labels(select_context(REPORT_WITH_AREA, "hi there"))
     assert "MARKED AREA" not in labels(select_context(REPORT_WITH_AREA, "how are you doing"))
+
+
+# -- world detail: weather, terrain, ownership, weapons and casualties -----------------
+
+REPORT_WITH_COUNTS = (
+    REPORT_WITH_AREA
+    + "\nMARKED: the player marked a Truck (Enemy), 40 m north, grid 036-111, altitude difference 0 m, in the open. Side East (OPFOR), faction OPF_F."
+    + "\nVEHICLE: 2 within 500 m (nearest 2 listed below). Each line states owner, crew and side."
+    + "\nVEHICLE: Offroad (Friendly), crew 1, under 50 meters south (6 o'clock) from you. Side West (BLUFOR), faction BLU_F, crew 1 (Miller), owner player's squad, damage 0 percent, speed 0 km/h."
+    + "\nCASUALTIES: 2 dead bodies or wrecks within 500 m (nearest 2 listed below). Dead contacts are not in the ENEMY list."
+    + "\nCASUALTIES: dead Enemy soldier, 60 m east, grid 036-112, stance prone."
+    + "\nCASUALTIES: destroyed Offroad (Enemy), 70 m east, grid 036-112, damage 100 percent."
+)
+
+
+def test_weather_questions_pull_in_the_time_line():
+    for question in ["is it cloudy", "how windy is it", "is it cold outside", "what's the visibility", "any storm"]:
+        assert "TIME" in labels(select_context(REPORT, question)), question
+
+
+def test_terrain_questions_pull_in_the_position_line():
+    for question in ["what's the terrain like", "what's the slope", "what's the surface", "any buildings near", "where is the nearest road"]:
+        assert "POSITION" in labels(select_context(REPORT, question)), question
+
+
+def test_ownership_and_side_questions_send_the_marked_and_vehicle_lines():
+    for question in ["who owns that truck", "whose vehicle is that", "is that guy friendly", "is that enemy dead", "what weapon is he holding"]:
+        got = labels(select_context(REPORT_WITH_COUNTS, question))
+        assert "MARKED" in got or "VEHICLE" in got, question
+
+
+def test_holding_questions_send_the_squad_weapon_details():
+    assert "SQUAD" in labels(select_context(REPORT, "what is miller holding"))
+
+
+def test_casualty_questions_pull_in_the_casualties_line():
+    for question in ["is anyone dead", "how many killed", "any casualties", "is there a wreck", "is there a body"]:
+        assert "CASUALTIES" in labels(select_context(REPORT_WITH_COUNTS, question)), question
+
+
+def test_casualties_stay_out_of_casual_chat():
+    assert "CASUALTIES" not in labels(select_context(REPORT_WITH_COUNTS, "how are you doing"))
+    assert "CASUALTIES" not in labels(select_context(REPORT_WITH_COUNTS, "nice day for it"))

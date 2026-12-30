@@ -21,8 +21,13 @@ private _pos = if (VN_markedKind == "ground") then {
     if (VN_markedKind == "man") then {
         (ASLToAGL (eyePos VN_marked)) vectorAdd [0, 0, 0.6]
     } else {
-        private _top = ((boundingBoxReal VN_marked) select 1) select 2;
-        (getPosATL VN_marked) vectorAdd [0, 0, (_top max 1) + 0.6]
+        // Some terrain objects have no usable bounding box: fall back to the object's position.
+        private _top = 1;
+        private _bb = boundingBoxReal VN_marked;
+        if (_bb isEqualType [] && {count _bb >= 2} && {(_bb select 1) isEqualType []} && {count (_bb select 1) >= 3} && {((_bb select 1) select 2) isEqualType 0}) then {
+            _top = (((_bb select 1) select 2) max 1);
+        };
+        (getPosATL VN_marked) vectorAdd [0, 0, _top + 0.6]
     }
 };
 

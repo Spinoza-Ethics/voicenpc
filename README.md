@@ -65,7 +65,7 @@ Press **H** in the companion window at any time to see the model status again.
 
 **On screen:** "Listening..." shows while you hold the key. "Unrecognized." means you did not name anyone or give an order.
 
-**Green dots:** after a squadmate answers, small green dots appear over the people, vehicles and other things that squadmate had in their report, so you can see what they know about. They stay until your next talk. When you place a **T** mark, green dots also show every man and vehicle within 75 metres of the mark, even before you speak.
+**Green dots:** after a squadmate answers, small green dots appear over the people, vehicles and other things that squadmate had in their report, so you can see what they know about. They stay until your next talk. When you place a **Shift+T** mark, green dots also show every man and vehicle within 75 metres of the mark, even before you speak.
 
 A squadmate who carries out an order stays quiet. If an order can't be done, the screen tells you why.
 
@@ -96,7 +96,7 @@ Say the phrase in the middle column. You don't need the exact words. Name a squa
 | "Flank" | Asks "Left or right?". Say the side next. |
 | "Advance" | Move 40 metres forward of you. |
 | "Stay back" | Hold 40 metres behind you. |
-| "Radio move" (with a T mark) | Move to the mark and call it out. |
+| "Radio move" (with a Shift+T mark) | Move to the mark and call it out. |
 | "Mount up" | Get in the nearest vehicle within 60 metres. |
 | "Careless" | Relaxed: weapons held, no alert. |
 
@@ -140,6 +140,8 @@ Say the phrase in the middle column. You don't need the exact words. Name a squa
 | "Switch to launcher" | Use the launcher. |
 | "Switch to pistol" | Use the pistol. |
 
+"Target that", "lock on", or "designate target" (with a name or unit number, or to the whole squad) locks the squad on to your Shift+T mark without firing. They aim and get ready; "Shoot that" opens fire.
+
 ### Equipment
 
 | Say | What happens |
@@ -153,7 +155,8 @@ Say the phrase in the middle column. You don't need the exact words. Name a squa
 
 | Say | What happens |
 |---|---|
-| "Guard here" | Guard the marked spot. Needs a T mark. |
+| "Target that" | Lock on to the marked thing or spot and get ready (does not fire). Needs a Shift+T mark. |
+| "Guard here" | Guard the marked spot. Needs a Shift+T mark. |
 | "Reload" | Reload. |
 | "No retreat" | Hold the line. |
 | "Fall back" | Retreat if needed. |
@@ -175,7 +178,7 @@ Colours: white, red, green, blue, yellow. Team colours do not change how anyone 
 | Say | What happens |
 |---|---|
 | "Team blue, hold fire" | Only the blue squadmates hold fire. |
-| "Team yellow, move" | Yellow squadmates move to your T mark (press T first). |
+| "Team yellow, move" | Yellow squadmates move to your Shift+T mark (press Shift+T first). |
 | "Team red, regroup" | Only the red squadmates regroup on you. |
 | "Team green, flank left" | Only the green squadmates flank left. |
 
@@ -187,6 +190,10 @@ Formations, speed and behaviour are squad-wide in the game, so "team blue, wedge
 |---|---|
 | "Miller, what do you see?" | Miller answers from what he can see. |
 | "Where are the enemies?" | Direction, distance and grid. |
+| "How many enemies are there?" | The real count, not just the ones listed. |
+| "Who owns that truck?" | Side, faction, crew and owner of a marked or nearby vehicle. |
+| "What's the weather like?" | Time, date, rain, fog, wind, temperature and visibility. |
+| "What's the terrain like?" | Surface, slope, water, buildings, places and roads. |
 | "What should we do?" | Tactical advice based on the terrain. |
 | "Full report" | Everything the squad knows. |
 
@@ -197,12 +204,12 @@ Formations, speed and behaviour are squad-wide in the game, so "team blue, wedge
 Orders that point at a place (like "go there" or "shoot that") need a **mark** first.
 
 1. **Look** at the thing or place.
-2. **Press T.** A dot appears on it, and the squad knows where you mean.
-3. **Say the order**, such as "Go there", "Shoot that", or "Watch that".
+2. **Press Shift+T.** A dot appears on it, and the squad knows where you mean.
+3. **Say the order**, such as "Go there", "Shoot that", "Target that", or "Watch that".
 
-With nothing marked, these orders do nothing, and the companion says: "Press T to mark something, then speak."
+With nothing marked, these orders do nothing, and the companion says: "Press Shift+T to mark something, then speak."
 
-To clear your T mark, look at the same thing (or the same ground spot) and press **T** again. It works from any distance. You can also stand close to the mark and press **T**, or say **"Clear the marks"**. Pressing **T** on something else places a new mark instead.
+To clear your mark, look at the same thing (or the same ground spot) and press **Shift+T** again. It works from any distance. You can also stand close to the mark and press **Shift+T**, or say **"Clear the marks"**. Pressing **Shift+T** on something else places a new mark instead.
 
 When you mark something, your squad gets a report of everything within about 75 metres around it. So if you mark one enemy and ten more are gathered around him, they know about those ten too. Ask "What's around that?", "How many enemies are near the mark?", or "What do you see?" and they can answer.
 
@@ -210,7 +217,7 @@ When you mark something, your squad gets a report of everything within about 75 
 
 | Say | What happens |
 |---|---|
-| "Mark that" | Marks the spot you pointed at with T. |
+| "Mark that" | Marks the spot you pointed at with Shift+T. |
 | "Mark enemy" | Marks an enemy. |
 | "Mark vehicle" | Marks a vehicle. |
 | "Mark building" | Marks a building. |
@@ -229,7 +236,7 @@ Tell the squad where to watch with their heads.
 | "Watch north" | Look north. Also: north east, east, south east, south, south west, west, north west. |
 | "Watch my six" | Watch behind you. |
 | "Watch left" / "Watch right" | Watch to that side. |
-| "Watch that" | Watch the spot you marked with T. |
+| "Watch that" | Watch the spot you marked with Shift+T. |
 | "Look where I'm looking" | Watch where you are looking. |
 | "Eyes front" | Stop watching and face forward. |
 
@@ -263,7 +270,7 @@ Press **H** in the same window for a quick help list.
 | The mod did not load | Turn **BattlEye off** and restart Arma 3. |
 | "Didn't catch that." | Hold the key the whole time you talk. Check your microphone in Windows Sound settings. |
 | "Didn't catch that. Press and speak again." | Nothing was heard within 3 seconds. Press the key, then talk. |
-| "Press T to mark something, then speak." | Look at the thing and press T first. |
+| "Press Shift+T to mark something, then speak." | Look at the thing and press Shift+T first. |
 | "Say a squadmate's name, or everyone." | Colour orders need a name ("Miller, assign red") or "everyone" ("everyone red"). |
 | Microphone problem | Go to Windows Settings > Privacy & security > Microphone, and allow desktop apps. |
 | "API key is not valid" | Delete `config.json` next to `companion.exe`, then start the companion again. |

@@ -92,7 +92,7 @@ def test_large_situation_report_is_accepted_intact(server):
 
 def test_config_route_returns_talk_key_range_and_mark_key(server):
     base, _ = server
-    assert json.loads(call(base, "/config")) == [58, "Caps Lock", 20, 20, "T"]
+    assert json.loads(call(base, "/config")) == [58, "Caps Lock", 20, 20, "Shift+T", 1]
 
 
 def test_engine_error_is_reported_in_body_with_prefix(server):

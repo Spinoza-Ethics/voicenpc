@@ -23,7 +23,8 @@ DEFAULT_TALK_KEY = 58  # DirectInput code for Caps Lock
 DEFAULT_TALK_KEY_NAME = "Caps Lock"
 DEFAULT_TALK_RANGE_M = 20
 DEFAULT_MARK_KEY = 20  # DirectInput code for T
-DEFAULT_MARK_KEY_NAME = "T"
+DEFAULT_MARK_KEY_NAME = "Shift+T"
+DEFAULT_MARK_KEY_SHIFT = True  # the mark key only fires with Shift held (Shift+T)
 FALLBACK_MARK_KEY = 21  # DirectInput code for Y, used when the talk key is already T
 FALLBACK_MARK_KEY_NAME = "Y"
 VALID_PTT_MODES = ("hold",)
@@ -47,6 +48,7 @@ class TalkSettings:
     range_m: int = DEFAULT_TALK_RANGE_M
     mark_key: int = DEFAULT_MARK_KEY
     mark_key_name: str = DEFAULT_MARK_KEY_NAME
+    mark_key_shift: bool = DEFAULT_MARK_KEY_SHIFT
     focus_timeout_s: float = DEFAULT_FOCUS_TIMEOUT_S  # companion only; not sent to the mod
 
 
@@ -74,6 +76,7 @@ class Config:
     talk_range_m: int = DEFAULT_TALK_RANGE_M
     mark_key: int = DEFAULT_MARK_KEY
     mark_key_name: str = DEFAULT_MARK_KEY_NAME
+    mark_key_shift: bool = DEFAULT_MARK_KEY_SHIFT
     speech_wait_s: float = DEFAULT_SPEECH_WAIT_S
     max_hold_s: float = DEFAULT_MAX_HOLD_S
     silence_margin_db: float = DEFAULT_SILENCE_MARGIN_DB
@@ -87,6 +90,7 @@ class Config:
             range_m=self.talk_range_m,
             mark_key=self.mark_key,
             mark_key_name=self.mark_key_name,
+            mark_key_shift=self.mark_key_shift,
             focus_timeout_s=self.focus_timeout_s,
         )
 
@@ -105,6 +109,8 @@ class Config:
             "port": self.port,
             "ptt_mode": self.ptt_mode,
             "ptt_key_name": self.ptt_key_name,
+            "mark_key_name": self.mark_key_name,
+            "mark_key_shift": self.mark_key_shift,
             "talk_range_m": self.talk_range_m,
             "speak_replies": self.speak_replies,
             "tts_volume": self.tts_volume,
@@ -177,11 +183,15 @@ def parse_config(data: Any) -> Config:
     mark_key_name = data.get("mark_key_name", DEFAULT_MARK_KEY_NAME)
     if not isinstance(mark_key_name, str) or not mark_key_name.strip():
         raise ConfigError("mark_key_name must be a non-empty string")
+    mark_key_shift = data.get("mark_key_shift", DEFAULT_MARK_KEY_SHIFT)
+    if not isinstance(mark_key_shift, bool):
+        raise ConfigError("mark_key_shift must be true or false")
     if mark_key == ptt_key:
         if "mark_key" in data:
             raise ConfigError("mark_key must differ from ptt_key (the mark key and the talk key are the same)")
         # Upgrading with the talk key set to T: move the default mark key out of the way.
         mark_key, mark_key_name = FALLBACK_MARK_KEY, FALLBACK_MARK_KEY_NAME
+        mark_key_shift = False
 
     if "whisper_model" in data:
         log.warning("whisper_model in config.json is no longer used; speech runs on Parakeet. You can delete it.")
@@ -222,6 +232,7 @@ def parse_config(data: Any) -> Config:
         talk_range_m=talk_range_m,
         mark_key=mark_key,
         mark_key_name=mark_key_name.strip(),
+        mark_key_shift=mark_key_shift,
         speech_wait_s=float(speech_wait_s),
         max_hold_s=float(max_hold_s),
         silence_margin_db=float(silence_margin_db),

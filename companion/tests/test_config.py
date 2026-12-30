@@ -151,21 +151,27 @@ def test_redacted_shows_talk_settings_but_no_persona():
 # -- mark key -------------------------------------------------------------------
 
 
-def test_mark_key_defaults_to_t():
+def test_mark_key_defaults_to_shift_t():
     cfg = parse_config({"gemini_api_key": "k"})
     settings = cfg.talk_settings()
-    assert (settings.mark_key, settings.mark_key_name) == (20, "T")
+    assert (settings.mark_key, settings.mark_key_name, settings.mark_key_shift) == (20, "Shift+T", True)
 
 
 def test_mark_key_comes_from_the_file():
-    settings = parse_config(dict(GOOD, mark_key=47, mark_key_name="V")).talk_settings()
-    assert (settings.mark_key, settings.mark_key_name) == (47, "V")
+    settings = parse_config(dict(GOOD, mark_key=47, mark_key_name="V", mark_key_shift=False)).talk_settings()
+    assert (settings.mark_key, settings.mark_key_name, settings.mark_key_shift) == (47, "V", False)
 
 
 @pytest.mark.parametrize("key", [0, 256, "20", True])
 def test_bad_mark_key_is_rejected(key):
     with pytest.raises(ConfigError, match="mark_key"):
         parse_config(dict(GOOD, mark_key=key))
+
+
+@pytest.mark.parametrize("value", ["yes", 1, None])
+def test_bad_mark_key_shift_is_rejected(value):
+    with pytest.raises(ConfigError, match="mark_key_shift"):
+        parse_config(dict(GOOD, mark_key_shift=value))
 
 
 def test_mark_key_may_not_be_the_talk_key():
@@ -175,4 +181,4 @@ def test_mark_key_may_not_be_the_talk_key():
 
 def test_default_mark_key_moves_aside_when_the_talk_key_is_already_t():
     settings = parse_config(dict(GOOD, ptt_key=20, ptt_key_name="T")).talk_settings()
-    assert (settings.key, settings.mark_key, settings.mark_key_name) == (20, 21, "Y")
+    assert (settings.key, settings.mark_key, settings.mark_key_name, settings.mark_key_shift) == (20, 21, "Y", False)

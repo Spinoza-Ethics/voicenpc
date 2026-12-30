@@ -26,11 +26,11 @@ TIMEOUT_SECONDS = 30
 # so 120 tokens is about 480 chars and the character limits bite first.
 TARGET_REPLY_CHARS = PHRASES.reply_target_chars
 HARD_REPLY_CHARS = PHRASES.reply_hard_chars
-MAX_OUTPUT_TOKENS = 120
+MAX_OUTPUT_TOKENS = 80
 # Tactical advice (ADVICE_RULES) gets room for a short plan, still spoken-length.
 ADVICE_TARGET_CHARS = PHRASES.advice_target_chars
 ADVICE_HARD_CHARS = PHRASES.advice_hard_chars
-ADVICE_MAX_OUTPUT_TOKENS = 200
+ADVICE_MAX_OUTPUT_TOKENS = 140
 TEMPERATURE = 0.6
 PROFILE_MAX_TOKENS = 90
 MEMORY_MAX_TOKENS = 120  # squad memory: at most three short fact lines

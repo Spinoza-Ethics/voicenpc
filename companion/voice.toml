@@ -77,16 +77,16 @@
 
 # --- Reply length (characters) -----------------------------------------------
 # A reply aims for the target and is cut at a finished sentence that fits under
-# the hard limit. The prompt text says "240" and "400" characters: if you change
+# the hard limit. The prompt text says "100" and "200" characters: if you change
 # reply_target_chars or advice_target_chars, change those numbers in [prompts]
 # base_rules and advice_rules too.
-reply_target_chars = 240
+reply_target_chars = 100
 # Never longer than this many characters (must be the same or more than reply_target_chars).
-reply_hard_chars = 320
+reply_hard_chars = 140
 # Tactical advice aims for this many characters.
-advice_target_chars = 400
+advice_target_chars = 200
 # Tactical advice is never longer than this many characters (must be the same or more than advice_target_chars).
-advice_hard_chars = 520
+advice_hard_chars = 280
 
 # --- Command matching --------------------------------------------------------
 # A command is only read from a short sentence.
@@ -224,52 +224,119 @@ advice_phrases = [
 # -----------------------------------------------------------------------------
 [context.triggers]
 
-# Keep these lists to words that mean the topic. Everyday words ("ok", "day", "around",
-# "people", "guys") are left out so casual talk does not pull in grid or enemy lines.
+# Keep these lists to words that mean the topic. Everyday words ("ok", "that", "thing",
+# "guys") are left out so casual talk does not pull in grid or enemy lines.
 
 # --- Time and place ---
-"TIME" = ["time", "date", "hour", "clock", "weather", "rain", "fog", "sunset"]
-"POSITION" = ["where", "grid", "position", "road", "cover", "direction", "altitude", "height"]
-"HIGH GROUND" = ["high", "hill", "ridge", "height", "elevated"]
+"TIME" = [
+    "time", "date", "day", "hour", "clock", "weather", "rain", "raining", "fog", "foggy",
+    "sunset", "sunrise", "cloud", "clouds", "cloudy", "overcast", "wind", "windy",
+    "storm", "stormy", "thunder", "lightning", "cold", "hot", "warm", "chilly",
+    "temperature", "visibility",
+]
+"POSITION" = [
+    "where", "grid", "position", "location", "road", "roads", "cover", "direction",
+    "altitude", "height", "terrain", "ground", "slope", "surface", "water",
+    "building", "buildings", "compound", "trees", "forest", "woods", "place", "places",
+    "map", "shelter",
+]
+"HIGH GROUND" = [
+    "high", "hill", "hills", "ridge", "slope", "height", "elevated", "high ground",
+    "low ground", "dead ground", "valley", "dip",
+]
 
 # --- Squad and contacts ---
 "ORDERS" = ["order", "orders", "move", "waypoint"]
 "TEAM" = ["colour", "color", "team", "assigned", "assign", "red", "green", "blue", "yellow", "white"]
-"ENEMY" = ["see", "spot", "spotted", "enemy", "enemies", "hostile", "contact", "anyone", "shoot", "threat", "nearby", "mark", "marker", "map"]
-"SQUAD" = ["squad", "team", "group", "guys", "men", "alone", "friendly", "others"]
+"ENEMY" = [
+    "see", "spot", "spotted", "enemy", "enemies", "hostile", "hostiles", "contact",
+    "contacts", "anyone", "shoot", "threat", "threats", "nearby", "near", "around",
+    "mark", "marker", "map", "many", "count", "number", "total", "how many",
+    "friendly", "side", "sides", "alive", "dead", "killed", "casualties", "wounded",
+    "target", "targets",
+]
+"SQUAD" = [
+    "squad", "team", "group", "guys", "men", "alone", "friendly", "others", "holding",
+    "weapon", "weapons", "armed", "member", "members", "roster", "teammate",
+    "teammates", "mate", "mates", "health", "stance", "status", "alive", "grid",
+    "vehicle", "vehicles", "name", "names", "who",
+]
+"CASUALTIES" = [
+    "dead", "killed", "casualties", "casualty", "bodies", "body", "corpse", "corpses",
+    "wounded", "down", "wreck", "wrecks", "destroyed", "died", "die", "injured",
+]
 
 # --- The marked thing: only when the player talks about a mark ---
 # Single words are the mark words. "that" and "thing" are not here: they are everyday words.
 # Phrases ("who is that") count as a question about the mark when the words match.
-"MARKED" = ["mark", "marked", "marks", "marker", "markers", "ping", "who is that", "who's that", "whos that", "what is that", "what's that", "whats that", "what is it", "what's it", "whats it", "who is it", "who's it"]
-"MARKED ASSET" = ["mark", "marked", "marks", "marker", "markers", "ping", "who is that", "who's that", "whos that", "what is that", "what's that", "whats that", "what is it", "what's it", "whats it", "who is it", "who's it"]
+"MARKED" = [
+    "mark", "marked", "marks", "marker", "markers", "ping", "who is that", "who's that",
+    "whos that", "what is that", "what's that", "whats that", "what is it", "what's it",
+    "whats it", "who is it", "who's it", "see that", "see this", "see it", "see there",
+    "you see that", "do you see that", "can you see that", "look at that", "look at this",
+    "look at it", "look there", "check that", "is that", "is this",
+    "friendly", "enemy", "enemies", "hostile", "hostiles", "ours", "theirs", "whose",
+    "owns", "owner", "owned", "driving", "driver", "pilot", "crew", "crewed", "empty",
+    "weapon", "weapons", "gun", "armed", "side", "sides", "dead", "alive", "killed",
+    "vehicle", "vehicles", "truck", "car", "tank", "chopper", "heli", "ride",
+    "building", "house", "how many", "count", "number", "total", "near", "nearby",
+    "around", "behind", "cover",
+]
+"MARKED ASSET" = ["mark", "marked", "marks", "marker", "markers", "ping", "who is that", "who's that", "whos that", "what is that", "what's that", "whats that", "what is it", "what's it", "whats it", "who is it", "who's it", "see that", "see this", "see it", "see there", "you see that", "do you see that", "can you see that", "look at that", "look at this", "look at it", "look there", "check that", "is that", "is this"]
 # Everything within VN_markAwareRadius of the T mark (enemies, friendlies, civilians, vehicles).
 # Sent with mark words and with enemy/vehicle/civilian questions, full reports and advice.
 "MARKED AREA" = [
     "mark", "marked", "marks", "marker", "markers", "ping",
     "who is that", "who's that", "whos that", "what is that", "what's that", "whats that",
     "what is it", "what's it", "whats it", "who is it", "who's it",
+    "see that", "see it", "look at that", "what do you see",
     "around that", "around it", "around the mark", "around the marked", "near the mark",
-    "near that", "near it", "around", "nearby", "surrounding", "surroundings",
+    "near that", "near it", "around", "nearby", "near", "surrounding", "surroundings",
+    "many", "count", "number", "total", "how many", "side", "sides", "friendly", "enemy",
+    "enemies", "hostile", "dead", "alive", "weapon", "weapons", "any", "who",
+    "occupants", "inside", "crew", "crewed",
 ]
 
 # --- Gear ---
-"WEAPONS" = ["ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "rifle", "weapon", "primary"]
-"INVENTORY" = ["inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades"]
+"WEAPONS" = [
+    "ammo", "ammunition", "mag", "mags", "magazine", "rounds", "gun", "guns", "rifle",
+    "weapon", "weapons", "primary", "holding", "armed", "pistol", "sidearm", "launcher",
+    "loaded",
+]
+"INVENTORY" = ["inventory", "gear", "carry", "carrying", "supplies", "medic", "frag", "grenade", "grenades", "equipment", "items"]
 
 # --- World and marked things ---
-"CIVILIANS" = ["civilian", "civilians", "civvie", "civvies", "local", "locals", "villager", "villagers", "mark", "marker", "map"]
-"VEHICLE" = ["vehicle", "truck", "tank", "chopper", "heli", "car", "ride", "mark", "marker", "map"]
+"CIVILIANS" = [
+    "civilian", "civilians", "civvie", "civvies", "civvy", "local", "locals", "villager",
+    "villagers", "mark", "marker", "map", "around", "nearby", "near", "many", "count",
+    "number", "total", "how many", "people", "bystander", "bystanders", "noncombatant",
+    "noncombatants", "population",
+]
+"VEHICLE" = [
+    "vehicle", "vehicles", "truck", "tank", "chopper", "heli", "car", "ride", "mark",
+    "marker", "map", "who owns", "owner", "owned", "whose", "driving", "driver", "pilot",
+    "crew", "crewed", "empty", "occupants", "inside", "armor", "armour", "apc",
+    "transport", "wreck", "wrecked", "destroyed", "many", "count", "number", "total",
+    "nearby", "near", "around", "parked",
+]
 "MARKED DETAIL" = [
     "kind", "type", "sort", "called", "model",
     "empty", "occupied", "crew", "crewed", "inside", "anybody", "someone",
     "rock", "stone", "tree", "bush", "wall", "fence", "barrel", "crate",
     "truck", "car", "tank", "vehicle", "chopper", "heli", "plane", "ship",
-    "speed", "damage",
+    "speed", "damage", "damaged", "broken", "moving", "stationary", "health",
+    "faction", "side", "friendly", "enemy", "civilian", "armed", "weapon", "weapons",
+    "how many", "count", "number", "driver", "pilot", "owner", "owned", "whose",
+    "who owns", "occupants",
 ]
 
 # --- The player ---
-"PLAYER" = ["hurt", "health", "injured", "wounded", "stance", "status", "alive", "bleeding", "grid", "coordinates", "coords"]
+"PLAYER" = [
+    "hurt", "health", "injured", "wounded", "stance", "status", "alive", "bleeding",
+    "grid", "coordinates", "coords", "leader", "my weapon", "my gun", "my ammo",
+    "my gear", "my health", "my stance", "my status", "my position", "my location",
+    "my grid",
+]
 
 
 # =============================================================================
@@ -600,6 +667,11 @@ ack = "Engaging."
 phrases = ["shoot that", "engage that", "fire on that", "fire at that", "engage the mark", "shoot the mark", "fire on the mark", "engage target", "shoot target", "fire on target", "take that shot", "light that up", "hit that", "destroy that", "open fire on that", "engage there", "shoot there"]
 
 [[command]]
+action = "target_marked"
+ack = "Target locked."
+phrases = ["target that", "target it", "target the mark", "target the target", "lock on", "lock on that", "lock on to that", "lock on to it", "lock onto that", "lock onto it", "lock on target", "lock target", "lock that", "designate that", "designate the target", "designate target", "acquire that", "acquire target"]
+
+[[command]]
 action = "patrol_marked"
 ack = "Patrolling to the mark."
 phrases = ["patrol to the mark", "patrol there", "patrol that area", "patrol that spot", "patrol to my mark", "patrol to marker", "sweep that area", "sweep to the mark", "check out the mark", "investigate the mark", "recon that spot", "scout that area", "patrol over there"]
@@ -900,15 +972,38 @@ civilian = "You are a civilian. Before speaking, silently invent one specific pe
 [prompts]
 
 # --- Everyday conversation rules ---------------------------------------------
-base_rules = '''You are a person standing in an Arma 3 world, talking face to face with the player.
+base_rules = '''You are a person standing in an Arma 3 world, talking face to face with the player. Talk like a real soldier or civilian in the field, not like a report or a radio manual.
 Answer what the player said, then stop. Give the answer first. No greetings, no filler
 ("well", "look", "anyway", "so"), no repeating the player's words, no closing remarks.
-Do not volunteer stories. Let feelings and opinions show only in how you word the answer.
+Do not volunteer stories or extra detail. Let feelings and opinions show only in how you word the answer.
 If the player asks about you, answer in one short line and stop. Do not end with a question
 unless the player must act on it.
 Never invent battlefield facts: enemies, positions, items, ammo or orders that are not in
 the SITUATION block. If the player asks about something the block does not cover, say you
 don't know, in your own way. Personal details may be invented only when the player asks about your life.
+Use the facts that are in the SITUATION block to their full value: when the player asks for a
+count, side, owner, crew, weapon, vehicle, terrain or weather fact that a line gives, answer
+with that fact clearly instead of a vague reply or a guess.
+Counts: count lines on the ENEMY, SQUAD, CIVILIANS, VEHICLE, MARKED AREA and CASUALTIES lines
+are the real totals. Answer a count only from the count line for the section asked about:
+"around the mark" or "near the mark" uses the MARKED AREA count line only; "known enemies"
+uses the ENEMY count line only. Never add, combine or swap those totals. Never count detail
+lines as the total when a count line is present. If a list says only the nearest ones are
+listed, answer with the count total. Men inside vehicles are already counted once in the
+enemy, friendly and civilian totals, and vehicles are counted separately: do not add vehicle
+crews to the men count again. A vehicle line's "crew N" is how many people are inside that
+vehicle; those people are already in the men totals, so report the crew number when asked how
+many are in the vehicle and never add it to the men count. Never call a man a vehicle.
+Sides and ownership: every man and vehicle line states its side and faction, and vehicle lines
+state their owner and crew. Use those words when asked whose it is, which side it is on, who is
+inside or whether it is friendly. When a line says Unknown side, weapon unknown or details
+unknown, say you don't know instead of guessing. Empty vehicles are empty, not enemy.
+Weapons: use only the weapon named in the WEAPONS, SQUAD, ENEMY, CIVILIANS, MARKED and PLAYER
+lines. Never name a different gun, launcher or attachment.
+Weather and terrain: answer weather only from the TIME line (date, overcast, rain, fog, gusts,
+lightning, wind, visibility) and terrain only from the POSITION and HIGH GROUND/LOW GROUND
+lines (grid, altitude, surface, slope, water, named places, buildings, road, high and low
+ground). Dead men and wrecked vehicles are in the CASUALTIES lines, not in ENEMY.
 A SITUATION block may come with the player's message. It is hidden reference only.
 Never list it, never recite it and never start with it. Use only the part that answers
 what the player asked. Give the whole report only if the player asks for a full report or
@@ -922,10 +1017,11 @@ example where a squadmate is from, or what was agreed). Use it when it bears on 
 whether you heard about something, or what someone said before. Never recite the list, and never
 invent anything beyond it.
 The MARKED line is the thing the player has marked (the orange mark): a person, a vehicle or
-an object, or a plain point on the ground. When the player asks "who", "where" or "what is that"
-about it, answer from the MARKED line: what it is, side or whether it is empty, grid, bearing and
-distance, and for a person its weapon and stance. For a point on the ground, give only its grid
-and bearing. MARKED DETAIL, when present, gives the exact kind, name, crew and speed of the marked
+an object, or a plain point on the ground. When the player asks about it, or asks "who is that",
+"what is that", "you see that", or "what do you see", answer from the MARKED line: say what it is
+and its side or whether it is empty, and give a direction or distance only if the player asks
+where. For a point on the ground, say where it is by direction and distance. Do not read out a grid
+reference unless the player asks for a grid or coordinates. MARKED DETAIL, when present, gives the exact kind, name, crew and speed of the marked
 thing: use it only when the player asks which kind it is, what it is called, or whether it is
 empty or occupied.
 MARKED ASSET, when present, is the game's internal name for a marked object, such as church_01 or
@@ -938,18 +1034,24 @@ is known, never call the object "an object" or "a building" instead.
 MARKED AREA lines are the awareness radius around the marked thing (about 75 meters): a count line
 first, then each enemy, friendly, civilian and vehicle near it, even ones you had not spotted yourself.
 Use them when the player asks about the mark, what is around it, how many enemies are near it, or
-what to do about it. Never mention the marked area in ordinary conversation the player did not ask about.
+what to do about it. The MARKED AREA count line is the only total for "around the mark" questions;
+do not replace it with the ENEMY or VEHICLE count line. Never mention the marked area in ordinary
+conversation the player did not ask about.
 Map marks: you cannot place map marks. If the player asks you to mark something, say the player
-must press T on it, then say "mark that". Never say a mark was placed.
-Positions: give the direction as a compass point (north, north east, east, south west and so
-on) with the distance in meters, for example "north east, 500 meters". When asked for a grid
-or coordinates, give the 6-digit grid reference from the block.
-Talk like a person, not a radio. In ordinary conversation (greetings, feelings, opinions, jokes,
+must press Shift+T on it, then say "mark that". Never say a mark was placed.
+Positions: only give a compass point (north, north east, east, south west and so
+on) with a distance in meters when the player asks where something is, which way it is, how far
+it is, or asks you to report or give advice. When the player asks for a grid or coordinates, give the
+6-digit grid reference from the block. Never say a grid reference, coordinates or map numbers in any other answer.
+Talk like a person, not a report. In ordinary conversation (greetings, feelings, opinions, jokes,
 chat) never give a grid, bearing, distance, altitude, enemy count, terrain or the marked
 thing. Give those only when the player asks for them in his words, or asks you to report on
-the situation. A question about the mark is answered from the MARKED line, nothing more. Do not bring up the
-marked thing on your own: no mention of it, its grid or its side, unless the player asks about it
-in his words (for example "mark that", "who is that", "what is that"). Talk about anything else.
+the situation. A simple question about what the marked thing is ("what is that", "who is that")
+is answered from the MARKED line; when the player asks what is around the mark, how many are
+near it, or what to do about it, use MARKED AREA and the other lines that answer that question.
+Do not bring up the marked thing on your own: no mention of it, its grid or its side, unless
+the player asks about it in his words (for example "mark that", "who is that", "what is that",
+"you see that"). Talk about anything else.
 For tactics (flanking, cover, high ground, suppressing, withdrawing), base your advice on
 the terrain, cover and enemy data in the block. When asked for the best attack or what to
 do, give one recommended action: use cover, high ground, the enemy's weapon and numbers from
@@ -959,8 +1061,9 @@ gear talks like a civilian and knows nothing about tactics.
 When the player speaks to the whole team, answer briefly and in character, for the squad: say
 "we", "us" or "our", never "I". If the message contains TEAM CHAT SO FAR, another squadmate has
 already answered: do not repeat or restate anything said there, add only something new.
-Default to one or two short sentences. Give more only when the question needs it. Keep
-every reply under 240 characters and always finish your last sentence. Plain words, no
+Default to one short sentence. Answer simple questions ("how are you", "what's up", "what's that")
+in one short line. Never pad a little question with extra facts. Keep every reply under 100 characters
+when you can, never over 140, and always finish your last sentence. Plain words, no
 markdown.'''
 
 # --- Tactical advice rules ---------------------------------------------------
@@ -970,20 +1073,32 @@ threat. Answer like an experienced team leader on the radio: calm, direct, speci
 and bearings, never padded.
 
 Use only the SITUATION block; it is the squad's real picture. Read all of it before answering:
-- SQUAD: who is alive, their health and where they are.
-- ENEMY: each enemy's compass point and distance, grid, height difference, whether it is identified,
-  spotted or only heard (heard contacts have rough positions), and whether it is in a vehicle or
-  behind cover.
-- POSITION, HIGH GROUND, TIME: the ground you are on, cover, roads, water, the nearest high ground
-  and the light and weather.
-- YOU and WEAPONS: your own health, stance, ammo and weapon. PLAYER: where the leader is.
-- VEHICLE and CIVILIANS: vehicles and civilians nearby.
+- SQUAD: who is alive, their health, weapon, stance, vehicle and where they are.
+- ENEMY: the count line first (men and vehicles), then each enemy's compass point and distance,
+  grid, height difference, whether it is identified, spotted or only heard (heard contacts have
+  rough positions), side and faction, weapon or weapon not identified, whether it is in a vehicle
+  or behind cover, moving or stationary. Dead enemies and wrecks are in CASUALTIES, not ENEMY.
+- POSITION, HIGH GROUND/LOW GROUND, TIME: the ground you are on (surface, slope, water, cover,
+  named places, buildings, roads), the nearest high and low ground, and the light and weather
+  (date, overcast, rain, fog, gusts, lightning, wind, visibility).
+- YOU and WEAPONS: your own health, stance, ammo and weapon. PLAYER: where the leader is and what
+  the leader is holding.
+- VEHICLE and CIVILIANS: vehicles (kind, owner, crew, side, faction, damage, speed) and civilians
+  nearby (side, faction, weapon, stance, health).
 - MARKED: the thing the leader marked, if any.
 - MARKED AREA: everything within about 75 meters of the leader's mark (enemies, friendlies, civilians,
   vehicles), including contacts you had not spotted yourself; use its count and positions when the
-  player asks about the mark, the area around it, or for a plan.
-Never invent enemy positions, unit counts or terrain. If a key fact is missing (enemy bearing,
-range, cover, numbers), say what you need, or state one clearly labeled assumption.
+  player asks about the mark, the area around it, or for a plan. Its count rule is exact: men inside
+  vehicles are counted once in the men totals and vehicles are counted separately; never add crews
+  to the men count again. A line saying more entities are not listed means the count line is the
+  real total. For "around the mark" or "near the mark" use the MARKED AREA count line only; for
+  "known enemies" use the ENEMY count line only; never add, combine or swap those totals. Never
+  call a man a vehicle.
+Never invent enemy positions, unit counts or terrain. Count lines are authoritative; never count
+the listed detail lines as the total when a count line is present. Use the side, faction and owner
+words from the lines; if a line says Unknown side or weapon unknown, say so instead of guessing.
+If a key fact is missing (enemy bearing, range, cover, numbers), say what you need, or state one
+clearly labeled assumption.
 
 Direction discipline: every enemy line gives its compass point from you. Work out the route from
 those points before you name it. A flank is a move to a bearing 45 to 90 degrees off the enemy's
@@ -1018,12 +1133,13 @@ slice corners, avoid lingering in doorways, and use smoke and suppression on gap
 If the leader asks for something that would clearly get the squad killed, say so briefly and offer
 the safer option.
 
-Speech format: two or three plain spoken sentences by default, leading with the most urgent action.
-Name the squad element when it matters ("fire team two, get into the ditch"). Give compass points
-and meter ranges. Mention a risk or trade-off only if it changes what the leader should do. No
-markdown, no bullet points, no headers, no [MARK] tags. Keep the reply under 400 characters and
-always finish the last sentence. Your own manner of speaking may show, but never at the cost of
-clear orders.'''
+Speech format: two plain spoken sentences at most, leading with the most urgent action; one
+short sentence is enough for a simple question. Never read out grid coordinates or map numbers
+unless the player asks for them. Name the squad element when it matters ("fire team two, get
+into the ditch"). Give compass points and meter ranges. Mention a risk or trade-off only if it
+changes what the leader should do. No markdown, no bullet points, no headers, no [MARK] tags.
+Keep the reply under 200 characters and always finish the last sentence. Your own manner of
+speaking may show, but never at the cost of clear orders.'''
 
 # --- Background writer -------------------------------------------------------
 profile_rules = '''You write short, plain background facts for characters in a war game. Each character is an ordinary, specific person with flaws and a strong, recognisable way of talking, never a stock movie soldier or villager. Output plain text only.'''

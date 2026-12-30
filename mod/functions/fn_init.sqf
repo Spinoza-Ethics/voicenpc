@@ -41,12 +41,13 @@ VN_markDrawColor = [1, 0.5, 0, 1];
 
 // Defaults until the companion answers. VN_fnc_syncConfig overwrites them.
 VN_pttName = "Caps Lock";
-VN_markName = "T";
+VN_markName = "Shift+T";
 
 // Push-to-talk key: DIK code. 58 = Caps Lock.
 if (isNil "VN_pttKeys") then { VN_pttKeys = [58]; };
-// Mark key: DIK code. 20 = T.
+// Mark key: DIK code. 20 = T, held with Shift (Shift+T). VN_markShift = false lets the key work alone.
 if (isNil "VN_markKeys") then { VN_markKeys = [20]; };
+if (isNil "VN_markShift") then { VN_markShift = true; };
 
 [] spawn VN_fnc_syncConfig;
 
@@ -95,13 +96,13 @@ addMissionEventHandler ["EntityKilled", {
     systemChat format ["voicenpc loaded. Hold %1 and say a squadmate's name or an order. Mark something with %2, then say mark.", VN_pttName, VN_markName];
 
     _display displayAddEventHandler ["KeyDown", {
-        params ["_display", "_key"];
+        params ["_display", "_key", "_shift"];
         // Key auto-repeat fires KeyDown again while held; only the first one counts.
         if (_key in VN_pttKeys && {!VN_keyDown}) then {
             VN_keyDown = true;
             call VN_fnc_pttStart;
         };
-        if (_key in VN_markKeys && {!VN_markKeyDown}) then {
+        if (_key in VN_markKeys && {!VN_markKeyDown} && {!VN_markShift || {_shift}}) then {
             VN_markKeyDown = true;
             call VN_fnc_mark;
         };

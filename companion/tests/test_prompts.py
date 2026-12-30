@@ -30,9 +30,9 @@ def test_rules_no_longer_force_the_report_into_every_reply():
     assert "never recite" in BASE_RULES.lower()
 
 
-def test_rules_keep_the_240_character_cap_and_short_default():
-    assert "240 characters" in BASE_RULES
-    assert "one or two short sentences" in BASE_RULES.lower()
+def test_rules_keep_the_short_character_cap_and_single_sentence_default():
+    assert "100 characters" in BASE_RULES
+    assert "one short sentence" in BASE_RULES.lower()
 
 
 def test_rules_forbid_filler_and_unprompted_chat():
@@ -104,8 +104,14 @@ def test_rules_tell_the_npc_about_the_name_line_and_the_marked_unit():
 def test_rules_tell_the_npc_it_cannot_place_map_marks():
     lowered = " ".join(BASE_RULES.lower().split())
     assert "cannot place map marks" in lowered
-    assert "press t on it" in lowered
+    assert "press shift+t on it" in lowered
     assert "[mark:x]" not in lowered and "[ref x]" not in lowered, "marks are never placed from a reply tag"
+
+
+def test_rules_forbid_grid_spam_except_when_asked():
+    lowered = " ".join(BASE_RULES.lower().split())
+    assert "never say a grid reference, coordinates or map numbers in any other answer" in lowered
+    assert "do not read out a grid reference unless the player asks for a grid or coordinates" in lowered
 
 
 def test_friendly_persona_acknowledges_only_orders_it_can_carry_out():

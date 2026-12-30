@@ -13,7 +13,7 @@
     Places: the crosshair is not context for any order. An order that goes to a place
     or a thing (move here, go there, patrol, secure, guard, watch that, suppress,
     shoot, look at that, mark here) uses the T-key mark only. With nothing T-marked it
-    refuses with "Press T to mark something, then speak." and nothing moves. A ground
+    refuses with "Press Shift+T to mark something, then speak." and nothing moves. A ground
     mark is a point. Watch directions ("watch north", "watch my six") ignore the mark
     and use their own bearing (VN_bodyDir / VN_lookDir, set at key release).
 
@@ -27,8 +27,10 @@
 
 params ["_npc", "_action", ["_scope", ""], ["_picked", []]];
 
-// Any new order replaces a running "shoot that" loop (VN_fnc_command's fire_marked case starts a new one).
+// Any new order replaces a running "shoot that" / "target that" loop and a held weapon switch.
 VN_fireStamp = -1;
+VN_targetStamp = -1;
+VN_weaponStamp = -1;
 
 // Marks are the player's own map work, not a squad order: they need no squad.
 private _isMarkAction = _action in ["mark_clear", "mark_here", "mark_enemy", "mark_vehicle", "mark_building"];
@@ -83,10 +85,10 @@ private _pointPos = if (_hasMark) then { if (isNull _markObj) then { VN_markPos 
 
 // Orders that need a point or a thing: they act on the T mark only. Refused with no mark, before anything moves.
 private _needsMark = _action in [
-    "move_here", "move_marked", "move_radio", "look_marked", "watch_marked", "suppress_marked", "fire_marked",
+    "move_here", "move_marked", "move_radio", "look_marked", "watch_marked", "suppress_marked", "fire_marked", "target_marked",
     "patrol_marked", "secure_marked", "guard_here", "mark_here", "mark_enemy", "mark_vehicle", "mark_building"
 ];
-if (_needsMark && {!_hasMark}) exitWith { "Press T to mark something, then speak." };
+if (_needsMark && {!_hasMark}) exitWith { "Press Shift+T to mark something, then speak." };
 
 // Watch directions (companion/commands.py watch_*). Compass bearings are absolute; the
 // relative ones use the facing captured at key release (fn_pttStop). Wrapped to 0..359.
@@ -132,15 +134,29 @@ private _setWaypoint = {
 
 // Weapon switches: each unit switches on its own. Empty target = the unit has no such weapon,
 // so it keeps what it holds and the reason is noted. selectWeapon "" is never called.
+// Arma's AI often drops a selected weapon back to its primary on the next AI tick (secondary
+// weapons especially), and a multi-muzzle weapon needs its muzzle name. So the selection is
+// checked and re-applied for a few seconds, until a new order bumps VN_weaponStamp.
 private _switched = 0;
 private _switchReason = "";
 private _switchTo = {
     params ["_unit", "_target", "_missing"];
-    if (_target != "") then {
-        _unit selectWeapon _target;
-        _switched = _switched + 1;
-    } else {
+    if (_target == "") exitWith {
         if (_switchReason == "") then { _switchReason = _missing; };
+    };
+    private _muzzle = _target;
+    private _muzzles = getArray (configFile >> "CfgWeapons" >> _target >> "muzzles");
+    if (count _muzzles > 1) then { _muzzle = _muzzles select 0; };
+    _unit selectWeapon _muzzle;
+    _switched = _switched + 1;
+    private _stamp = VN_weaponStamp;
+    [_unit, _target, _muzzle, _stamp] spawn {
+        params ["_unit", "_target", "_muzzle", "_stamp"];
+        private _end = time + 30;
+        while {VN_weaponStamp == _stamp && {alive _unit} && {time < _end}} do {
+            if (currentWeapon _unit != _target) then { _unit selectWeapon _muzzle; };
+            sleep 0.25;
+        };
     };
 };
 
@@ -161,7 +177,7 @@ private _equip = {
 // speed, formation, team colour and weapon orders all keep it: a unit that is told to walk keeps looking
 // the same way while it walks.
 private _isWatch = (_action select [0, 6]) == "watch_";
-private _cancelsWatch = _isWatch || {_action == "look_marked"};
+private _cancelsWatch = _isWatch || {_action in ["look_marked", "fire_marked", "target_marked", "suppress_marked"]};
 if (_cancelsWatch) then {
     // Any new watch ends a held direction watch (the loop checks VN_watchStamp).
     VN_watchStamp = -1;
@@ -237,6 +253,44 @@ switch (_action) do {
     };
     // The watch was cancelled at the top of this file; nothing more to do.
     case "watch_cancel": {};
+    // "Target that": lock on to the marked thing (or point), ready to fight, without firing on its own.
+    case "target_marked": {
+        if (isNull _markObj) then {
+            // A ground mark: every addressed unit watches the point and readies its weapon.
+            { _x setBehaviour "COMBAT"; _x doWatch _pointPos; } forEach _addressed;
+            private _stamp = diag_tickTime;
+            VN_targetStamp = _stamp;
+            [_addressed, _pointPos, _stamp] spawn {
+                params ["_units", "_point", "_stamp"];
+                private _end = time + 120;
+                while {VN_targetStamp == _stamp && {time < _end}} do {
+                    { if (alive _x) then { _x setBehaviour "COMBAT"; _x doWatch _point; }; } forEach _units;
+                    sleep 1;
+                };
+            };
+        } else {
+            private _dead = (_markObj isKindOf "CAManBase" || {_markObj isKindOf "AllVehicles"}) && {!alive _markObj};
+            if (_dead) then {
+                _problem = "That one is down.";
+            } else {
+                { _x reveal [_markObj, 4]; } forEach _addressed;
+                { _x setBehaviour "COMBAT"; _x doTarget _markObj; _x doWatch _markObj; } forEach _addressed;
+                private _stamp = diag_tickTime;
+                VN_targetStamp = _stamp;
+                // Keep the lock on: the AI drops a target when a new order or its own AI tick interferes.
+                [_addressed, _markObj, _stamp] spawn {
+                    params ["_units", "_tgt", "_stamp"];
+                    private _end = time + 120;
+                    while {VN_targetStamp == _stamp && {time < _end} && {!isNull _tgt}} do {
+                        private _alive = !(_tgt isKindOf "CAManBase" || {_tgt isKindOf "AllVehicles"}) || {alive _tgt};
+                        if (!_alive) exitWith {};
+                        { if (alive _x) then { _x doTarget _tgt; _x doWatch _tgt; }; } forEach _units;
+                        sleep 1;
+                    };
+                };
+            };
+        };
+    };
     case "suppress_marked": {
         if (isNull _markObj) then {
             // A ground mark: suppress the point.
@@ -297,6 +351,7 @@ switch (_action) do {
     case "reload": { { _x action ["Reload", _x]; } forEach _addressed; };
     case "switch_weapon": {
         // Toggle: holding the rifle with a launcher carried -> the launcher; anything else -> the rifle.
+        VN_weaponStamp = diag_tickTime;
         {
             private _prim = primaryWeapon _x;
             private _sec = secondaryWeapon _x;
@@ -308,14 +363,17 @@ switch (_action) do {
         if (_switched == 0) then { _problem = _switchReason; };
     };
     case "switch_primary": {
+        VN_weaponStamp = diag_tickTime;
         { [_x, primaryWeapon _x, "No rifle."] call _switchTo; } forEach _movers;
         if (_switched == 0) then { _problem = _switchReason; };
     };
     case "switch_secondary": {
+        VN_weaponStamp = diag_tickTime;
         { [_x, secondaryWeapon _x, "No launcher."] call _switchTo; } forEach _movers;
         if (_switched == 0) then { _problem = _switchReason; };
     };
     case "switch_handgun": {
+        VN_weaponStamp = diag_tickTime;
         { [_x, handgunWeapon _x, "No pistol."] call _switchTo; } forEach _movers;
         if (_switched == 0) then { _problem = _switchReason; };
     };
